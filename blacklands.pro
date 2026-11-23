@@ -344,3 +344,7 @@ QMAKE_EXTRA_TARGETS += check
 check.target = check
 check.depends = first
 check.commands = ./$${TARGET} --selftest $$escape_expand(\\n\\t) python3 $$quote($$PWD/tools/check_orphaned_systems.py)
+
+# Include QRC resource file
+RESOURCES += resources.qrc
+QMAKE_RESOURCE_FLAGS += --root /
