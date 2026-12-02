@@ -31,6 +31,9 @@ void theCity::processLocation(GameConstants::CityLocation location) {
     // the latest party gold and bank gold (updated by other dialogs).
     gameStateManager::instance()->refreshUI();
 
+    // Play city ambience audio when entering the city (once per city entry)
+    playCityAudio();
+
     switch (location) {
         case GameConstants::CityLocation::GeneralStore:
             titleLabel->setText("General Store - 'Supplies for the Brave'");
@@ -67,6 +70,15 @@ void theCity::processLocation(GameConstants::CityLocation location) {
 theCity::theCity(QWidget *parent) :
     QDialog(parent)
 {
+    // City audio player
+    m_cityPlayer = new QMediaPlayer(this);
+    m_cityAudioOutput = new QAudioOutput(this);
+    m_cityPlayer->setAudioOutput(m_cityAudioOutput);
+    m_cityAudioOutput->setVolume(0.3); // 30% city ambience volume
+
+    // Start city ambience as soon as the city dialog is entered (no click needed)
+    playCityAudio();
+
     // Enable minimize/maximize window controls
     setWindowFlags(Qt::Window | Qt::WindowTitleHint | Qt::WindowSystemMenuHint |
                    Qt::WindowCloseButtonHint | Qt::WindowMinimizeButtonHint | Qt::WindowMaximizeButtonHint);
@@ -709,15 +721,28 @@ void theCity::handleLocationClick() {
 
     if (subDialog) {
         subDialog->setAttribute(Qt::WA_DeleteOnClose);
-        
+
         // Reset title when closing
         connect(subDialog, &QDialog::finished, this, [this]() {
             processLocation(GameConstants::CityLocation::Street);
         });
 
-        subDialog->exec(); 
+        subDialog->exec();
     }
 }
 
-theCity::~theCity() {}
+void theCity::playCityAudio() {
+    const QString cityTrack = "qrc:/resources/audio/ogg/city.ogg";
+    if (!m_cityAudioPlaying) {
+        m_cityPlayer->setSource(QUrl(cityTrack));
+        m_cityPlayer->setLoops(QMediaPlayer::Infinite);
+        m_cityPlayer->play();
+        m_cityAudioPlaying = true;
+        qDebug() << "City ambience audio started";
+    }
+}
+
+theCity::~theCity() {
+    // m_cityPlayer / m_cityAudioOutput are QObject children of this — auto-deleted.
+}
 

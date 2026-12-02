@@ -45,6 +45,7 @@ public:
 private:
     // Declaration of the static storage container (must be defined in a .cpp file)
     static QHash<QString, QPixmap> s_resources;
+    QStringList m_failedResources;
 
 /**
      * @brief Internal function to handle the resource loading logic from the file system.

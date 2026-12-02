@@ -1,0 +1,631 @@
+{
+    "version": "1.0",
+    "resources": {
+        "audio": {
+            "theme_main": {
+                "path": "resources/audio/ogg/theme.ogg",
+                "type": "music",
+                "priority": "critical"
+            },
+            "theme_sc": {
+                "path": "resources/audio/ogg/themesc.ogg",
+                "type": "music",
+                "priority": "critical"
+            },
+            "city": {
+                "path": "resources/audio/ogg/city.ogg",
+                "type": "music",
+                "priority": "lazy"
+            },
+            "city_sc": {
+                "path": "resources/audio/ogg/citysc.ogg",
+                "type": "music",
+                "priority": "lazy"
+            },
+            "intro": {
+                "path": "resources/audio/ogg/intro.ogg",
+                "type": "music",
+                "priority": "lazy"
+            },
+            "intro_sc": {
+                "path": "resources/audio/ogg/introsc.ogg",
+                "type": "music",
+                "priority": "lazy"
+            },
+            "gen2": {
+                "path": "resources/audio/ogg/gen2.ogg",
+                "type": "music",
+                "priority": "lazy"
+            },
+            "gen2_sc": {
+                "path": "resources/audio/ogg/gen2sc.ogg",
+                "type": "sfx",
+                "priority": "critical"
+            },
+            "gen3": {
+                "path": "resources/audio/ogg/gen3.ogg",
+                "type": "music",
+                "priority": "lazy"
+            },
+            "gen3_sc": {
+                "path": "resources/audio/ogg/gen3sc.ogg",
+                "type": "sfx",
+                "priority": "critical"
+            },
+            "gen3_general": {
+                "path": "resources/audio/ogg/gen3general.ogg",
+                "type": "sfx",
+                "priority": "critical"
+            },
+            "main": {
+                "path": "resources/audio/ogg/main.ogg",
+                "type": "music",
+                "priority": "critical"
+            },
+            "main_sc": {
+                "path": "resources/audio/ogg/mainsc.ogg",
+                "type": "music",
+                "priority": "critical"
+            },
+            "dungeon": {
+                "path": "resources/audio/ogg/dungeon.ogg",
+                "type": "music",
+                "priority": "lazy"
+            },
+            "dungeon_sc": {
+                "path": "resources/audio/ogg/dungeonsc.ogg",
+                "type": "music",
+                "priority": "lazy"
+            },
+            "general": {
+                "path": "resources/audio/ogg/general.ogg",
+                "type": "music",
+                "priority": "lazy"
+            },
+            "general_sc": {
+                "path": "resources/audio/ogg/generalsc.ogg",
+                "type": "music",
+                "priority": "lazy"
+            },
+            "ASMO": {
+                "path": "resources/audio/ogg/ASMO.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "BETTER": {
+                "path": "resources/audio/ogg/BETTER.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "BIRDDIE": {
+                "path": "resources/audio/ogg/BIRDDIE.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "BIRD": {
+                "path": "resources/audio/ogg/BIRD.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "BLACKOUT": {
+                "path": "resources/audio/ogg/BLACKOUT.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "BSTAB": {
+                "path": "resources/audio/ogg/BSTAB.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "BUGDIE": {
+                "path": "resources/audio/ogg/BUGDIE.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "BUG": {
+                "path": "resources/audio/ogg/BUG.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "BYE": {
+                "path": "resources/audio/ogg/BYE.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "CHIT": {
+                "path": "resources/audio/ogg/CHIT.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "COLD": {
+                "path": "resources/audio/ogg/COLD.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "DEMON": {
+                "path": "resources/audio/ogg/DEMON.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "DEVIL": {
+                "path": "resources/audio/ogg/DEVIL.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "DI_ANIM": {
+                "path": "resources/audio/ogg/DI-ANIM.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "DI_DEMON": {
+                "path": "resources/audio/ogg/DI-DEMON.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "DIE": {
+                "path": "resources/audio/ogg/DIE.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "DI_HUMAN": {
+                "path": "resources/audio/ogg/DI-HUMAN.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "DISEASE": {
+                "path": "resources/audio/ogg/DISEASE.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "DI_UNDEA": {
+                "path": "resources/audio/ogg/DI-UNDEA.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "DOG": {
+                "path": "resources/audio/ogg/DOG.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "DRAGON": {
+                "path": "resources/audio/ogg/DRAGON.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "DRAIN": {
+                "path": "resources/audio/ogg/DRAIN.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "DROWN": {
+                "path": "resources/audio/ogg/DROWN.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "DSTSLAM": {
+                "path": "resources/audio/ogg/DSTSLAM.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "EXPLOS": {
+                "path": "resources/audio/ogg/EXPLOS.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "EXTING": {
+                "path": "resources/audio/ogg/EXTING.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "FALL": {
+                "path": "resources/audio/ogg/FALL.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "FEAR": {
+                "path": "resources/audio/ogg/FEAR.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "FIRE": {
+                "path": "resources/audio/ogg/FIRE.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "FOG": {
+                "path": "resources/audio/ogg/FOG.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "FOUND": {
+                "path": "resources/audio/ogg/FOUND.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "HELLO": {
+                "path": "resources/audio/ogg/HELLO.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "HELP": {
+                "path": "resources/audio/ogg/HELP.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "HIT": {
+                "path": "resources/audio/ogg/HIT.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "LYCAN": {
+                "path": "resources/audio/ogg/LYCAN.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "MAGE": {
+                "path": "resources/audio/ogg/MAGE.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "MAGIC": {
+                "path": "resources/audio/ogg/MAGIC.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "MAGIC2": {
+                "path": "resources/audio/ogg/MAGIC2.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "MAKELEV": {
+                "path": "resources/audio/ogg/MAKELEV.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "MESSAGE": {
+                "path": "resources/audio/ogg/MESSAGE.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "MOAN": {
+                "path": "resources/audio/ogg/MOAN.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "MYTHIC": {
+                "path": "resources/audio/ogg/MYTHIC.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "OPEN": {
+                "path": "resources/audio/ogg/OPEN.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "OUCH": {
+                "path": "resources/audio/ogg/OUCH.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "PARAL": {
+                "path": "resources/audio/ogg/PARAL.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "PLANTATT": {
+                "path": "resources/audio/ogg/PLANTATT.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "POISON": {
+                "path": "resources/audio/ogg/POISON.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "RAISE": {
+                "path": "resources/audio/ogg/RAISE.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "RIP": {
+                "path": "resources/audio/ogg/RIP.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "SCURRY": {
+                "path": "resources/audio/ogg/SCURRY.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "SHOCK": {
+                "path": "resources/audio/ogg/SHOCK.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "SLICE": {
+                "path": "resources/audio/ogg/SLICE.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "SLIME": {
+                "path": "resources/audio/ogg/SLIME.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "SLIMETR": {
+                "path": "resources/audio/ogg/SLIMETR.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "SNAKE": {
+                "path": "resources/audio/ogg/SNAKE.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "SPIT": {
+                "path": "resources/audio/ogg/SPIT.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "STEAL": {
+                "path": "resources/audio/ogg/STEAL.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "STONE": {
+                "path": "resources/audio/ogg/STONE.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "SWING": {
+                "path": "resources/audio/ogg/SWING.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "TELEPORT": {
+                "path": "resources/audio/ogg/TELEPORT.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "UNDEAD": {
+                "path": "resources/audio/ogg/UNDEAD.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "WADE": {
+                "path": "resources/audio/ogg/WADE.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "WARRIOR": {
+                "path": "resources/audio/ogg/WARRIOR.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "WATER1": {
+                "path": "resources/audio/ogg/WATER1.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "WATERD": {
+                "path": "resources/audio/ogg/WATERD.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "WATER": {
+                "path": "resources/audio/ogg/WATER.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "WITHER": {
+                "path": "resources/audio/ogg/WITHER.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            },
+            "YEECH": {
+                "path": "resources/audio/ogg/YEECH.ogg",
+                "type": "sfx",
+                "priority": "lazy"
+            }
+        },
+        "music": {
+            "main_theme": {
+                "path": "resources/mp3/mordor.mp3",
+                "type": "music",
+                "priority": "critical"
+            }
+        },
+        "images": {
+            "introtitle": {
+                "path": "resources/images/introtitle.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "font_spritesheet": {
+                "path": "resources/images/font_spritesheet_transparent.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "bank": {
+                "path": "resources/images/bank.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "char_sheet": {
+                "path": "resources/images/character_sheet.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "bestiary": {
+                "path": "resources/images/bestiary.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "chest": {
+                "path": "resources/images/chest.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "door": {
+                "path": "resources/images/door.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "fog": {
+                "path": "resources/images/fog.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "hostile": {
+                "path": "resources/images/hostile.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "mordor_art": {
+                "path": "resources/images/mordor_art.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "morgue": {
+                "path": "resources/images/morgue.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "seer": {
+                "path": "resources/images/seer.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "antimagic": {
+                "path": "resources/images/antimagic.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "box": {
+                "path": "resources/images/box.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "chute": {
+                "path": "resources/images/chute.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "dig": {
+                "path": "resources/images/dig.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "dungeon": {
+                "path": "resources/images/dungeon.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "dungeonsprites": {
+                "path": "resources/images/dungeonsprites.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "exit_icon": {
+                "path": "resources/images/exit_icon.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "extinguisher": {
+                "path": "resources/images/extinguisher.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "face_east": {
+                "path": "resources/images/faceeast.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "face_north": {
+                "path": "resources/images/facenorth.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "face_south": {
+                "path": "resources/images/facesouth.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "face_west": {
+                "path": "resources/images/facewest.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "filter_sand": {
+                "path": "resources/images/filter_sand.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "filter_water": {
+                "path": "resources/images/filter_water.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "floor_sand": {
+                "path": "resources/images/floor_sand.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "floor_stone": {
+                "path": "resources/images/floor_stone.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "floor_water": {
+                "path": "resources/images/floor_water.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "general_store": {
+                "path": "resources/images/general_store.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "guilds": {
+                "path": "resources/images/guilds.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "tavern": {
+                "path": "resources/images/tavern.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "library": {
+                "path": "resources/images/library.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "quest_board": {
+                "path": "resources/images/quest_board.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "journal": {
+                "path": "resources/images/journal.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "npc": {
+                "path": "resources/images/npc.png",
+                "type": "ui",
+                "priority": "critical"
+            },
+            "monster_default": {
+                "path": "resources/images/monster0.png",
+                "type": "sprites",
+                "priority": "lazy"
+            }
+        }
+    },
+    "loading": {
+        "startup_resources": true,
+        "show_loading_screen": true,
+        "max_concurrent_loads": 4
+    }
+}

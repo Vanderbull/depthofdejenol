@@ -235,12 +235,23 @@ void GameMenu::loadStyleSheet() {
 }
 
 void GameMenu::loadBackgroundImage() {
-    QString imagePath = QDir::cleanPath(qApp->applicationDirPath() + "/introtitle.png");
-    if (m_backgroundPixmap.load(imagePath)) {
+    // Load via QRC (embedded resource) - the manifest system handles the rest at startup
+    QPixmap pixmap("qrc:/resources/images/introtitle.png");
+    if (!pixmap.isNull()) {
+        m_backgroundPixmap = pixmap;
         resizeEvent(nullptr); // Force initial scale
         gameStateManager::instance()->setGameValue("ResourcesLoaded", true);
+        qDebug() << "Background image loaded via QRC";
     } else {
-        qDebug() << "FATAL: Could not load background image from:" << imagePath;
+        // Fallback: try application directory (for development builds)
+        QString imagePath = QDir::cleanPath(qApp->applicationDirPath() + "/introtitle.png");
+        if (!pixmap.load(imagePath)) {
+            qWarning() << "Failed to load background image from both QRC and filesystem";
+        } else {
+            m_backgroundPixmap = pixmap;
+            resizeEvent(nullptr);
+            gameStateManager::instance()->setGameValue("ResourcesLoaded", true);
+        }
     }
 }
 
