@@ -437,9 +437,13 @@ void theCity::on_guildsButton_clicked() {
 }
 
 void theCity::on_dungeonButton_clicked() {
+    stopCityAudio(); // Leave the city: halt city ambience before entering the dungeon
     DungeonDialog *d = new DungeonDialog(this); 
     d->setAttribute(Qt::WA_DeleteOnClose);    
-    connect(d, &DungeonDialog::exitedDungeonToCity, this, &theCity::show);
+    connect(d, &DungeonDialog::exitedDungeonToCity, this, [this]() {
+        this->show();
+        playCityAudio(); // Back in the city -> resume ambience
+    });
     d->show();
     d->raise();
     d->activateWindow();
@@ -729,6 +733,15 @@ void theCity::handleLocationClick() {
 
         subDialog->exec();
     }
+}
+
+void theCity::stopCityAudio() {
+    if (!m_cityPlayer) return;
+    m_cityPlayer->stop();
+    m_cityPlayer->disconnect();
+    m_cityAudioPlaying = false;
+    // Ensure no music/sound from the master mux overlaps the newly-entered area
+    audioManager::instance()->stopAllAudio();
 }
 
 void theCity::playCityAudio() {

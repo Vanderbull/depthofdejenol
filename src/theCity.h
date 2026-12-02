@@ -62,6 +62,7 @@ private:
     QMediaPlayer *m_cityPlayer;
     QAudioOutput *m_cityAudioOutput;
     void playCityAudio();
+    void stopCityAudio();
     bool m_cityAudioPlaying = false; // Prevent restarting city ambience on every location click
     // Scaling members
     float m_scaleFactor;
