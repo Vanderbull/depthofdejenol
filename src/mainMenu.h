@@ -4,6 +4,8 @@
 #include <QWidget>
 #include <QDialog>
 #include <QSettings>
+#include <QMediaPlayer>
+#include <QAudioOutput>
 
 #include "./src/event/EventManager.h"
 
@@ -20,6 +22,9 @@ public:
 protected:
     void resizeEvent(QResizeEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
+    void hideEvent(QHideEvent *event) override;
+    void closeEvent(QCloseEvent *event) override;
+    void showEvent(QShowEvent *event) override;
 
 private slots:
     void startNewGame();
@@ -47,6 +52,12 @@ private:
     void applyScaling(QWidget* widget);
     void scaleFonts();
     void scaleGeometry();
+
+    QMediaPlayer *m_menuPlayer = nullptr;
+    QAudioOutput *m_menuAudioOutput = nullptr;
+    bool m_menuAudioPlaying = false;
+    void playMenuAudio();
+    void stopMenuAudio();
 
     QLabel *m_titleLabel = nullptr;
     QLabel *m_versionLabel = nullptr;

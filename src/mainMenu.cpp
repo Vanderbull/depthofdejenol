@@ -70,6 +70,14 @@ GameMenu::GameMenu(QWidget *parent)
 
     // 4. Initial State
     refreshContinueState();
+
+    // Menu audio player (mirrors theCity's QMediaPlayer setup)
+    m_menuPlayer = new QMediaPlayer(this);
+    m_menuAudioOutput = new QAudioOutput(this);
+    m_menuPlayer->setAudioOutput(m_menuAudioOutput);
+    m_menuAudioOutput->setVolume(0.3);
+    playMenuAudio();
+
     scaleGeometry();
     EventManager::instance()->update("GAME_START");
     emit logMessageTriggered("GameMenu has successfully initialized.");
@@ -563,6 +571,38 @@ void GameMenu::onAssemblePartyClicked() {
 
 void GameMenu::onEventTriggered(const GameEvent& event) {
     qDebug() << "Triggered event:" << event.id << event.description;
+}
+
+void GameMenu::playMenuAudio() {
+    if (!m_menuPlayer) return;
+    const QString menuTrack = "qrc:/resources/audio/ogg/themesc.ogg";
+    if (m_menuPlayer->source().isEmpty()) {
+        m_menuPlayer->setSource(QUrl(menuTrack));
+    }
+    m_menuPlayer->setLoops(QMediaPlayer::Infinite);
+    m_menuPlayer->play();
+    m_menuAudioPlaying = true;
+}
+
+void GameMenu::stopMenuAudio() {
+    m_menuAudioPlaying = false;
+    if (!m_menuPlayer) return;
+    m_menuPlayer->stop();
+}
+
+void GameMenu::closeEvent(QCloseEvent *event) {
+    stopMenuAudio();
+    QWidget::closeEvent(event);
+}
+
+void GameMenu::hideEvent(QHideEvent *event) {
+    stopMenuAudio();
+    QWidget::hideEvent(event);
+}
+
+void GameMenu::showEvent(QShowEvent *event) {
+    QWidget::showEvent(event);
+    playMenuAudio();
 }
 
 GameMenu::~GameMenu() {
