@@ -3,8 +3,6 @@
 
 #include <QDialog>
 
-class gameStateManager;
-
 class AboutDialog : public QDialog {
     Q_OBJECT
 
@@ -14,7 +12,6 @@ public:
 
 private:
     void setupUi();
-    static QString getGameVersionInfo();
 };
 
 #endif // ABOUTDIALOG_H
