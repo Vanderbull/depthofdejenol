@@ -8,9 +8,14 @@
 #include <QScrollArea>
 #include <QUrl>
 
-AboutDialog::AboutDialog(QWidget *parent) : QDialog(parent) 
+namespace {
+constexpr auto kManifestUrl =
+    "https://raw.githubusercontent.com/Vanderbull/depthofdejenol/main/manifest.json";
+} // namespace
+
+AboutDialog::AboutDialog(QWidget *parent) : QDialog(parent)
 {
-    setWindowTitle("Depth of Dejenol: Blacklands"); 
+    setWindowTitle("Depth of Dejenol: Blacklands");
     setFixedSize(650, 500);
     setWindowFlags(windowFlags().setFlag(Qt::WindowContextHelpButtonHint, false));
     setupUi();
@@ -19,7 +24,7 @@ AboutDialog::AboutDialog(QWidget *parent) : QDialog(parent)
 QString AboutDialog::getGameVersionInfo()
 {
     if (auto* gsm = gameStateManager::instance()) {
-        QString version = gsm->getLuaString("GameVersion");
+        const QString version = gsm->getLuaString("GameVersion");
         if (!version.isEmpty()) {
             return version;
         }
@@ -38,16 +43,18 @@ void AboutDialog::setupUi()
     auto *scrollContent = new QWidget();
     auto *scrollLayout = new QVBoxLayout(scrollContent);
 
-    auto* gsm = gameStateManager::instance();
     const QString version = getGameVersionInfo();
-    
-    // Fetch HTML body from Lua script "AboutText"
-    QString aboutText = gsm->getLuaString("AboutText");
+    QString aboutText;
+
+    if (auto* gsm = gameStateManager::instance()) {
+        aboutText = gsm->getLuaString("AboutText");
+    }
 
     if (aboutText.isEmpty()) {
-        aboutText = QString("<h2>DEPTH OF DEJENOL: BLACKLANDS</h2>"
-                            "<p><b>Version: %1</b></p>").arg(version);
-    } else {
+        aboutText = QStringLiteral("<h2>DEPTH OF DEJENOL: BLACKLANDS</h2>"
+                                   "<p><b>Version: %1</b></p>")
+                        .arg(version);
+    } else if (aboutText.contains(QStringLiteral("%1"))) {
         aboutText = aboutText.arg(version);
     }
 
@@ -65,8 +72,8 @@ void AboutDialog::setupUi()
     scrollLayout->addStretch();
     scrollArea->setWidget(scrollContent);
 
-    auto *closeButton = new QPushButton(tr("Ok"));
-    closeButton->setDefault(true); 
+    auto *closeButton = new QPushButton(tr("OK"));
+    closeButton->setDefault(true);
     auto *buttonLayout = new QHBoxLayout();
     buttonLayout->addStretch();
     buttonLayout->addWidget(closeButton);
@@ -79,7 +86,7 @@ void AboutDialog::setupUi()
 
     connect(checkUpdatesBtn, &QPushButton::clicked, this, [this]() {
         UpdateDialog dlg(this);
-        dlg.setManifestUrl(QUrl(QStringLiteral("https://raw.githubusercontent.com/Vanderbull/depthofdejenol/main/manifest.json")));
+        dlg.setManifestUrl(QUrl(QString::fromLatin1(kManifestUrl)));
         dlg.exec();
     });
 }

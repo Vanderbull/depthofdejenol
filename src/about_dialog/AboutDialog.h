@@ -2,10 +2,7 @@
 #define ABOUTDIALOG_H
 
 #include <QDialog>
-#include <memory>
-#include <QObject>
 
-// Forward declarations
 class gameStateManager;
 
 class AboutDialog : public QDialog {
