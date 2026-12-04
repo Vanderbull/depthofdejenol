@@ -30,7 +30,7 @@ jobs:
 
       - name: Configure and Compile
         run: |
-          qmake6
+          qmake6 blacklands.pro
           make -j$(nproc)
 
       - name: Upload Build Artifact
