@@ -75,7 +75,16 @@ GameMenu::GameMenu(QWidget *parent)
     m_menuPlayer = new QMediaPlayer(this);
     m_menuAudioOutput = new QAudioOutput(this);
     m_menuPlayer->setAudioOutput(m_menuAudioOutput);
-    m_menuAudioOutput->setVolume(0.3);
+    if (m_menuAudioOutput) {
+    m_menuAudioOutput->setVolume(audioManager::instance()->getMusicVolume());
+    }
+
+    connect(audioManager::instance(), &audioManager::musicVolumeChanged, this, [this](float vol) {
+    if (m_menuAudioOutput) {
+        m_menuAudioOutput->setVolume(vol);
+    }
+    });
+    //m_menuAudioOutput->setVolume(0.3);
     playMenuAudio();
 
     scaleGeometry();
@@ -580,6 +589,9 @@ void GameMenu::playMenuAudio() {
         m_menuPlayer->setSource(QUrl(menuTrack));
     }
     m_menuPlayer->setLoops(QMediaPlayer::Infinite);
+    if (m_menuAudioOutput) {
+        m_menuAudioOutput->setVolume(audioManager::instance()->getMusicVolume());
+    }
     m_menuPlayer->play();
     m_menuAudioPlaying = true;
 }

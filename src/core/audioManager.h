@@ -28,11 +28,12 @@ private:
 
     QMediaPlayer* m_musicPlayer;
     QAudioOutput* m_musicOutput;
-    
     // Cache for sound effects to prevent lag on playback
     QMap<QString, QSoundEffect*> m_sfxCache;
 
     float m_sfxVolume = 0.75f;
+signals:
+    void musicVolumeChanged(float volume);
 };
 
 #endif

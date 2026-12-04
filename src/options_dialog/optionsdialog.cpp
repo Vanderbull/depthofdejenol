@@ -1,3 +1,4 @@
+
 #include "optionsdialog.h"
 #include "audioManager.h"
 #include <QVBoxLayout>
@@ -14,6 +15,7 @@
 #include <QSettings>
 #include <QString>
 #include <QDateTime>
+#include <QtGlobal>
 
 namespace {
 // Every Game Settings checkbox persists to the same ini file the rest of the
@@ -24,9 +26,15 @@ void saveOption(const QString& key, bool checked)
     QSettings settings("src/game_settings.ini", QSettings::IniFormat);
     settings.setValue("Game/" + key, checked);
 }
+
+void saveMusicVolume(float volume)
+{
+    QSettings settings("src/game_settings.ini", QSettings::IniFormat);
+    settings.setValue("Audio/MusicVolume", qBound(0.0f, volume, 1.0f));
+}
 } // namespace
 
-void OptionsDialog::onNoMusicToggled(bool checked) 
+void OptionsDialog::onNoMusicToggled(bool checked)
 {
     if (checked) {
         audioManager::instance()->stopAllAudio();
@@ -36,6 +44,7 @@ void OptionsDialog::onNoMusicToggled(bool checked)
         qDebug() << "Music restored";
     }
 }
+
 /**
  * @brief Copies all files from a source directory to a "backup/YYYY-MM-DD" subfolder within it.
  * * It ignores subdirectories within the source folder and only copies individual files.
@@ -81,7 +90,7 @@ bool backupFilesToDateSubfolder(const QString& sourceDirPath) {
             if (!QFile::remove(destFilePath)) {
                 qDebug() << "Warning: Could not remove existing file (will not copy):" << destFilePath;
                 allSuccessful = false;
-                continue; 
+                continue;
             }
         }
         // The core copying operation
@@ -105,7 +114,7 @@ OptionsDialog::OptionsDialog(QWidget *parent) : QDialog(parent) {
     setWindowTitle("Options");
     setFixedSize(850, 550);
     // Set the default font values
-    currentPropFont = QFont("MS Sans Serif", 8); 
+    currentPropFont = QFont("MS Sans Serif", 8);
     currentFixedFont = QFont("Courier New", 9); // Keeping your original Courier default
     setupUi();
     // Connect the buttons to their slots
@@ -143,10 +152,9 @@ OptionsDialog::OptionsDialog(QWidget *parent) : QDialog(parent) {
         audioManager::instance()->setSfxVolume(checked ? 0.0f : 0.75f);
     });
     connect(restoreButton, &QPushButton::clicked, this, &OptionsDialog::onRestoreClicked);
-
 }
 
-void OptionsDialog::setupUi() 
+void OptionsDialog::setupUi()
 {
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
     QGridLayout *topGrid = new QGridLayout();
@@ -162,7 +170,7 @@ void OptionsDialog::setupUi()
     noStretchBltCheckBox = new QCheckBox("No StretchBlt");
     noLoadAutomapCheckBox = new QCheckBox("No Load Automap");
     noAutosaveCheckBox = new QCheckBox("No Autosave");
-    
+
     gameSettingsLayout->addWidget(noPartySoundCheckBox, 0, 0);
     gameSettingsLayout->addWidget(no3DCheckBox, 0, 1);
     gameSettingsLayout->addWidget(noMsgDingCheckBox, 1, 0);
@@ -173,13 +181,13 @@ void OptionsDialog::setupUi()
     gameSettingsLayout->addWidget(noAutosaveCheckBox, 3, 1);
     gameSettingsLayout->addWidget(noAutomapCursorBlinkCheckBox, 4, 0);
     topGrid->addWidget(gameSettingsBox, 0, 0);
-    
+
     // Font Settings Group
     QGroupBox *fontSettingsBox = new QGroupBox("Font Settings");
     QVBoxLayout *fontSettingsLayout = new QVBoxLayout(fontSettingsBox);
 
     fontSettingsLayout->addWidget(new QLabel("Proportional Font"));
-    
+
     // Create the button and set its text to the default font name
     propFontButton = new QPushButton(currentPropFont.family() + " (" + QString::number(currentPropFont.pointSize()) + ")");
     fontSettingsLayout->addWidget(propFontButton);
@@ -190,11 +198,11 @@ void OptionsDialog::setupUi()
 
     defaultButton = new QPushButton("Default");
     fontSettingsLayout->addWidget(defaultButton, 0, Qt::AlignCenter);
-    
+
     topGrid->addWidget(fontSettingsBox, 0, 1);
     // Connect font buttons
     connect(propFontButton, &QPushButton::clicked, this, &OptionsDialog::onSelectProportionalFont);
-    connect(fixedFontButton, &QPushButton::clicked, this, &OptionsDialog::onSelectFixedFont); 
+    connect(fixedFontButton, &QPushButton::clicked, this, &OptionsDialog::onSelectFixedFont);
 
     // --- Combined Audio Settings Group ---
     QGroupBox *audioBox = new QGroupBox("Music & Sound Settings");
@@ -203,10 +211,26 @@ void OptionsDialog::setupUi()
     audioLayout->addWidget(new QLabel("Music Vol."));
     musicVolSlider = new QSlider(Qt::Horizontal);
     musicVolSlider->setRange(0, 100);
-    musicVolSlider->setValue(static_cast<int>(audioManager::instance()->getMusicVolume() * 100.0f));
+
+    QSettings settings("src/game_settings.ini", QSettings::IniFormat);
+    const float currentMusicVol = audioManager::instance()->getMusicVolume();
+    const float initialMusicVol = qBound(0.0f, settings.value("Audio/MusicVolume", currentMusicVol).toFloat(), 1.0f);
+    audioManager::instance()->setMusicVolume(initialMusicVol);
+    musicVolSlider->setValue(qRound(initialMusicVol * 100.0f));
+
     connect(musicVolSlider, &QSlider::valueChanged, this, [](int value) {
-        float vol = static_cast<float>(value) / 100.0f;
+        const float vol = static_cast<float>(value) / 100.0f;
         audioManager::instance()->setMusicVolume(vol);
+        saveMusicVolume(vol);
+    });
+
+    connect(audioManager::instance(), &audioManager::musicVolumeChanged, this, [this](float vol) {
+        if (!musicVolSlider) return;
+        const int targetPercent = qRound(qBound(0.0f, vol, 1.0f) * 100.0f);
+        if (musicVolSlider->value() != targetPercent) {
+            const QSignalBlocker blocker(musicVolSlider);
+            musicVolSlider->setValue(targetPercent);
+        }
     });
 
     noMusicCheckBox = new QCheckBox("No Music");
@@ -263,6 +287,7 @@ void OptionsDialog::onOkClicked() {
 void OptionsDialog::onCancelClicked() {
     reject();
 }
+
 void OptionsDialog::onDefaultClicked() {
     // 1. Reset the font variables to the requested defaults
     currentPropFont = QFont("MS Sans Serif", 8);
@@ -331,7 +356,7 @@ void OptionsDialog::onSelectProportionalFont() {
     if (ok) {
         currentPropFont = font;
         propFontButton->setText(font.family() + " (" + QString::number(font.pointSize()) + ")");
-        
+
         // Push to Global Manager
         gameStateManager::instance()->setProportionalFont(font);
         qDebug() << "Proportional font updated to:" << font.family();
@@ -341,18 +366,16 @@ void OptionsDialog::onSelectProportionalFont() {
 void OptionsDialog::onSelectFixedFont() {
     QFontDialog dialog(currentFixedFont, this);
     dialog.setWindowTitle("Select Fixed-Width Font");
-    
+
     if (dialog.exec() == QDialog::Accepted) {
         QFont font = dialog.selectedFont();
         currentFixedFont = font;
         fixedFontButton->setText(font.family() + " (" + QString::number(font.pointSize()) + ")");
-        
+
         // Push to Global Manager
         gameStateManager::instance()->setFixedFont(font);
         qDebug() << "Fixed font updated to:" << font.family();
     }
 }
 
-
 OptionsDialog::~OptionsDialog() {}
-

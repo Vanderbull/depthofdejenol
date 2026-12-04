@@ -36,7 +36,9 @@ void audioManager::playSound(const QString& effectName) {
 }
 
 void audioManager::setMusicVolume(float volume) {
-    m_musicOutput->setVolume(volume);
+    const float clamped = qBound(0.0f, volume, 1.0f);
+    m_musicOutput->setVolume(clamped);
+    emit musicVolumeChanged(clamped);
 }
 
 void audioManager::setSfxVolume(float volume) {
