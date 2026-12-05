@@ -3,7 +3,6 @@
 #include "audioManager.h"
 #include "src/theCity.h"
 #include "src/storyDialog.h"
-
 // Dialog and UI Includes
 #include "src/hall_of_records/hallofrecordsdialog.h"
 #include "src/create_character/createcharacterdialog.h"
@@ -22,7 +21,6 @@
 #include "test/selftest.h"
 #include "src/dungeon_dialog/DungeonDialog.h"
 #include <QPushButton>
-
 // Qt Includes
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -52,7 +50,6 @@ GameMenu::GameMenu(QWidget *parent)
     gameStateManager::instance()->loadFontSprite("resources/images/font_spritesheet_transparent.png");
     gameStateManager::instance()->incrementPartyAge(1);
     EventManager::instance()->loadEvents("./data/events-json");
-
     // 2. Window Styling and Palette
     QPalette pal = this->palette();
     pal.setColor(QPalette::Window, Qt::black);
@@ -60,17 +57,14 @@ GameMenu::GameMenu(QWidget *parent)
     setAutoFillBackground(true);
     setWindowFlags(Qt::Window | Qt::WindowTitleHint | Qt::WindowSystemMenuHint |
                    Qt::WindowCloseButtonHint | Qt::WindowMinimizeButtonHint);
-    setWindowTitle("The Depths of Dejenol: Black Lands");
-
+    setWindowTitle("BLACK LANDS");
     // 3. Modular Setup
     setupUI();
     setupConnections();
     loadStyleSheet();
     loadBackgroundImage();
-
     // 4. Initial State
     refreshContinueState();
-
     // Menu audio player (mirrors theCity's QMediaPlayer setup)
     m_menuPlayer = new QMediaPlayer(this);
     m_menuAudioOutput = new QAudioOutput(this);
@@ -86,7 +80,6 @@ GameMenu::GameMenu(QWidget *parent)
     });
     //m_menuAudioOutput->setVolume(0.3);
     playMenuAudio();
-
     scaleGeometry();
     EventManager::instance()->update("GAME_START");
     emit logMessageTriggered("GameMenu has successfully initialized.");
@@ -96,25 +89,6 @@ void GameMenu::setupUI() {
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
     mainLayout->setContentsMargins(40, 30, 40, 30);
     mainLayout->setSpacing(12);
-
-    // --- Title Section ---
-    m_titleLabel = new QLabel(tr("THE DEPTHS OF DEJENOL"), this);
-    QFont titleFont = m_titleLabel->font();
-    titleFont.setPointSize(28);
-    titleFont.setBold(true);
-    m_titleLabel->setFont(titleFont);
-    m_titleLabel->setAlignment(Qt::AlignCenter);
-    mainLayout->addWidget(m_titleLabel);
-
-    m_versionLabel = new QLabel(tr("BLACK LANDS — v6.1.0"), this);
-    QFont versionFont = m_versionLabel->font();
-    versionFont.setPointSize(12);
-    m_versionLabel->setFont(versionFont);
-    m_versionLabel->setAlignment(Qt::AlignCenter);
-    mainLayout->addWidget(m_versionLabel);
-
-    mainLayout->addSpacing(20);
-
     // --- Continue Section (primary, only when autosave exists) ---
     m_continueButton = new QPushButton(tr("CONTINUE"), this);
     m_continueButton->setObjectName("continueButton");
@@ -132,9 +106,7 @@ void GameMenu::setupUI() {
     m_partyPreviewLabel->setFrameStyle(QFrame::StyledPanel | QFrame::Sunken);
     m_partyPreviewLabel->setMinimumHeight(40);
     mainLayout->addWidget(m_partyPreviewLabel);
-
     mainLayout->addSpacing(10);
-
     // --- Main Actions (2x3 grid) ---
     QGridLayout *actionsGrid = new QGridLayout();
     actionsGrid->setSpacing(10);
@@ -203,13 +175,12 @@ void GameMenu::setupUI() {
     m_aboutButton->setMinimumHeight(35);
     footerLayout->addWidget(m_aboutButton);
 
-    m_exitButton = new QPushButton(tr("Exit"), this);
+    m_exitButton = new QPushButton(tr("Quit"), this);
     m_exitButton->setObjectName("exitButton");
     m_exitButton->setMinimumHeight(35);
     footerLayout->addWidget(m_exitButton);
 
     mainLayout->addLayout(footerLayout);
-
     // Screen-based Resizing
     setMinimumSize(600, 500);
     QScreen *screen = QGuiApplication::primaryScreen();
@@ -253,7 +224,7 @@ void GameMenu::loadStyleSheet() {
 
 void GameMenu::loadBackgroundImage() {
     // Load via QRC (embedded resource) - the manifest system handles the rest at startup
-    QPixmap pixmap("qrc:/resources/images/introtitle.png");
+    QPixmap pixmap(":/resources/images/banner.jpg");
     if (!pixmap.isNull()) {
         m_backgroundPixmap = pixmap;
         resizeEvent(nullptr); // Force initial scale
@@ -285,6 +256,9 @@ void GameMenu::resizeEvent(QResizeEvent *event) {
         setPalette(palette);
     }
     QWidget::resizeEvent(event);
+    positionContinueButton();
+    positionQuitButton();
+    positionAboutButton();
 }
 
 void GameMenu::refreshContinueState() {
@@ -615,6 +589,48 @@ void GameMenu::hideEvent(QHideEvent *event) {
 void GameMenu::showEvent(QShowEvent *event) {
     QWidget::showEvent(event);
     playMenuAudio();
+}
+
+void GameMenu::positionContinueButton() {
+    if (!m_continueButton) return;
+
+    const int btnWidth = 260;
+    const int btnHeight = 50;
+
+    // Example: centered horizontally, 62% down the window
+    const int x = (width() - btnWidth) / 2;
+    const int y = static_cast<int>(height() * 0.60);
+
+    m_continueButton->setGeometry(x, y, btnWidth, btnHeight);
+    m_continueButton->raise(); // Keep above sibling widgets if overlapping
+}
+
+void GameMenu::positionQuitButton() {
+    if (!m_exitButton) return;
+
+    const int btnWidth = 260;
+    const int btnHeight = 50;
+
+    // Example: centered horizontally, 62% down the window
+    const int x = (width() - btnWidth) / 2;
+    const int y = static_cast<int>(height() * 0.65);
+
+    m_exitButton->setGeometry(x, y, btnWidth, btnHeight);
+    m_exitButton->raise(); // Keep above sibling widgets if overlapping
+}
+
+void GameMenu::positionAboutButton() {
+    if (!m_aboutButton) return;
+
+    const int btnWidth = 260;
+    const int btnHeight = 50;
+
+    // Example: centered horizontally, 62% down the window
+    const int x = (width() - btnWidth) / 2;
+    const int y = static_cast<int>(height() * 0.70);
+
+    m_aboutButton->setGeometry(x, y, btnWidth, btnHeight);
+    m_aboutButton->raise(); // Keep above sibling widgets if overlapping
 }
 
 GameMenu::~GameMenu() {

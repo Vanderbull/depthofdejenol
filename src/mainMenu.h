@@ -43,6 +43,10 @@ private slots:
     void onAssemblePartyClicked();
 
 private:
+    void positionContinueButton();
+    void positionQuitButton();
+    void positionAboutButton();
+
     void setupUI();
     void setupConnections();
     void loadStyleSheet();
