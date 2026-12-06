@@ -46,6 +46,14 @@ private:
     void positionContinueButton();
     void positionQuitButton();
     void positionAboutButton();
+    void positionNewButton();
+    void positionLoadButton();
+    void positionSaveButton();
+    void positionHelpButton();
+    void positionOptionsButton();
+    void positionCreateCharacterButton();
+    void positionAssemblePartyButton();
+    void positionRecordsButton();
 
     void setupUI();
     void setupConnections();

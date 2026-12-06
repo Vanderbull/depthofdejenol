@@ -89,98 +89,66 @@ void GameMenu::setupUI() {
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
     mainLayout->setContentsMargins(40, 30, 40, 30);
     mainLayout->setSpacing(12);
-    // --- Continue Section (primary, only when autosave exists) ---
-    m_continueButton = new QPushButton(tr("CONTINUE"), this);
+
+    QFont font;
+    font.setPointSize(16);
+    font.setBold(true);
+
+    m_continueButton = new QPushButton(tr("Continue"), this);
     m_continueButton->setObjectName("continueButton");
     m_continueButton->setMinimumHeight(50);
-    QFont continueFont = m_continueButton->font();
-    continueFont.setPointSize(16);
-    continueFont.setBold(true);
-    m_continueButton->setFont(continueFont);
-    mainLayout->addWidget(m_continueButton);
-
-    m_partyPreviewLabel = new QLabel(tr("No saved game"), this);
-    m_partyPreviewLabel->setObjectName("partyPreviewLabel");
-    m_partyPreviewLabel->setWordWrap(true);
-    m_partyPreviewLabel->setAlignment(Qt::AlignCenter);
-    m_partyPreviewLabel->setFrameStyle(QFrame::StyledPanel | QFrame::Sunken);
-    m_partyPreviewLabel->setMinimumHeight(40);
-    mainLayout->addWidget(m_partyPreviewLabel);
-    mainLayout->addSpacing(10);
-    // --- Main Actions (2x3 grid) ---
-    QGridLayout *actionsGrid = new QGridLayout();
-    actionsGrid->setSpacing(10);
+    m_continueButton->setFont(font);
 
     m_newButton = new QPushButton(tr("New Game"), this);
     m_newButton->setObjectName("newGameButton");
     m_newButton->setMinimumHeight(45);
-    QFont actionFont = m_newButton->font();
-    actionFont.setPointSize(13);
-    actionFont.setBold(true);
-    m_newButton->setFont(actionFont);
-    actionsGrid->addWidget(m_newButton, 0, 0);
+    m_newButton->setFont(font);
 
     m_createCharacterButton = new QPushButton(tr("Create Character"), this);
     m_createCharacterButton->setObjectName("createCharacterButton");
     m_createCharacterButton->setMinimumHeight(45);
-    m_createCharacterButton->setFont(actionFont);
-    actionsGrid->addWidget(m_createCharacterButton, 0, 1);
+    m_createCharacterButton->setFont(font);
 
     m_assemblePartyButton = new QPushButton(tr("Assemble Party"), this);
     m_assemblePartyButton->setObjectName("assemblePartyButton");
     m_assemblePartyButton->setMinimumHeight(45);
-    m_assemblePartyButton->setFont(actionFont);
-    actionsGrid->addWidget(m_assemblePartyButton, 0, 2);
+    m_assemblePartyButton->setFont(font);
 
     m_saveButton = new QPushButton(tr("Save Game"), this);
     m_saveButton->setObjectName("saveGameButton");
     m_saveButton->setMinimumHeight(45);
-    m_saveButton->setFont(actionFont);
-    actionsGrid->addWidget(m_saveButton, 1, 0);
+    m_saveButton->setFont(font);
 
     m_loadButton = new QPushButton(tr("Load Game"), this);
     m_loadButton->setObjectName("loadGameButton");
     m_loadButton->setMinimumHeight(45);
-    m_loadButton->setFont(actionFont);
-    actionsGrid->addWidget(m_loadButton, 1, 1);
+    m_loadButton->setFont(font);
 
     m_recordsButton = new QPushButton(tr("Hall of Records"), this);
     m_recordsButton->setObjectName("recordsButton");
     m_recordsButton->setMinimumHeight(40);
-    QFont secondaryFont = m_recordsButton->font();
-    secondaryFont.setPointSize(11);
-    m_recordsButton->setFont(secondaryFont);
-    actionsGrid->addWidget(m_recordsButton, 1, 2);
-
-    mainLayout->addLayout(actionsGrid);
-
-    mainLayout->addStretch();
-
-    // --- Footer ---
-    QHBoxLayout *footerLayout = new QHBoxLayout();
-    footerLayout->setSpacing(8);
+    m_recordsButton->setFont(font);
 
     m_optionsButton = new QPushButton(tr("Options"), this);
     m_optionsButton->setObjectName("optionsButton");
     m_optionsButton->setMinimumHeight(35);
-    footerLayout->addWidget(m_optionsButton);
+    m_optionsButton->setFont(font);
 
     m_helpButton = new QPushButton(tr("Help"), this);
     m_helpButton->setObjectName("helpButton");
     m_helpButton->setMinimumHeight(35);
-    footerLayout->addWidget(m_helpButton);
+    m_helpButton->setFont(font);
 
     m_aboutButton = new QPushButton(tr("About"), this);
     m_aboutButton->setObjectName("aboutButton");
     m_aboutButton->setMinimumHeight(35);
-    footerLayout->addWidget(m_aboutButton);
+    m_aboutButton->setFont(font);
 
     m_exitButton = new QPushButton(tr("Quit"), this);
     m_exitButton->setObjectName("exitButton");
     m_exitButton->setMinimumHeight(35);
-    footerLayout->addWidget(m_exitButton);
+    m_exitButton->setFont(font);
 
-    mainLayout->addLayout(footerLayout);
     // Screen-based Resizing
     setMinimumSize(600, 500);
     QScreen *screen = QGuiApplication::primaryScreen();
@@ -259,6 +227,14 @@ void GameMenu::resizeEvent(QResizeEvent *event) {
     positionContinueButton();
     positionQuitButton();
     positionAboutButton();
+    positionNewButton();
+    positionLoadButton();
+    positionSaveButton();
+    positionHelpButton();
+    positionOptionsButton();
+    positionCreateCharacterButton();
+    positionAssemblePartyButton();
+    positionRecordsButton();
 }
 
 void GameMenu::refreshContinueState() {
@@ -267,14 +243,14 @@ void GameMenu::refreshContinueState() {
 
     if (!autosaveFile.exists()) {
         m_continueButton->setVisible(false);
-        m_partyPreviewLabel->setVisible(false);
+        //m_partyPreviewLabel->setVisible(false);
         return;
     }
 
     // Check if autosave is valid JSON with a living party
     if (!autosaveFile.open(QIODevice::ReadOnly)) {
         m_continueButton->setVisible(false);
-        m_partyPreviewLabel->setVisible(false);
+        //m_partyPreviewLabel->setVisible(false);
         return;
     }
 
@@ -283,7 +259,7 @@ void GameMenu::refreshContinueState() {
 
     if (doc.isNull() || doc.isEmpty() || !doc.isObject()) {
         m_continueButton->setVisible(false);
-        m_partyPreviewLabel->setVisible(false);
+        //m_partyPreviewLabel->setVisible(false);
         return;
     }
 
@@ -306,14 +282,14 @@ void GameMenu::refreshContinueState() {
 
     if (!hasLiving) {
         m_continueButton->setVisible(false);
-        m_partyPreviewLabel->setVisible(false);
+        //m_partyPreviewLabel->setVisible(false);
         return;
     }
 
     m_continueButton->setVisible(true);
     m_continueButton->setEnabled(true);
-    m_partyPreviewLabel->setVisible(true);
-    m_partyPreviewLabel->setText(partyPreviewText());
+    //m_partyPreviewLabel->setVisible(true);
+    //m_partyPreviewLabel->setText(partyPreviewText());
 }
 
 QString GameMenu::partyPreviewText() const {
@@ -598,8 +574,8 @@ void GameMenu::positionContinueButton() {
     const int btnHeight = 50;
 
     // Example: centered horizontally, 62% down the window
-    const int x = (width() - btnWidth) / 2;
-    const int y = static_cast<int>(height() * 0.60);
+    const int x = (width() - btnWidth) / 4;
+    const int y = static_cast<int>(height() * 0.20);
 
     m_continueButton->setGeometry(x, y, btnWidth, btnHeight);
     m_continueButton->raise(); // Keep above sibling widgets if overlapping
@@ -612,8 +588,8 @@ void GameMenu::positionQuitButton() {
     const int btnHeight = 50;
 
     // Example: centered horizontally, 62% down the window
-    const int x = (width() - btnWidth) / 2;
-    const int y = static_cast<int>(height() * 0.65);
+    const int x = (width() - btnWidth) / 4;
+    const int y = static_cast<int>(height() * 0.25);
 
     m_exitButton->setGeometry(x, y, btnWidth, btnHeight);
     m_exitButton->raise(); // Keep above sibling widgets if overlapping
@@ -626,11 +602,123 @@ void GameMenu::positionAboutButton() {
     const int btnHeight = 50;
 
     // Example: centered horizontally, 62% down the window
-    const int x = (width() - btnWidth) / 2;
-    const int y = static_cast<int>(height() * 0.70);
+    const int x = (width() - btnWidth) / 4;
+    const int y = static_cast<int>(height() * 0.30);
 
     m_aboutButton->setGeometry(x, y, btnWidth, btnHeight);
     m_aboutButton->raise(); // Keep above sibling widgets if overlapping
+}
+
+void GameMenu::positionNewButton() {
+    if (!m_newButton) return;
+
+    const int btnWidth = 260;
+    const int btnHeight = 50;
+
+    // Example: centered horizontally, 62% down the window
+    const int x = (width() - btnWidth) / 4;
+    const int y = static_cast<int>(height() * 0.35);
+
+    m_newButton->setGeometry(x, y, btnWidth, btnHeight);
+    m_newButton->raise(); // Keep above sibling widgets if overlapping
+}
+
+void GameMenu::positionLoadButton() {
+    if (!m_loadButton) return;
+
+    const int btnWidth = 260;
+    const int btnHeight = 50;
+
+    // Example: centered horizontally, 62% down the window
+    const int x = (width() - btnWidth) / 4;
+    const int y = static_cast<int>(height() * 0.40);
+
+    m_loadButton->setGeometry(x, y, btnWidth, btnHeight);
+    m_loadButton->raise(); // Keep above sibling widgets if overlapping
+}
+
+void GameMenu::positionSaveButton() {
+    if (!m_saveButton) return;
+
+    const int btnWidth = 260;
+    const int btnHeight = 50;
+
+    // Example: centered horizontally, 62% down the window
+    const int x = (width() - btnWidth) / 4;
+    const int y = static_cast<int>(height() * 0.45);
+
+    m_saveButton->setGeometry(x, y, btnWidth, btnHeight);
+    m_saveButton->raise(); // Keep above sibling widgets if overlapping
+}
+
+void GameMenu::positionHelpButton() {
+    if (!m_helpButton) return;
+
+    const int btnWidth = 260;
+    const int btnHeight = 50;
+
+    // Example: centered horizontally, 62% down the window
+    const int x = (width() - btnWidth) / 4;
+    const int y = static_cast<int>(height() * 0.50);
+
+    m_helpButton->setGeometry(x, y, btnWidth, btnHeight);
+    m_helpButton->raise(); // Keep above sibling widgets if overlapping
+}
+
+void GameMenu::positionOptionsButton() {
+    if (!m_optionsButton) return;
+
+    const int btnWidth = 260;
+    const int btnHeight = 50;
+
+    // Example: centered horizontally, 62% down the window
+    const int x = (width() - btnWidth) / 4;
+    const int y = static_cast<int>(height() * 0.55);
+
+    m_optionsButton->setGeometry(x, y, btnWidth, btnHeight);
+    m_optionsButton->raise(); // Keep above sibling widgets if overlapping
+}
+
+void GameMenu::positionCreateCharacterButton() {
+    if (!m_createCharacterButton) return;
+
+    const int btnWidth = 260;
+    const int btnHeight = 50;
+
+    // Example: centered horizontally, 62% down the window
+    const int x = (width() - btnWidth) / 4;
+    const int y = static_cast<int>(height() * 0.60);
+
+    m_createCharacterButton->setGeometry(x, y, btnWidth, btnHeight);
+    m_createCharacterButton->raise(); // Keep above sibling widgets if overlapping
+}
+
+void GameMenu::positionAssemblePartyButton() {
+    if (!m_assemblePartyButton) return;
+
+    const int btnWidth = 260;
+    const int btnHeight = 50;
+
+    // Example: centered horizontally, 62% down the window
+    const int x = (width() - btnWidth) / 4;
+    const int y = static_cast<int>(height() * 0.65);
+
+    m_assemblePartyButton->setGeometry(x, y, btnWidth, btnHeight);
+    m_assemblePartyButton->raise(); // Keep above sibling widgets if overlapping
+}
+
+void GameMenu::positionRecordsButton() {
+    if (!m_recordsButton) return;
+
+    const int btnWidth = 260;
+    const int btnHeight = 50;
+
+    // Example: centered horizontally, 62% down the window
+    const int x = (width() - btnWidth) / 4;
+    const int y = static_cast<int>(height() * 0.70);
+
+    m_recordsButton->setGeometry(x, y, btnWidth, btnHeight);
+    m_recordsButton->raise(); // Keep above sibling widgets if overlapping
 }
 
 GameMenu::~GameMenu() {
