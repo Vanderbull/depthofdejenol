@@ -50,7 +50,7 @@ Button clicks â†’ handlers; GSM `gameValueChanged(Party|ActiveCharacterIndex)` â
 - Options is a stub.
 
 ## Integration
-- Reads/writes the same GSM `Party`/`ActiveCharacterIndex` keys used by the bank, sheet, inventory, and arena.
+- Reads/writes the same GSM `Party`/`ActiveCharacterIndex` keys used by the bank, sheet, and inventory.
 - Keep in sync with the 4-slot assumption used elsewhere (party max 4).
 
 ## Verification

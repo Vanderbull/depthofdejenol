@@ -118,7 +118,7 @@ These all read/write through `gameStateManager` and `Character` (core.md).
 main → LoadingScreen → GameMenu / (saved game) → theCity hub ──► location dialogs
                                                                     │
                               dungeon_dialog ◄──────────────────────┘
-                                    │  (combat via ArenaDialog/combat modules)
+                                    │  (combat via combat modules)
                               gameStateManager (state, saves, data, Lua)
 ```
 

@@ -79,7 +79,7 @@ marked ⚡).
 `Endgame.cpp` 132 / `.h` 65 · `BossEncounter.cpp` 86 / `.h` 45 · `DeathRecovery.cpp` 123 / `.h` 70 ·
 `DoorAndSearch.cpp` 98 / `.h` 60 · `DungeonLevelState.cpp` 196 / `.h` 85 · `MonsterBalance.cpp` 182 / `.h` 78 ·
 `QuestChain.cpp` 123 / `.h` 64 · `QuestChainDriver.cpp` 152 / `.h` 46 · `AchievementSystem.cpp` 220 / `.h` 63 ·
-`ResolutionScaler.cpp` 23 / `.h` 39 · `Arena.cpp` 93 / `.h` 56 · `game_resources.cpp` 49 / `.h` 139 ·
+`ResolutionScaler.cpp` 23 / `.h` 39 · `game_resources.cpp` 49 / `.h` 139 ·
 `DungeonThemes.cpp` 114 / `.h` 50 · `AbyssThemes.cpp` 90 / `.h` 31 · `GameConstants.h` 135 ·
 `audioManager.cpp` 62 / `.h` 39 · `SoundEffects.cpp` 98 / `.h` 54 · `savegameVersion`, `LevelTable`, etc.
 
@@ -110,7 +110,7 @@ marked ⚡).
 `character_dialog.cpp` 195 / `.h` 29 · `CharacterSheetDialog.cpp` 474 / `.h` 73
 
 ### Dialog modules (2 files each)
-`about_dialog` · `arena_dialog` (685) · `bank_dialog` (+`TradeDialog` 155) ·
+`about_dialog` · `bank_dialog` (+`TradeDialog` 155) ·
 `character_dialog` · `confinement_dialog` (315) · `general_store` (729) ·
 `guilds_dialog` (415 — see GUILDS_DIALOG.md) · `hall_of_records` (186) ·
 `inventory_dialog` (309) · `journal_dialog` (227) · `library_dialog` (+`BestiaryDialog` 417) ·

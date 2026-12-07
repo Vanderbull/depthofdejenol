@@ -48,8 +48,7 @@ Close → `accept()`; Achievements → `on_achievementsButton_clicked`.
 - `RecordValue` may be ull (formatted via `QLocale`) or a string; unit appended if present.
 
 ## Integration
-- Reads the same persisted `HallOfRecords` the Arena writes (`type:"arena"` entries) and endgame records.
-- `ArenaDialog::recordScore` feeds `HallOfRecords`; this dialog is the viewer.
+- Reads persisted guild-leader and endgame records from `gameStateManager`, ranked via `Endgame::ranked`.
 
 ## Verification
 - `make` + `make check`.

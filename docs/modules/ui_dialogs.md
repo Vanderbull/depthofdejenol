@@ -45,7 +45,6 @@ and the conventions they share. Per-dialog deep dives exist for the complex ones
 | **SeerDialog** | `seer_dialog/SeerDialog.cpp` 251 / `.h` 37 | Seer: prophecies/events | `EventManager` / `gameData()` event entries |
 | **NPCDialog** | `npc_dialog/NPCDialog.cpp` 240 / `.h` 66 | NPC conversation/triggers | NPC data, quests, `EventManager` |
 | **GuildsDialog** | `guilds_dialog/GuildsDialog.cpp` 415 / `.h` 58 | Browse/visit/level/re-acquire guilds | `GUILD_NAMES`, `gameData()` reqStats, `CurrentCharacterGuild`, `logGuildAction`, `GoldSinks`, `SpellBook` — **see `GUILDS_DIALOG.md`** |
-| **ArenaDialog** | `arena_dialog/ArenaDialog.cpp` 685 / `.h` 88 | Arena fight UI | Drives `combat` modules; rewards via `VictoryReward` |
 | **ConfinementDialog** | `confinement_dialog/ConfinementDialog.cpp` 315 / `.h` 73 | Imprisonment/confinement flow | `confinementStock` (`getConfinementStock`), character status |
 | **LibraryDialog** (+ `BestiaryDialog`) | `library_dialog/library_dialog.cpp` 383 / `.h` 54; `BestiaryDialog.cpp` 417 / `.h` 70 | Library (books/recipes) + bestiary (monsters) | `libraryentriesData`, `monsterData()`, `spellData()` |
 

@@ -19,7 +19,7 @@
 #include "src/quest_board/QuestBoardDialog.h"
 #include "src/quest_chain_dialog/QuestChainDialog.h"
 #include "src/npc_dialog/NPCDialog.h"
-#include "src/arena_dialog/ArenaDialog.h"
+
 #include "src/core/AlignmentSystem.h"
 #include <QDebug>
 #include <QDateTime>
@@ -211,8 +211,7 @@ void theCity::setupUi()
     journalButton = new QToolButton(this);
     npcButton = new QToolButton(this);
     exitButton = new QToolButton(this);
-    arenaButton = new QToolButton(this);
-    arenaButton->setObjectName("arenaButton");
+    
 
     gridLayout->addWidget(generalStoreButton,   0, 0);
     gridLayout->addWidget(morgueButton,        0, 1);
@@ -230,7 +229,7 @@ void theCity::setupUi()
     gridLayout->addWidget(journalButton,       3, 0);
     gridLayout->addWidget(npcButton,           3, 1);
     gridLayout->addWidget(exitButton,          3, 2);
-    gridLayout->addWidget(arenaButton,         4, 0);
+    
     
     midLayout->addLayout(gridLayout);
     mainLayout->addLayout(midLayout);
@@ -265,7 +264,7 @@ void theCity::setupUi()
     connect(journalButton,        &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(npcButton,            &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(exitButton,           &QToolButton::clicked, this, &theCity::handleLocationClick);
-    connect(arenaButton,          &QToolButton::clicked, this, &theCity::on_arenaButton_clicked);
+    
 
     connect(sendButton,        &QPushButton::clicked, this, &theCity::sendChatMessage);
     connect(chatInput,         &QLineEdit::returnPressed, this, &theCity::sendChatMessage);
@@ -389,9 +388,7 @@ void theCity::loadButtonIcons()
     exitButton->setIconSize(iconSize);
     exitButton->setToolTip("Exit to main menu");
 
-    arenaButton->setIcon(QIcon(GameResources::getPixmap("npc")));
-    arenaButton->setIconSize(iconSize);
-    arenaButton->setToolTip("Arena");
+    
 }
 
 void theCity::setupStyling()
@@ -553,14 +550,7 @@ void theCity::on_npcButton_clicked() {
     n->exec();
 }
 
-void theCity::on_arenaButton_clicked() {
-    titleLabel->setText(Arena::arenaName());
-    gameStateManager::instance()->enterLocation(GameConstants::CityLocation::Street);
-    // Arena dialog opens as non-modal; closes automatically when window is closed.
-    ArenaDialog *arena = new ArenaDialog(this);
-    arena->setAttribute(Qt::WA_DeleteOnClose);
-    arena->show();
-}
+
 
 void theCity::on_exitButton_clicked() {
     NetworkManager::instance()->sendAction("leave_zone", {{"zone", "theCity"}});

@@ -176,13 +176,13 @@ names. Populates the race/stat/alignment tables used by the manager and creation
 `alignmentFromName`, `canJoinGuild`, `barredGuilds` — the good/evil guild gates
 used by the visit and make-level flows.
 
-### `QuestChain` / `QuestChainDriver` / `AchievementSystem` / `DeathRecovery` / `ResolutionScaler` / `Arena`
+### `QuestChain` / `QuestChainDriver` / `AchievementSystem` / `DeathRecovery` / `ResolutionScaler`
 - **QuestChain** (+Driver) — the quest chain model and driver; reads live
   `DeepestFloor` set by `setDungeonLevel`.
 - **AchievementSystem** — unlock tracking.
 - **DeathRecovery** — post-wipe recovery flow (used with `CombatDeathHandler`).
 - **ResolutionScaler** — UI scaling.
-- **Arena** — arena/boss encounter plumbing.
+
 
 ### `ReleaseInfo` / `savegameVersion` / `ResourceManifest` / `DungeonThemes` / `AbyssThemes`
 - **ReleaseInfo** — version/release-date metadata.

@@ -95,7 +95,7 @@
 - **DungeonLevelState** - Level-specific state
 
 ### Combat Interface
-- **ArenaDialog** - Area combat interface
+
 - **CombatState** - Combat state management
 - **CombatActions** - Action execution
 

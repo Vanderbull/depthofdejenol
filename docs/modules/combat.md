@@ -11,7 +11,7 @@ CombatDeathHandler (deaths/wipe/game over) ─┘
 EncounterBuilder (spawn participants from MDATA5)
 ```
 
-None of these include `<QWidget>`; the UI (`ArenaDialog`, `DungeonDialog` combat)
+None of these include `<QWidget>`; the UI (`DungeonDialog` combat)
 polls or drives them. Damage/death bookkeeping funnels through here so effects
 never poke participant HP directly.
 

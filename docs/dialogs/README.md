@@ -12,7 +12,6 @@ All paths are relative to the repository root. Build with `qmake6 blacklands.pro
 ### Combat / overlay
 | Dialog | File | Lines | Notes |
 |---|---|---|---|
-| ArenaDialog | `src/arena_dialog/ArenaDialog.cpp` | 685 | 10-wave arena, real `TurnEngine`/`CombatActions`/`MonsterAI` |
 | HelpLessonDialog | `src/helplesson/helplesson.cpp` | 828 | embedded HTML manual, anchor + toolbar navigation |
 
 ### Town / location
