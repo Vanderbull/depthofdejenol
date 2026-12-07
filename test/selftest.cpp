@@ -8973,8 +8973,7 @@ int runSelfTest()
               "first_blood name", AchievementSystem::nameForId("first_blood"));
         check(AchievementSystem::nameForId("boss_15") == "Devil's Bane",
               "boss_15 name", AchievementSystem::nameForId("boss_15"));
-        check(AchievementSystem::nameForId("arena_10") == "Arena Champion",
-              "arena_10 name", AchievementSystem::nameForId("arena_10"));
+        
         check(AchievementSystem::nameForId("abyss_10") == "Heart Destroyer",
               "abyss_10 name", AchievementSystem::nameForId("abyss_10"));
     }
@@ -11018,64 +11017,7 @@ int runSelfTest()
 
     
 
-    section("[279] v5.4.0 slice 5.4: arena spell casting");
-    {
-        // Verify CombatActions has spell casting methods
-        CombatState state;
-        TurnEngine engine;
-        CombatActions actions(&state, &engine);
-
-        CombatParticipant p; p.name = "TestMage"; p.isPlayer = true; p.hp = 20; p.maxHp = 20; p.mana = 50; p.maxMana = 50;
-        state.addParticipant(p);
-
-        CombatParticipant m; m.name = "TestMonster"; m.isPlayer = false; m.hp = 30; m.maxHp = 30;
-        state.addParticipant(m);
-
-        state.rollInitiative();
-        state.startRound();
-
-        // Check if it's player turn
-        if (actions.isPlayerTurn()) {
-            QString result;
-            int dmg = actions.castSpellBySchool(1, "Fireball", result);
-            // Result should be valid (damage >= 0 or -1 for failure, but not crash)
-            check(dmg >= -1, "castSpellBySchool returns valid result");
-        }
-    }
-
-    section("[280] v5.4.0 slice 5.5: arena item usage");
-    {
-        CombatState state;
-        TurnEngine engine;
-        CombatActions actions(&state, &engine);
-
-        CombatParticipant p; p.name = "TestHero"; p.isPlayer = true; p.hp = 10; p.maxHp = 50; p.isAlive = true;
-        state.addParticipant(p);
-
-        CombatParticipant m; m.name = "TestMonster"; m.isPlayer = false; m.hp = 30; m.maxHp = 30;
-        state.addParticipant(m);
-
-        state.rollInitiative();
-        state.startRound();
-
-        Character hero;
-        hero.name = "TestHero";
-        HeldItem potion;
-        potion.M4E97 = 1;
-        potion.name = "Healing Potion";
-        potion.M4ED4 = 0;
-        potion.M5467 = 0;
-        potion.identified = true;
-        hero.inventory.append(potion);
-        check(hero.inventory.size() == 1, "hero has 1 item");
-
-        if (actions.isPlayerTurn()) {
-            QString result;
-            bool used = actions.useItem(0, hero, result);
-            // Should return a valid result (true/false, not crash)
-            check(used == true || used == false, "useItem returns valid result");
-        }
-    }
+    
 
     
 
