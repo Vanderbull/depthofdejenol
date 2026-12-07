@@ -99,6 +99,9 @@
 - **CombatState** - Combat state management
 - **CombatActions** - Action execution
 
+### Guilds
+- **GuildsDialog** - Guild browsing, visits, leveling, and log (see `docs/GUILDS_DIALOG.md`)
+
 ## Architecture Principles
 
 1. **Separation of Concerns** - UI, game logic, and data are clearly separated
@@ -117,3 +120,17 @@
 | Combat | `src/combat/CombatState.h` | `src/combat/CombatState.cpp` |
 | Items | `src/items/ItemDatabase.h` | `src/items/ItemDatabase.cpp` |
 | Quests | `src/quest_chain_dialog/QuestChainDialog.h` | `src/quest_chain_dialog/QuestChainDialog.cpp` |
+| Guilds | `src/guilds_dialog/GuildsDialog.h` | `src/guilds_dialog/GuildsDialog.cpp` |
+
+## Documentation
+
+| Doc | Covers |
+|---|---|
+| [`CODE_DOCS.md`](CODE_DOCS.md) | Master index: every module + file inventory, reading order |
+| [`modules/core.md`](modules/core.md) | `gameStateManager`, `Character`/`Party`, data loading, persistence, progression |
+| [`modules/combat.md`](modules/combat.md) | Turn engine, actions, AI, encounters, rewards, deaths |
+| [`modules/data.md`](modules/data.md) | Items, skills, spell casting, race data, automap, events, resources |
+| [`modules/system.md`](modules/system.md) | Entry points, city/menu/dungeon, character/party flows, support services |
+| [`modules/ui_dialogs.md`](modules/ui_dialogs.md) | Catalogue of every modal dialog |
+| [`GUILDS_DIALOG.md`](GUILDS_DIALOG.md) | Deep dive: guilds dialog |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | High-level architecture and key files (this file) |
