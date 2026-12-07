@@ -1,6 +1,6 @@
 #include "GuildsDialog.h"
 #include "src/core/GoldSinks.h"
-#include "src/library_dialog/library_dialog.h" // Include the LibraryDialog header
+#include "src/library_dialog/library_dialog.h"
 #include "src/spell_casting/SpellBook.h"
 #include "src/core/AlignmentSystem.h"
 #include <QApplication>
@@ -323,6 +323,7 @@ void GuildsDialog::on_visitButton_clicked()
     int pCon = gsm->getGameValue("CurrentCharacterConstitution").toInt();
     int pCha = gsm->getGameValue("CurrentCharacterCharisma").toInt();
     int pDex = gsm->getGameValue("CurrentCharacterDexterity").toInt();
+    #ifndef QT_DEBUG
     // --- DEBUG SECTION ---
     qDebug() << "--- Guild Visit Debug ---";
     qDebug() << "Guild Name:" << guildName;
@@ -332,6 +333,7 @@ void GuildsDialog::on_visitButton_clicked()
              << reqs["Str"].toInt() << reqs["Int"].toInt() << reqs["Wis"].toInt() 
              << reqs["Con"].toInt() << reqs["Cha"].toInt() << reqs["Dex"].toInt();
     // ---------------------
+    #endif
     // 3. Compare Stats
     bool meetsReqs = (pStr >= reqs["Str"].toInt() &&
                       pInt >= reqs["Int"].toInt() &&

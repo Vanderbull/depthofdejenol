@@ -8,7 +8,7 @@
 #include <QPushButton>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
-#include <QGroupBox>
+//#include <QGroupBox>
 #include <QMessageBox>
 
 #include "gameStateManager.h"
@@ -51,9 +51,8 @@ private:
     QPushButton *visitButton;
     QPushButton *exitButton;
     void setupConnections(); // Utility function to connect signals and slots
-    void setInitialGuildSelection(); // Function to set the selected guild based on GameState (FIXED: Declaration added)
+    void setInitialGuildSelection(); // Function to set the selected guild based on GameState
     bool hasPassedVisitCheck = false; // Tracks if the player can re-acquaint
-    void updateReAcquaintButtonState(); // Helper to manage button state
 };
 
 #endif // GUILDSDIALOG_H
