@@ -1363,19 +1363,11 @@ void gameStateManager::initializeParty() {
         character["isAlive"] = 0;
         character["Inventory"] = QStringList();
         
-        //party.append(character);
         // 1. Convert the character data into the actual Character struct and add to members
         Character c;
         c.loadFromMap(character); 
         m_partyManager->currentParty().members.append(c);
-
-        // 2. Notify the UI/QML layer using the new unified map
-        //Character c;
-        //c.loadFromMap(character);
-        //m_PC.append(c);
-        //m_currentParty.members.append(c);
     }
-    //m_gameStateData["Party"] = party;
     m_gameStateData["Party"] = m_partyManager->getPartyAsMap();
     emit gameValueChanged("party_data", m_partyManager->getPartyAsMap());
 }

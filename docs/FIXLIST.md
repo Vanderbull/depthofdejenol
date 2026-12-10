@@ -245,8 +245,8 @@ Then remove them from tracking: `git rm --cached blacklands qrc_resources.cpp` a
 ## 21. Commented-Out Dead Code ( REVIEWED )
 **File:** Primarily `GameStateManager.cpp`
 **Problem:** A review found the "~350 lines" figure was overstated — most commented lines are legitimate explanatory documentation (aging, party rules, consequences, section headers), not dead code. Only a small `m_PC`-era subset is genuinely dead.
-**Fix:** Removed the small clear dead stubs (old font vars near the heartbeat, a dead aging `if` block). The larger commented blocks (old `initializeParty` defaults ~1285-1322, duplicate stubs ~1372-1384) are inert; a bulk removal would delete useful documentation and risks the critical state file, so they're left unless a dedicated cleanup pass is wanted.
-**Status:** REVIEWED — small dead stubs removed; remaining commented lines are legitimate documentation, not dead code.
+**Fix:** Removed the small clear dead stubs (old font vars, a dead aging `if` block, and the `initializeParty` duplicate stubs ~1366-1378). The large old-defaults block (~1279-1323) is left: it mixes inert comments with a live-looking closer (`}` at 1323), so a bulk removal is risky — flagged for a dedicated careful cleanup.
+**Status:** REVIEWED/CLEANED — unambiguous dead stubs removed; the large ambiguous block is left safe.
 
 ---
 
