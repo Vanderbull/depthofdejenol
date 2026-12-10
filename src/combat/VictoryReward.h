@@ -15,9 +15,11 @@ public:
     // base level, floored by the dungeon depth it was killed on so a deep-floor
     // kill is never worth less than a floor-matched monster. dungeonLevel is the
     // dungeon floor of the kill (0 = ignore depth, preserving old behaviour).
+    // ngPlusLevel applies the +25%/cycle NG+ reward multiplier (0 = first run).
     static int calculateXp(const QString& monsterName,
                            const QList<QVariantMap>& monsterData,
-                           int dungeonLevel = 0);
+                           int dungeonLevel = 0,
+                           int ngPlusLevel = 0);
 
     // Calculate gold reward for a defeated monster.
     // gold = goldFactor * random(1, 10) * NG+ reward multiplier

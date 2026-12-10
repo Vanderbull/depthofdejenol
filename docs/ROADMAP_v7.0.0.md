@@ -19,6 +19,9 @@ Status: 6.3.0 complete (committed, player-verified). 7.0.0 planned.
 
 - Endgame (Prince / Abyss bosses) endgame-hard but beatable; NG+ multipliers
   (monsters +50%/cycle, gold +25%/cycle) verified end-to-end.
+- 7.0b code fix: XP reward now applies the +25%/cycle NG+ multiplier (was
+  gold-only) — `VictoryReward::calculateXp` gained the multiplier and the boss
+  bonus (`BossEncounter::bossXp`) is scaled too, matching `calculateGold`.
 - [ ] Prince/Abyss/abyss-boss difficulty tuned to the pinned target (player-verified).
 - [ ] NG+ carry-over + multipliers verified across a full NG+ cycle (player-verified).
 

@@ -1866,15 +1866,15 @@ void DungeonDialog::handleVictory()
 
     // Calculate rewards from the same monster table the encounter came from.
     const QList<QVariantMap>& monsters = gsm->getMonsterData();
-    int xp = VictoryReward::calculateXp(m_combatMonsterName, monsters, level);
+    int xp = VictoryReward::calculateXp(m_combatMonsterName, monsters, level, gsm->getNgPlusLevel());
     // Pass the NG+ cycle so the reward multiplier actually applies: without it
     // New Game Plus was all cost and no reward.
     int gold = VictoryReward::calculateGold(m_combatMonsterName, monsters, gsm->getNgPlusLevel());
     QStringList loot = VictoryReward::calculateLoot(m_combatMonsterName, monsters, level);
 
-    // Boss bonus
+    // Boss bonus (NG+ reward multiplier applies to boss XP too, 7.0b)
     if (m_combatIsBoss) {
-        xp = BossEncounter::bossXp(level);
+        xp = qRound(BossEncounter::bossXp(level) * Endgame::ngPlusRewardMultiplier(gsm->getNgPlusLevel()));
     }
 
     // Award rewards
