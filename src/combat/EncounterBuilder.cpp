@@ -1,4 +1,5 @@
 #include "EncounterBuilder.h"
+#include "CombatActions.h"
 #include "src/core/Endgame.h"
 #include "src/core/MonsterBalance.h"
 #include <QVariantMap>
@@ -172,10 +173,56 @@ QList<CombatParticipant> EncounterBuilder::buildEncounter(
         // Everything else is melee and can only reach the front.
         p.ranged = p.canCastSpells || p.canBreathFire;
 
+        // Give the monster its calibrated combat skill (see applyMonsterSkill)
+        // so its attack routes through the 6.1b skill-check path.
+        applyMonsterSkill(p);
+
         result.append(p);
     }
 
     return result;
+}
+
+// The thematic monster pool for a floor: depth-keyed encounter composition.
+// Matches levelFound == floorLevel, widening ±3 while fewer than 4 distinct
+// monsters, and falls back to the whole table so a floor is never empty.
+QStringList EncounterBuilder::thematicMonstersForFloor(const QList<QVariantMap>& monsterData,
+                                                      int floorLevel)
+{
+    QStringList monsters;
+    auto collect = [&](int wantLevel) {
+        for (const QVariantMap& m : monsterData) {
+            if (m.value("levelFound").toInt() == wantLevel) {
+                const QString name = m.value("name").toString();
+                if (!name.isEmpty() && !monsters.contains(name)) {
+                    monsters << name;
+                }
+            }
+        }
+    };
+    collect(floorLevel);
+    for (int delta = 1; delta <= 3 && monsters.size() < 4; ++delta) {
+        if (floorLevel - delta >= 1) collect(floorLevel - delta);
+        collect(floorLevel + delta);
+    }
+    if (monsters.isEmpty()) {
+        for (const QVariantMap& m : monsterData) {
+            const QString name = m.value("name").toString();
+            if (!name.isEmpty()) monsters << name;
+        }
+    }
+    return monsters;
+}
+
+// Calibrate the monster's "Swordsmanship" skill level so its skill mod equals
+// the existing to-hit stat (CombatActions::attackerSkill), preserving the
+// current hit rate while routing enemy attacks through the 6.1b skill-check
+// path (the mod scales with the monster's level, i.e. dungeon depth).
+void EncounterBuilder::applyMonsterSkill(CombatParticipant& p)
+{
+    const int dexBonus = qMax(0, (p.dex - 10) / 2);
+    p.skillLevels.insert(QStringLiteral("Swordsmanship"),
+                        CombatActions::attackerSkill(p) - dexBonus);
 }
 
 int EncounterBuilder::getGroupSize(const QString& monsterName,

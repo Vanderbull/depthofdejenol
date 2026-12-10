@@ -82,6 +82,29 @@ int MonsterAI::chooseTarget() const {
     }
 }
 
+int MonsterAI::skillCheckAttack(int targetIdx, QString& result)
+{
+    if (!m_state || !m_engine || !m_actions) { result = "No combat"; return -1; }
+    if (targetIdx < 0 || targetIdx >= m_state->participantCount()) { result = "No target"; return -1; }
+    const CombatParticipant& target = m_state->participant(targetIdx);
+    const int monsterIdx = m_engine->currentParticipantIndex();
+    const QString monsterName = (monsterIdx >= 0) ? m_state->participant(monsterIdx).name : QStringLiteral("Monster");
+
+    // Depth-scaled enemy attack via the 6.1b skill-check path. The monster's
+    // "Swordsmanship" level (calibrated at encounter build) encodes its combat
+    // skill and scales with its own level, i.e. with dungeon depth. The
+    // difficulty is the target's armor class. A success resolves the hit via
+    // attack() with the to-hit already confirmed; a failure whiffs.
+    const int difficulty = CombatActions::targetArmorClass(target);
+    QString checkResult;
+    const auto res = m_actions->skillCheck(QStringLiteral("Swordsmanship"), targetIdx, difficulty, checkResult);
+    if (res != CombatActions::SkillCheckResult::Success) {
+        result = QStringLiteral("%1's strike falters. %2").arg(monsterName, checkResult);
+        return -1;
+    }
+    return m_actions->attack(targetIdx, result, /*hitResolved=*/true);
+}
+
 QString MonsterAI::takeTurn() {
     if (!m_state || !m_engine || !m_actions) return "No combat";
     if (!isMonsterTurn()) return "Not a monster's turn";
@@ -105,10 +128,11 @@ QString MonsterAI::takeTurn() {
             return QString("%1 has no target!").arg(monsterName);
         }
         QString result;
-        m_actions->attack(targetIdx, result);
-
-        // Apply poison on hit
-        if (monster.canPoison && m_state->participant(targetIdx).isAlive) {
+        // Enemy attack via the 6.1b skill-check path (depth-scaled; the
+        // monster's combat skill is calibrated at encounter build).
+        int dmg = skillCheckAttack(targetIdx, result);
+        // Apply poison only when the attack actually landed.
+        if (dmg >= 0 && monster.canPoison && m_state->participant(targetIdx).isAlive) {
             QString poisonResult;
             m_actions->applyStatus(targetIdx, GameConstants::Poisoned, 3, poisonResult);
             result += " " + poisonResult;
@@ -172,14 +196,14 @@ QString MonsterAI::takeTurn() {
                 }
             }
         }
-        // Fallback: regular attack
+        // Fallback: regular attack via the 6.1b skill-check path
         int targetIdx = chooseTarget();
         if (targetIdx < 0) {
             m_engine->markCurrentActed();
             return QString("%1 has no target!").arg(monsterName);
         }
         QString result;
-        m_actions->attack(targetIdx, result);
+        skillCheckAttack(targetIdx, result);
         m_engine->markCurrentActed();
         return result;
     }

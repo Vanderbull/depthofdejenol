@@ -29,6 +29,13 @@ public:
     // Choose a target for the current monster
     int chooseTarget() const;
 
+    // Enemy attack via the 6.1b skill-check path: rolls the monster's
+    // "Swordsmanship" against the target's armor class and, on a success,
+    // resolves the hit with attack(..., hitResolved=true). Returns damage
+    // dealt or -1 on a whiff. The monster's combat skill is calibrated at
+    // encounter build, so the difficulty scales with its level (depth).
+    int skillCheckAttack(int targetIdx, QString& result);
+
 private:
     CombatState* m_state;
     TurnEngine* m_engine;

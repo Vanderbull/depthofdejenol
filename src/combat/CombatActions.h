@@ -39,7 +39,11 @@ public:
 
     // Attack: current participant attacks target at targetIndex.
     // Returns damage dealt, or -1 on miss/failure.
-    int attack(int targetIndex, QString& result);
+    // hitResolved=true skips the to-hit roll (and the nat-1 fumble / nat-20
+    // crit) and applies a hit the caller already confirmed — used by enemy
+    // actions that resolve the hit through skillCheck() instead. Default false
+    // keeps the classic to-hit behaviour for every existing caller.
+    int attack(int targetIndex, QString& result, bool hitResolved = false);
 
     // To-hit maths, exposed so the balance curve is testable and tunable in
     // one place. Att/Def in the raw data are on very different scales (a

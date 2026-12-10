@@ -29,7 +29,7 @@ int CombatActions::targetArmorClass(const CombatParticipant& target) {
     return 10 + target.level / 2 + qBound(0, target.def / 12, 8);
 }
 
-int CombatActions::attack(int targetIndex, QString& result) {
+int CombatActions::attack(int targetIndex, QString& result, bool hitResolved) {
     if (!m_state || !m_engine) { result = "No combat"; return -1; }
     int attackerIdx = m_engine->currentParticipantIndex();
     if (attackerIdx < 0) { result = "No attacker"; return -1; }
@@ -86,22 +86,22 @@ int CombatActions::attack(int targetIndex, QString& result) {
     // dexterity, AC with level and defense. Calibrated to a ~55-85% hit rate at
     // every depth — see the balance tests.
     // Blind reduces to-hit by 5.
-    int roll = QRandomGenerator::global()->bounded(1, 21);
+    int roll = hitResolved ? 0 : QRandomGenerator::global()->bounded(1, 21);
     int blindPenalty = (attacker.statusFlags & GameConstants::Blinded) ? 5 : 0;
     int toHit = roll + attackerSkill(attacker) - blindPenalty;
     int targetAC = targetArmorClass(target);
 
-    if (roll == 1) {
+    if (!hitResolved && roll == 1) {
         result = QString("%1 fumbles the attack!").arg(attacker.name);
         SoundEffects::instance()->play(SoundEffects::Type::Miss);
         return -1;
     }
-    if (roll == 20 || toHit >= targetAC) {
+    if (hitResolved || roll == 20 || toHit >= targetAC) {
         // Hit: damage = att * swings * damageMod/100 * (1 + levelScale * level / 100)
         double levelMultiplier = 1.0 + (attacker.levelScale * attacker.level) / 100.0;
         int baseDamage = qMax(1, static_cast<int>(attacker.att * attacker.swings * attacker.damageMod / 100.0 * levelMultiplier));
         int damage = baseDamage + QRandomGenerator::global()->bounded(0, 5);
-        if (roll == 20) damage *= 2;  // crit
+        if (!hitResolved && roll == 20) damage *= 2;  // crit
         // Parry: a parried target takes half damage from this blow.
         if (target.isParried) {
             target.isParried = false;  // consumed by the rescue
@@ -131,7 +131,7 @@ int CombatActions::attack(int targetIndex, QString& result) {
         } else {
             result = QString("%1 hits %2 for %3 damage.")
                 .arg(attacker.name).arg(target.name).arg(damage);
-            SoundEffects::instance()->play(roll == 20 ? SoundEffects::Type::CriticalHit : SoundEffects::Type::Hit);
+            SoundEffects::instance()->play((!hitResolved && roll == 20) ? SoundEffects::Type::CriticalHit : SoundEffects::Type::Hit);
         }
         return damage;
     } else {

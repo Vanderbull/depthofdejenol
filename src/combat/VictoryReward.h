@@ -11,9 +11,13 @@
 class VictoryReward {
 public:
     // Calculate XP reward for a defeated monster.
-    // xp = levelFound * 100
+    // XP follows the LevelTable curve (round(30 * level^1.2)) from the monster's
+    // base level, floored by the dungeon depth it was killed on so a deep-floor
+    // kill is never worth less than a floor-matched monster. dungeonLevel is the
+    // dungeon floor of the kill (0 = ignore depth, preserving old behaviour).
     static int calculateXp(const QString& monsterName,
-                           const QList<QVariantMap>& monsterData);
+                           const QList<QVariantMap>& monsterData,
+                           int dungeonLevel = 0);
 
     // Calculate gold reward for a defeated monster.
     // gold = goldFactor * random(1, 10) * NG+ reward multiplier

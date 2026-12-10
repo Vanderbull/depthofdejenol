@@ -29,11 +29,16 @@ const QVariantMap* findMonster(const QString& monsterName,
 } // namespace
 
 int VictoryReward::calculateXp(const QString& monsterName,
-                               const QList<QVariantMap>& monsterData)
+                               const QList<QVariantMap>& monsterData,
+                               int dungeonLevel)
 {
     int level = getMonsterLevel(monsterName, monsterData);
+    if (dungeonLevel > level) level = dungeonLevel;
     // Use the same XP curve as LevelTable: round(30 * level^1.2)
-    // This keeps monster XP proportional to the level curve.
+    // This keeps monster XP proportional to the level curve. Flooring the
+    // effective level at the dungeon depth means reward grows with how deep
+    // the party pushes: a monster killed on floor 10 is worth at least the
+    // XP of a level-10 monster, so deeper floors stay worth the risk.
     return qRound(30.0 * std::pow(level, 1.2));
 }
 

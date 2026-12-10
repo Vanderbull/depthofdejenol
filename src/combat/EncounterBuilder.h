@@ -30,6 +30,20 @@ public:
 
     // Get a display name for a specific monster in a group (e.g. "Orc 1", "Orc 2").
     static QString getMonsterName(const QString& baseName, int index);
+
+    // Pure: the thematic monster pool for a floor. Matches levelFound ==
+    // floorLevel, widening ±3 while fewer than 4 distinct monsters, and falls
+    // back to the whole table so a floor is never empty. Extracted from
+    // DungeonDialog::getThematicMonsters so composition is testable without
+    // game state and keyed by floor depth (that depth's encounter table).
+    static QStringList thematicMonstersForFloor(const QList<QVariantMap>& monsterData,
+                                               int floorLevel);
+
+    // Give a monster a combat skill ("Swordsmanship") calibrated so its skill
+    // mod equals the existing to-hit stat (CombatActions::attackerSkill),
+    // preserving the current hit rate while routing enemy attacks through the
+    // 6.1b skill-check path (the mod scales with the monster's level = depth).
+    static void applyMonsterSkill(CombatParticipant& p);
 };
 
 #endif // ENCOUNTERBUILDER_H
