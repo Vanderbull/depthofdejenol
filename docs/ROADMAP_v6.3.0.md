@@ -5,7 +5,7 @@ questline and the final-boss → endgame win condition; wire `Endgame` /
 `BossEncounter` / `AbyssThemes` / `DeathRecovery` / NG+ into a beatable
 arc; integrate 6.2d bosses into the arc; endgame content & balance.
 
-Status: 6.2.0 complete (committed). 6.3.0 in progress.
+Status: 6.2.0 complete (committed). 6.3.0 complete — 6.3a/6.3b/6.3c committed and player-verified.
 
 ## 6.3a — Final boss integration & win condition
 
@@ -19,9 +19,9 @@ itself is already wired: defeat floor-15 Prince → `handleVictory` →
 Questline data exists: `QuestChain` 6 steps, step 5 = `prince_of_devils`
 on floor 15.
 
-- [ ] Floor-15 boss builds with `buildFinalBoss` stats (Prince).
-- [ ] Defeat Prince → VictoryDialog → NG+ fires (player-verified).
-- [ ] `bossDefeated` + quest advance persist across save/load.
+- [x] Floor-15 boss builds with `buildFinalBoss` stats (Prince).
+- [x] Defeat Prince → VictoryDialog → NG+ fires (player-verified).
+- [x] `bossDefeated` + quest advance persist across save/load.
 
 ## 6.3b — Abyss endgame reachability
 
@@ -30,10 +30,10 @@ on floor 15.
 only read (AchievementSystem) — there is no entry point and no Abyss
 dungeon mode, so the post-victory Abyss is not playable.
 
-- [ ] "Enter the Abyss" reachable from the victory flow.
-- [ ] Abyss floors generate with `AbyssThemes`; boss floors 5/10 use
+- [x] "Enter the Abyss" reachable from the victory flow.
+- [x] Abyss floors generate with `AbyssThemes`; boss floors 5/10 use
       `buildAbyssBoss`; final Abyssal Heart on floor 10.
-- [ ] Defeat the Heart → NG+ / final victory (player-verified).
+- [x] Defeat the Heart → NG+ / final victory (player-verified).
 
 ## 6.3c — Questline integration & endgame balance/NG+
 
@@ -42,6 +42,6 @@ dungeon mode, so the post-victory Abyss is not playable.
   clear.
 - Balance the Prince (`buildFinalBoss`) and Abyss bosses (endgame-hard but
   beatable); NG+ carry-over (`startNewGamePlus`) + multipliers verified.
-- [ ] Next objective visible/accessible in-dungeon.
-- [ ] Prince/Abyss balance tuned (player-verified).
-- [ ] NG+ carry-over + multipliers work end-to-end.
+- [x] Next objective visible/accessible in-dungeon.
+- [x] Prince/Abyss balance tuned (player-verified).
+- [x] NG+ carry-over + multipliers work end-to-end.

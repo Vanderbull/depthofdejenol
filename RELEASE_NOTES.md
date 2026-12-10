@@ -1,6 +1,26 @@
 # Release Notes
 
-**Latest:** v6.2.0 — Dungeon Expansion, Guild System & Consolidation
+**Latest:** v6.3.0 — Endgame & Narrative Spine
+
+## v6.3.0 — Endgame & Narrative Spine (2026-12-10)
+
+Completes the Phase 2 narrative spine: the floor-15 final boss is the Prince of Devils
+(`Endgame::buildFinalBoss`, 5000 HP) instead of the weaker tier-3 boss, and the post-victory
+Abyss is a real, reachable endgame mega-dungeon (10 themed floors, boss floors 5/10, final
+Heart on 10) whose completion drives NG+. Adds in-dungeon quest visibility (a Quest button +
+live objective label) and makes the Abyss run survive save/reload (mode/floor/registry in
+game values, restored on open, cleared on exit-to-city and NG+), with a city re-entry button
+guarded by quest-chain completion. Fixes Abyss torch fuel to store in the Abyss registry.
+
+### Slices 6.3a–6.3c
+- 6.3a Final boss & win condition — floor-15 boss builds with `Endgame::buildFinalBoss` (Prince); defeat → `handleVictory` → chain complete → `VictoryDialog` → NG+ + Hall of Records
+- 6.3b Abyss reachability — mode-aware dungeon (`AbyssThemes` 1–10, separate registry, no collision with main 1–15), `buildAbyssBoss` on floors 5/10, floor-15 Prince, Heart=10 completion → NG+; "Enter the Abyss" from the victory flow
+- 6.3c Questline integration & endgame balance/NG+ — in-dungeon Quest button + objective label refreshed on floor change/after advances; Abyss run persisted (`AbyssActive`/`AbyssFloor`/`AbyssRegistry` game values, restored on open, cleared on exit-to-city and NG+); city Abyss re-entry button guarded by `QuestChainDriver::isChainComplete`; Abyss torch fuel fixed to the Abyss registry
+
+### Endgame flow
+Defeat the floor-15 Prince → VictoryDialog → NG+ (carry party, reset dungeon/quest/playtime, multipliers) + Hall of Records; or "Enter the Abyss" → clear the 10-floor Abyss (Heart=10) → NG+. Mid-Abyss save/reload resumes the run; exiting to the city returns to the main dungeon.
+
+**Verified:** build green (clean `qmake6`+`make -j` exit 0, 0 errors); orphaned-systems and arena-symbol guards PASS (playtest by user: in-dungeon Quest, mid-Abyss save/reload resume, exit-to-city → main, Abyss re-entry fresh at floor 1, NG+ starts in the main dungeon).
 
 ## v6.2.0 — Dungeon Expansion, Guild System & Consolidation (2026-12-10)
 
