@@ -180,7 +180,6 @@ The **src/** directory is split into functional subdirectories:
 | `hall_of_records/hallofrecordsdialog.h` / `.cpp` | Hall of Records (play time, stats). |
 | `load_party_dialog/LoadPartyDialog.h` / `.cpp` | Load/save party. |
 | `loadingscreen/LoadingScreen.h` / `.cpp` | Loading screen. |
-| `message_window/MessageWindow.h` / `.cpp` | Central message window. |
 | `options_dialog/optionsdialog.h` / `.cpp` | Options dialog. |
 | `arena_dialog/ArenaDialog.h` / `.cpp` | Arena mode UI. |
 | `tavern_dialog/TavernDialog.h` / `.cpp` | Inn / tavern UI. |

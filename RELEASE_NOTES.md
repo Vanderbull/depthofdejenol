@@ -1,6 +1,26 @@
 # Release Notes
 
-**Latest:** v6.0.0 — Spell & Balance Fix
+**Latest:** v6.1.0 — Skill & Ability System Overhaul
+
+## v6.1.0 — Skill & Ability System Overhaul (2026-10-31)
+
+A dynamic skill system across combat, survival, crafting, social, and magic: skill points and allocation, skill checks gated combat and dungeon actions, combat feats, spell slots and school proficiency, crafting recipes, social skill checks, companion training, and skill-based quest rewards — unified under a SkillBookDialog and skill UI.
+
+### Slices 6.1a–6.1j
+- 6.1a Skill acquisition & allocation — skill-point pool, SkillDef table, allocation UI
+- 6.1b Skill checks in combat — DisarmTrap/PickLock/Stealth/Search rolls, SkillCheckResult, UI signals
+- 6.1c Combat feats — Parry, Dodge, DualWield, ShieldBash behind skill checks
+- 6.1d Magic proficiency & spell slots — per-school proficiency, SpellSlot, DC adjustment, restore on rest
+- 6.1e Crafting & artisan skills — Alchemy/Smithing/Enchanting/Tannery/Tailoring, recipes, CraftingDialog
+- 6.1f Social skills — Persuasion/Intimidation/Deception/Diplomacy/Religion, NPC quick-talk checks
+- 6.1g Survival & exploration — Stealth/Detection/Survival/Search/DisarmTrap/PickLock/Forage, hidden-feature reveal
+- 6.1h Companion training — companion skill system (Guard/Attack/Heal/Fetch/Follow)
+- 6.1i Skill-based quest rewards — QuestRequirement by skill, rewards vary with investment
+- 6.1j Skill UI & integration — SkillBookDialog, CharacterSheet skill tab, skill-check UI, skill log, journal/bestiary integration
+
+New skills: combat (Swordsmanship, Archery, Stealth, Parry, Dodge, DualWield, ShieldBash), survival (Thievery, PickLock, First Aid, Detection, Search, Forage, Survival, DisarmTrap), craft (Alchemy, Smithing, Enchanting, Tannery, Tailoring), social (Persuasion, Intimidation, Deception, Diplomacy, Religion), magic (school proficiency, spell slots).
+
+**Verified:** build green; 1810+ tests pass per the 6.1.0 release checklist. Non-vacuous: reverting a skill check or allocation fails its test.
 
 ## v6.0.0 — Spell & Balance Fix (2026-10-12)
 

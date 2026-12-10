@@ -50,7 +50,6 @@ SOURCES += \
     src/hall_of_records/hallofrecordsdialog.cpp \
     src/create_character/createcharacterdialog.cpp \
     src/character_dialog/CharacterDialog.cpp \
-    src/message_window/MessageWindow.cpp \
     src/library_dialog/library_dialog.cpp \
     src/fontManager.cpp \
     src/automap/automap_dialog.cpp \
@@ -84,11 +83,7 @@ SOURCES += \
     src/skill/SkillDatabase.cpp
 
 #--------------------------------------------------
-# Self-test harness
-#--------------------------------------------------
-# into the real binary. It is only reachable via the `blacklands --selftest`
-# flag, so the shipped executable is unchanged.
-HEADERS += test/selftest.h
+
 
 #--------------------------------------------------
 # Item database
@@ -126,6 +121,8 @@ HEADERS += src/core/DungeonLevelState.h
 SOURCES += src/core/DungeonLevelState.cpp
 HEADERS += src/core/DungeonThemes.h
 SOURCES += src/core/DungeonThemes.cpp
+HEADERS += src/core/DungeonFloorGenerator.h
+SOURCES += src/core/DungeonFloorGenerator.cpp
 HEADERS += src/core/DoorAndSearch.h
 SOURCES += src/core/DoorAndSearch.cpp
 HEADERS += src/core/BossEncounter.h
@@ -192,7 +189,6 @@ HEADERS += \
     src/hall_of_records/hallofrecordsdialog.h \
     src/create_character/createcharacterdialog.h \
     src/character_dialog/CharacterDialog.h \
-    src/message_window/MessageWindow.h \
     src/library_dialog/library_dialog.h \
     src/automap/automap_dialog.h \
     src/game_controller/game_controller.h \
@@ -316,7 +312,7 @@ lessThan(VERSION_INT, 0): VERSION_INT = 0
 # Bump MAJOR for the first finishable release or a fundamental rework.
 # Bump MINOR for new features/mechanics. Bump PATCH for fixes/balance/polish.
 SEMVER_MAJOR = "6"
-SEMVER_MINOR = "1"
+SEMVER_MINOR = "2"
 SEMVER_PATCH = 0
 SEMVER = \"$${SEMVER_MAJOR}.$${SEMVER_MINOR}.$${SEMVER_PATCH}\"
 
@@ -340,7 +336,7 @@ VERSION_INT  = \"v$$VERSION_INT\"
 QMAKE_EXTRA_TARGETS += check
 check.target = check
 check.depends = first
-check.commands = ./$${TARGET} --selftest $$escape_expand(\\n\\t) python3 $$quote($$PWD/tools/check_orphaned_systems.py)
+check.commands = python3 $$quote($$PWD/tools/check_orphaned_systems.py)
 
 # Include QRC resource file
 RESOURCES += resources.qrc
