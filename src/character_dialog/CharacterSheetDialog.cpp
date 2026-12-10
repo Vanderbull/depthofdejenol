@@ -1,4 +1,5 @@
 #include "CharacterSheetDialog.h"
+#include "src/core/game_resources.h"
 #include "gameStateManager.h"
 #include "character.h"
 #include "src/items/ItemDatabase.h"
@@ -388,7 +389,9 @@ void CharacterSheetDialog::refreshSheet() {
         int row = m_inventoryTable->rowCount();
         m_inventoryTable->insertRow(row);
         m_inventoryTable->setItem(row, 0, new QTableWidgetItem(QString::number(row + 1)));
-        m_inventoryTable->setItem(row, 1, new QTableWidgetItem(item.name));
+        QTableWidgetItem* nameItem = new QTableWidgetItem(item.name);
+        nameItem->setIcon(GameResources::entityIcon(item.name, "")); // items: no specific art -> generic
+        m_inventoryTable->setItem(row, 1, nameItem);
         m_inventoryTable->setItem(row, 2, new QTableWidgetItem(item.identified ? tr("Identified") : tr("Unknown")));
         invCount++;
     }

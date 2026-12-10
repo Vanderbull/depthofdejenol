@@ -12,7 +12,7 @@ audioManager::audioManager(QObject* parent) : QObject(parent) {
     m_musicPlayer = new QMediaPlayer(this);
     m_musicOutput = new QAudioOutput(this);
     m_musicPlayer->setAudioOutput(m_musicOutput);
-    m_musicOutput->setVolume(0.5); // Default 50%
+    m_musicOutput->setVolume(0.0f); // Default 0% (mute by default)
 }
 
 void audioManager::playMusic(const QString& trackName) {

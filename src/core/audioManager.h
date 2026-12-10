@@ -31,7 +31,7 @@ private:
     // Cache for sound effects to prevent lag on playback
     QMap<QString, QSoundEffect*> m_sfxCache;
 
-    float m_sfxVolume = 0.75f;
+    float m_sfxVolume = 0.0f; // 0.0 = muted by default
 signals:
     void musicVolumeChanged(float volume);
 };

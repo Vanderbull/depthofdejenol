@@ -31,7 +31,7 @@ QList<BoardQuest> QuestBoardDialog::availableQuests() {
 
     quests.append(make("kill_rats", "Vermin in the Mines",
                        "Rats have overrun the first floor. Cull them.",
-                       "Guildmaster", 1, "Giant Rat", 5, 200, 500));
+                       "Guildmaster", 1, "Large Rat", 5, 200, 500));
     quests.append(make("kill_goblins", "Goblin Troubles",
                        "Goblins raid the supply caravans. Drive them off.",
                        "Captain of the Guard", 3, "Goblin", 8, 500, 1500));
@@ -40,7 +40,7 @@ QList<BoardQuest> QuestBoardDialog::availableQuests() {
                        "Priest of Light", 7, "Skeleton", 10, 1000, 3000));
     quests.append(make("kill_orcs", "Orc Warband",
                        "An orc warband holds the deep halls. Break them.",
-                       "Guildmaster", 10, "Orc Warrior", 12, 2500, 7500));
+                       "Guildmaster", 10, "Orc", 12, 2500, 7500));
     quests.append(make("fetch_herb", "Medicinal Herbs",
                        "The temple needs moonpetal herbs from the upper floors.",
                        "Temple Acolyte", 2, QString(), 0, 300, 800));

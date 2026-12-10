@@ -3,6 +3,7 @@
 
 #include <QHash>
 #include <QPixmap>
+#include <QIcon>
 #include <QString>
 #include <QDebug>
 #include <QDir>
@@ -30,6 +31,36 @@ public:
     }
 
     /**
+     * @brief The shared placeholder icon used for any entity with no specific artwork.
+     */
+    static QIcon genericIcon() {
+        return QIcon(getPixmap("icon_generic"));
+    }
+
+    /**
+     * @brief Resolve an entity icon: a specific image if one exists in `specificDir`
+     *        (matched by normalized file name), otherwise the shared generic placeholder.
+     *
+     * @param displayName  entity name (e.g. spell/item/monster name) used to match a specific file.
+     * @param specificDir  directory to scan for a specific image (e.g. "resources/images/spells");
+     *                     empty string forces the generic icon.
+     * @return The specific pixmap as a QIcon if found, else the generic icon.
+     */
+    static QIcon entityIcon(const QString& displayName, const QString& specificDir) {
+        auto norm = [](const QString& s) { QString r; for (const QChar c : s) if (c.isLetterOrNumber()) r += c.toLower(); return r; };
+        const QString n = norm(displayName);
+        if (!specificDir.isEmpty()) {
+            const QDir dir(specificDir);
+            const auto files = dir.entryList({"*.png", "*.jpg", "*.jpeg", "*.bmp"}, QDir::Files);
+            for (const QString& f : files) {
+                if (norm(QFileInfo(f).completeBaseName()) == n)
+                    return QIcon(QPixmap(specificDir + "/" + f));
+            }
+        }
+        return QIcon(getPixmap("icon_generic"));
+    }
+
+    /**
      * @brief Explicitly triggers the loading of all game resources from the file system.
      *
      * This function should be called once during game startup.
@@ -47,7 +78,7 @@ private:
     static QHash<QString, QPixmap> s_resources;
     QStringList m_failedResources;
 
-/**
+    /**
      * @brief Internal function to handle the resource loading logic from the file system.
      */
     static void _loadResources() {
@@ -62,7 +93,7 @@ private:
         // QStringList nameFilters;
         // nameFilters << "*.png" << "*.jpg" << "*.jpeg" << "*.gif" << "*.bmp";
         // QFileInfoList fileList = dir.entryInfoList(nameFilters, QDir::Files | QDir::Readable);
-        // foreach (const QFileInfo &fileInfo, fileList) { ... }
+        // foreach (const QFileInfo &fileInfo : fileList) { ... }
 
         // --- 4. Final check and reporting ---
         if (s_resources.isEmpty()) {
@@ -74,11 +105,12 @@ private:
 
     /**
      * @brief Loads all game assets into the static hash.
-     * * IMPORTANT: Use the Qt Resource System path (`:/images/file.png`) for deployment.
+     *
+     * IMPORTANT: Use the Qt Resource System path (`:/images/file.png`) for deployment.
      */
     static void loadResources() {
         // --- YOUR IMAGE LOADING GOES HERE ---
-        
+
         // Example paths (replace these with your actual files/resource paths)
         s_resources.insert("bank", QPixmap("resources/images/bank.png"));
         s_resources.insert("confinement", QPixmap("resources/images/confinement.png"));
@@ -109,6 +141,9 @@ private:
         s_resources.insert("fog", QPixmap("resources/images/fog.png"));
         s_resources.insert("hostile", QPixmap("resources/images/hostile.png"));
         s_resources.insert("introtitle", QPixmap("resources/images/introtitle.png"));
+
+        // Shared placeholder for any entity (item/spell/monster) with no specific artwork.
+        s_resources.insert("icon_generic", QPixmap("resources/images/icon_generic.png"));
 
         // City-dialog buttons. theCity::loadButtonIcons() requests these keys,
         // so they must be registered here or the buttons render blank.

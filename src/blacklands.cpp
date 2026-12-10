@@ -9,7 +9,7 @@
 #include "src/create_character/createcharacterdialog.h"
 #include "src/options_dialog/optionsdialog.h"
 #include "src/about_dialog/AboutDialog.h"
-#include "src/message_window/MessageWindow.h"
+
 #include "src/helplesson/helplesson.h"
 #include "src/loadingscreen/LoadingScreen.h"
 #include "src/load_party_dialog/LoadPartyDialog.h"

@@ -252,6 +252,11 @@ void OptionsDialog::setupUi()
     });
 
     noSoundFxCheckBox = new QCheckBox("No Sound FX");
+    // Sync the checkbox with the SFX volume: checked == muted (volume 0).
+    {
+        const QSignalBlocker blocker(noSoundFxCheckBox);
+        noSoundFxCheckBox->setChecked(audioManager::instance()->getSfxVolume() <= 0.0f);
+    }
     QHBoxLayout *sfxRow = new QHBoxLayout();
     sfxRow->addWidget(sfxVolSlider);
     sfxRow->addWidget(noSoundFxCheckBox);

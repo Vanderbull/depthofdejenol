@@ -1,4 +1,5 @@
 #include "GeneralStore.h"
+#include "src/core/game_resources.h"
 #include "src/core/GoldSinks.h"
 #include "src/items/ItemDatabase.h"
 #include "src/journal_dialog/JournalDialog.h"
@@ -386,6 +387,7 @@ void GeneralStore::populateShopItems()
         costItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         // Store entire QVariantMap in UserRole on the primary item
         nameItem->setData(Qt::UserRole, item);
+        nameItem->setIcon(GameResources::entityIcon(name, "")); // items: no specific art -> generic
 
         m_shopTable->setItem(i, 0, nameItem);
         m_shopTable->setItem(i, 1, typeItem);
@@ -399,7 +401,11 @@ void GeneralStore::populatePlayerInventory()
     m_playerInventoryList->clear();
     Character current = gameStateManager::instance()->getCurrentCharacter();
     for (const HeldItem& item : current.inventory) {
-        m_playerInventoryList->addItem(item.name);
+        {
+            QListWidgetItem* it = new QListWidgetItem(item.name);
+            it->setIcon(GameResources::entityIcon(item.name, "")); // items: no specific art -> generic
+            m_playerInventoryList->addItem(it);
+        }
     }
 }
 

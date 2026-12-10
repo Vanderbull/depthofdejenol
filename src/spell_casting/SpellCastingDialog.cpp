@@ -1,4 +1,5 @@
 #include "SpellCastingDialog.h"
+#include "../core/game_resources.h"
 #include "../core/gameStateManager.h"
 
 #include <QVBoxLayout>
@@ -179,6 +180,7 @@ void SpellCastingDialog::populateSpellList(const QString& category)
         int reqLevel = spell.value("base_level").toInt();
 
         QListWidgetItem* item = new QListWidgetItem(name);
+        item->setIcon(GameResources::entityIcon(name, "resources/images/spells")); // specific if artwork exists, else generic
         item->setData(Qt::UserRole, spell);
 
         // --- Logic for Colors and Disabling ---
