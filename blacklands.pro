@@ -58,6 +58,7 @@ SOURCES += \
     src/helplesson/helplesson.cpp \
     src/mordorstatistics/mordorstatistics.cpp \
     src/guilds_dialog/GuildsDialog.cpp \
+    src/guilds_dialog/GuildQuestData.cpp \
     src/general_store/GeneralStore.cpp \
     src/morgue_dialog/MorgueDialog.cpp \
     src/seer_dialog/SeerDialog.cpp \
@@ -196,6 +197,7 @@ HEADERS += \
     src/helplesson/helplesson.h \
     src/mordorstatistics/mordorstatistics.h \
     src/guilds_dialog/GuildsDialog.h \
+    src/guilds_dialog/GuildQuestData.h \
     src/general_store/GeneralStore.h \
     src/morgue_dialog/MorgueDialog.h \
     src/seer_dialog/SeerDialog.h \
