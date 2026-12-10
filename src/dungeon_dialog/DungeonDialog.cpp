@@ -1425,7 +1425,12 @@ bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
 
     // Add monsters
     if (isBoss) {
-        QVariantMap bossData = BossEncounter::buildBoss(level);
+        QVariantMap bossData;
+        if (level == 15 && monsterName == Endgame::finalBossName()) {
+            bossData = Endgame::buildFinalBoss();
+        } else {
+            bossData = BossEncounter::buildBoss(level);
+        }
         CombatParticipant boss;
         boss.name = monsterName;
         boss.isPlayer = false;
