@@ -49,6 +49,7 @@
 #include <QGraphicsScene>
 #include <QGraphicsView>
 #include <QInputDialog>
+#include <QShowEvent>
 
 
 // Constants that depend on MAP_SIZE (which is now in the header)
@@ -88,6 +89,28 @@ void DungeonDialog::setupControls() {
     }
 }
 
+
+
+void DungeonDialog::scaleGeometry() {
+    QScreen *screen = QGuiApplication::primaryScreen();
+    if (!screen) return;
+    QRect available = screen->availableGeometry();
+    if (available.isEmpty()) return;
+
+    // Fullscreen like the main menu / city
+    setGeometry(available.x(), available.y(), available.width(), available.height());
+    setWindowState(Qt::WindowFullScreen);
+
+    if (layout()) {
+        layout()->invalidate();
+        layout()->activate();
+    }
+}
+
+void DungeonDialog::showEvent(QShowEvent *event) {
+    QDialog::showEvent(event);
+    scaleGeometry();
+}
 
 void DungeonDialog::populateRandomTreasures(int level, QRandomGenerator& rng)
 {
@@ -749,6 +772,11 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     setWindowTitle("Dungeon: Depth of Dejenol");
     setMinimumSize(900, 640);
     resize(1280, 800);
+    // Fullscreen like the main menu / city
+    if (QScreen *scr = QGuiApplication::primaryScreen()) {
+        setGeometry(scr->availableGeometry());
+        setWindowState(Qt::WindowFullScreen);
+    }
     // Load gameStateManager data
 
     // Retrieve Constitution to calculate a simple placeholder for maximum HP

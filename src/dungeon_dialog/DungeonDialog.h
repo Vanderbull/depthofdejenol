@@ -39,6 +39,7 @@ class QLabel;
 class QPushButton;
 class QListWidget;
 class QTimer;
+class QShowEvent;
 
 // Define MAP_SIZE here to resolve initialization errors in the class definition
 const int MAP_SIZE = 30; 
@@ -71,6 +72,8 @@ public:
     void updateCompass(const QString& direction);
     void updateLocation(const QString& location);
     void updateMinimap(int x, int y, int z);
+    void scaleGeometry();
+    void showEvent(QShowEvent *event) override;
 signals:
     void teleporterUsed();
 
