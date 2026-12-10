@@ -18,6 +18,7 @@
 #include "src/journal_dialog/JournalDialog.h"
 #include "src/quest_board/QuestBoardDialog.h"
 #include "src/quest_chain_dialog/QuestChainDialog.h"
+#include "src/core/QuestChainDriver.h"
 #include "src/npc_dialog/NPCDialog.h"
 
 #include "src/core/AlignmentSystem.h"
@@ -211,6 +212,8 @@ void theCity::setupUi()
     journalButton = new QToolButton(this);
     npcButton = new QToolButton(this);
     exitButton = new QToolButton(this);
+    abyssButton = new QToolButton(this);
+    abyssButton->setText("Abyss");
     
 
     gridLayout->addWidget(generalStoreButton,   0, 0);
@@ -229,6 +232,7 @@ void theCity::setupUi()
     gridLayout->addWidget(journalButton,       3, 0);
     gridLayout->addWidget(npcButton,           3, 1);
     gridLayout->addWidget(exitButton,          3, 2);
+    gridLayout->addWidget(abyssButton,          4, 0);
     
     
     midLayout->addLayout(gridLayout);
@@ -264,6 +268,7 @@ void theCity::setupUi()
     connect(journalButton,        &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(npcButton,            &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(exitButton,           &QToolButton::clicked, this, &theCity::handleLocationClick);
+    connect(abyssButton,           &QToolButton::clicked, this, &theCity::on_abyssButton_clicked);
     
 
     connect(sendButton,        &QPushButton::clicked, this, &theCity::sendChatMessage);
@@ -444,6 +449,32 @@ void theCity::on_dungeonButton_clicked() {
     connect(d, &DungeonDialog::exitedDungeonToGameOver, this, [this]() {
         m_gameOver = true;
         this->reject();  // close city -> main menu (startNewGame on finished)
+    });
+    d->show();
+    d->raise();
+    d->activateWindow();
+    d->setFocus();
+    this->hide();
+}
+
+// 6.3c: enter the Abyss (fresh run) once the Prince is dead.
+void theCity::on_abyssButton_clicked()
+{
+    if (!QuestChainDriver::isChainComplete()) {
+        QMessageBox::warning(this, "The Abyss is sealed",
+            "The Prince of Devils must be defeated before the Abyss opens.");
+        return;
+    }
+    stopCityAudio();
+    DungeonDialog *d = new DungeonDialog(this, true);   // 6.3c: start in the Abyss
+    d->setAttribute(Qt::WA_DeleteOnClose);
+    connect(d, &DungeonDialog::exitedDungeonToCity, this, [this]() {
+        this->show();
+        playCityAudio();
+    });
+    connect(d, &DungeonDialog::exitedDungeonToGameOver, this, [this]() {
+        m_gameOver = true;
+        this->reject();
     });
     d->show();
     d->raise();

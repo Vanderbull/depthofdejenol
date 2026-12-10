@@ -51,6 +51,7 @@ private slots:
     void on_journalButton_clicked();
     void on_npcButton_clicked();
     void on_exitButton_clicked();
+    void on_abyssButton_clicked();   // 6.3c: enter the Abyss (when the Prince is dead)
 
     // Multiplayer Slots
     void sendChatMessage();
@@ -89,6 +90,7 @@ private:
     QToolButton *journalButton;
     QToolButton *npcButton;
     QToolButton *exitButton;
+    QToolButton *abyssButton = nullptr;   // 6.3c: re-enter the Abyss (post-Prince)
     
 
     // UI Elements - Multiplayer

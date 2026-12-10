@@ -17,6 +17,8 @@
 #include "../event/EventManager.h"
 #include "src/spell_casting/SpellCastingDialog.h"
 #include "src/quest_board/QuestBoardDialog.h"
+#include "src/quest_chain_dialog/QuestChainDialog.h"
+#include "src/core/QuestChainDriver.h"
 #include "src/automap/automap_dialog.h"
 #include "src/core/Endgame.h"
 #include "src/core/AbyssThemes.h"
@@ -731,7 +733,7 @@ int currentLevel = gsm->getGameValue("DungeonLevel").toInt();
     }
 }
 // --- Constructor Implementation ---
-DungeonDialog::DungeonDialog(QWidget *parent)
+DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     : QDialog(parent),
       m_dungeonScene(new QGraphicsScene(this))
 {
@@ -762,6 +764,21 @@ DungeonDialog::DungeonDialog(QWidget *parent)
     int initialLevel = gsm->getGameValue("DungeonLevel").toInt();
     int initialX = gsm->getGameValue("DungeonX").toInt();
     int initialY = gsm->getGameValue("DungeonY").toInt();
+
+    if (startInAbyss) {
+        // Fresh Abyss run entered from the city (6.3c).
+        m_inAbyss = true;
+        m_abyssFloor = 1;
+        m_abyssRegistry.clear();
+        initialLevel = 1;
+    } else if (gsm->getGameValue("AbyssActive").toBool()) {
+        // Restore an in-progress Abyss run from the save (6.3c).
+        m_inAbyss = true;
+        m_abyssFloor = qMax(1, gsm->getGameValue("AbyssFloor").toInt());
+        m_abyssRegistry.loadFromMap(gsm->getGameValue("AbyssRegistry").toMap());
+        initialLevel = m_abyssFloor;
+    }
+
     // Set defaults if state data is missing (e.g., first time entering)
     if (initialLevel == 0) {
         initialLevel = 1;
@@ -805,6 +822,11 @@ DungeonDialog::DungeonDialog(QWidget *parent)
             if (++col > 2) { col = 0; row++; } // Grid layout: 3 buttons per row
         }
     }
+    // 6.3c: in-dungeon quest access (opens the full main-quest chain).
+    QPushButton* questButton = new QPushButton("Quest", this);
+    questButton->setMinimumSize(60, 26);
+    connect(questButton, &QPushButton::clicked, this, &DungeonDialog::on_questButton_clicked);
+    actionLayout->addWidget(questButton, row, col);
     // Stretch columns to fill the sidebar width evenly
     actionLayout->setColumnStretch(0, 1);
     actionLayout->setColumnStretch(1, 1);
@@ -872,6 +894,10 @@ DungeonDialog::DungeonDialog(QWidget *parent)
     QLabel *alignmentLabel = new QLabel(QString("Alignment: **%1**").arg(alignment));
     infoLayout->addWidget(alignmentLabel, 1, 1);
     rightPanelLayout->addWidget(infoBox);
+    m_objectiveLabel = new QLabel(this);
+    m_objectiveLabel->setWordWrap(true);
+    m_objectiveLabel->setStyleSheet("color: #cfc;");
+    rightPanelLayout->addWidget(m_objectiveLabel);
     updateExperienceLabel();
     rightPanelLayout->addWidget(m_experienceLabel);
     // 2. Gold Display
@@ -1161,6 +1187,8 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
         logMessage(QString("You return to **%1** (Level %2).").arg(theme.name).arg(level));
         // Restore torch fuel from the snapshot.
         m_torchFuel = snap->torchTurnsRemaining;
+        updateObjectiveLabel();
+        syncAbyssState();
         return;
     }
 
@@ -1236,7 +1264,9 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
     }
     // Light a fresh torch on a new floor.
     m_torchFuel = DEFAULT_TORCH_FUEL;
-    DungeonLevelRegistry::instance().levelForEdit(level).torchTurnsRemaining = m_torchFuel;
+    registry.levelForEdit(level).torchTurnsRemaining = m_torchFuel;
+    updateObjectiveLabel();
+    syncAbyssState();
 }
 
 
@@ -1906,6 +1936,7 @@ void DungeonDialog::handleVictory()
     // Advance the main quest chain. This grants any newly earned quest rewards
     // and reports whether the chain just completed.
     QuestChainDriver::AdvanceResult questResult = QuestChainDriver::advance();
+    updateObjectiveLabel();   // 6.3c: refresh the in-dungeon objective
     for (const auto& reward : questResult.grantedRewards) {
         logMessage(QString("<font color='gold'>📜 Quest reward: +%1 gold, +%2 XP (%3)</font>")
                        .arg(reward.gold).arg(reward.xp).arg(reward.stepTitle));
@@ -2001,6 +2032,36 @@ void DungeonDialog::startAbyssRun()
     drawMinimap();
     renderWireframeView();
     logMessage("<font color='purple'>You descend into The Abyss, the dark beneath the dead.</font>");
+}
+
+// 6.3c: open the full main-quest chain while in a dungeon.
+void DungeonDialog::on_questButton_clicked()
+{
+    QuestChainDialog* qc = new QuestChainDialog(this);
+    qc->setAttribute(Qt::WA_DeleteOnClose);
+    qc->exec();
+}
+
+// 6.3c: refresh the sidebar objective label from the current quest step.
+void DungeonDialog::updateObjectiveLabel()
+{
+    if (m_objectiveLabel) {
+        m_objectiveLabel->setText(QString("<b>Quest:</b> %1").arg(QuestChainDriver::progressText()));
+    }
+}
+
+// 6.3c: mirror the Abyss mode/floor/registry into the game values so a
+// mid-Abyss save/reload restores the run (and the city knows it is active).
+void DungeonDialog::syncAbyssState()
+{
+    gameStateManager* gsm = gameStateManager::instance();
+    if (m_inAbyss) {
+        gsm->setGameValue("AbyssActive", true);
+        gsm->setGameValue("AbyssFloor", m_abyssFloor);
+        gsm->setGameValue("AbyssRegistry", m_abyssRegistry.toMap());
+    } else {
+        gsm->setGameValue("AbyssActive", false);
+    }
 }
 
 void DungeonDialog::handlePartyWipe()
@@ -2761,6 +2822,11 @@ void DungeonDialog::handleSurfaceExit()
     // Drop dead bodies from the roster (they are in the morgue) before returning
     // to town; the player fetches/raises them there.
     gameStateManager::instance()->removeDeadFromParty();
+    // 6.3c: leaving the Abyss to the city -> the next dungeon is the main one.
+    if (m_inAbyss) {
+        gameStateManager::instance()->setGameValue("AbyssActive", false);
+        gameStateManager::instance()->setGameValue("AbyssRegistry", QVariantMap());
+    }
     // 1. Emit the signal so the parent/manager knows we are leaving
     emit exitedDungeonToCity();
     // 2. Close the dungeon dialog

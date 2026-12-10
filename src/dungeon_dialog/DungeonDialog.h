@@ -63,7 +63,7 @@ class DungeonDialog : public QDialog
     Q_OBJECT
     friend class DungeonHandlers; // allow the handler to see private members
 public:
-    explicit DungeonDialog(QWidget *parent = nullptr);
+    explicit DungeonDialog(QWidget *parent = nullptr, bool startInAbyss = false);
     //void enterLevel(int level);
     void enterLevel(int level, bool movingUp = false);
     ~DungeonDialog();
@@ -109,6 +109,7 @@ private slots:
     void on_talkButton_clicked();
     void on_stairsButton_clicked();
     void useStairs();
+    void on_questButton_clicked();   // 6.3c: open the main quest chain in-dungeon
     void on_chestButton_clicked();
     void onEventTriggered(const GameEvent& event);
     void initiateFight();
@@ -156,6 +157,8 @@ private:
     bool m_abyssRequested = false;   // set by the victory "Enter the Abyss"
     DungeonLevelRegistry m_abyssRegistry;
     void startAbyssRun();
+    void updateObjectiveLabel();   // 6.3c
+    void syncAbyssState();         // 6.3c: mirror Abyss mode/floor/registry to game values
 
 public:
     PartyInfoDialog *m_charSheet = nullptr; // Track the window here
@@ -182,6 +185,7 @@ public:
     // UI Member Widgets
     QLabel *m_locationLabel;
     QLabel *m_compassLabel;
+    QLabel *m_objectiveLabel = nullptr;   // current main-quest objective (6.3c)
     QListWidget *m_messageLog;
     // Buttons
     QMap<QString, QPushButton*> m_controls;

@@ -2453,7 +2453,11 @@ void gameStateManager::startNewGamePlus() {
         c.isAlive = true;
     }
 
-    // 7. Save the new state.
+    // 7. 6.3c: clear the Abyss run so New Game Plus begins in the main dungeon.
+    setGameValue("AbyssActive", false);
+    setGameValue("AbyssRegistry", QVariantMap());
+    setGameValue("AbyssFloor", 0);
+    // 8. Save the new state.
     packStateForSaving();
 }
 
