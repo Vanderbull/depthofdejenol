@@ -203,8 +203,7 @@ independent.
 ## 5. Open decisions to pin (shape the finished game)
 1. **Bevy:** deferred — a post-finished-game modernization task (see §2.3), not part of
    finishing the C++ game. The permanent-parallel-vs-trial decision is deferred with it.
-2. **Content target numbers** for Phase 3 (depths/biomes, monster/item/quest counts) —
-   state before "content complete" is declared.
+2. **Content target numbers for Phase 3 — PINNED (7.0.0):** 401 monsters (MDATA5.csv/bestiary.json, levels 1–16, all six 3-level bands populated), 370 items (MDATA3.csv), 49 spells across 18 schools (spells.json), 20 level thresholds (levels.json), 15 main dungeon floors + 10 Abyss floors. Content tables are complete against the original Mordor data; 7.0a locks this as a regression guard, 7.0b tunes balance, 7.0c is the verified start→finish playthrough.
 3. **Main story:** authored questline vs emergent/procedural narrative? Affects
    Phase 2 scope.
 4. **Win/endgame specifics:** exact final-boss trigger, endgame-completion → NG+
