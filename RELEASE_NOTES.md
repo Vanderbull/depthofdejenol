@@ -1,6 +1,28 @@
 # Release Notes
 
-**Latest:** v6.1.0 — Skill & Ability System Overhaul
+**Latest:** v6.2.0 — Dungeon Expansion, Guild System & Consolidation
+
+## v6.2.0 — Dungeon Expansion, Guild System & Consolidation (2026-12-10)
+
+Turns the dungeon from a flat floor into a depth-layered experience: themed biomes, seeded procedural floors, depth-scaled encounters and rewards, door/search skills, boss gating, a fog/secret-door/stairs minimap, a full guild system (named ranks, quests with rewards, per-level benefits), and a post-arena consolidation with a static regression guard. Also hardens party ownership (a character belongs to exactly one save — adding it elsewhere strips it from every other party and deletes emptied saves), preserves fog across floor/level transitions, T-key stairs, solo death → game over, multi-character wipe → bodies stay and the party returns to the city, and a tavern Recruit that creates new OR adds existing characters.
+
+### Slices 6.2a–6.2g
+- 6.2a Dungeon floors & themes — per-floor biome themes (DungeonThemes), seeded procedural layout (DungeonFloorGenerator), bidirectional stairs, per-floor depth tracking
+- 6.2b Encounter depth scaling — EncounterBuilder scales monster count/stats/XP by depth (MonsterBalance), thematic composition per depth band
+- 6.2c Doors & search — DoorAndSearch wired into DungeonDialog (Search/PickLock/DisarmTrap skill checks, traps, locks)
+- 6.2d Victory rewards & bosses — VictoryReward depth-scaled XP/loot, BossEncounter at floors 5/10/15 with canDescend gating and boss rewards
+- 6.2e Minimap & fog — DungeonMinimap draws fog of war, hidden doors (after Detection), stairs, and all tile features; standalone automap with Reveal Entire Map
+- 6.2f Guild expansion — named rank tiers per level, per-guild quests (accept/complete with gold/XP rewards, repeatable support), per-level benefits, persisted quest state
+- 6.2g Post-arena consolidation & regression — removed src/arena_dialog/ and all arena symbols; added tools/check_no_arena_symbols.py wired into check.commands
+
+### Party & flow hardening
+- Party ownership: adding a character to a party removes it from every other save's party and deletes saves left with no members
+- Fog-of-war snapshot preserved on floor/level transitions
+- T key triggers stairs; solo death → game over; multi-character wipe → bodies remain, party returns to city
+- Tavern Recruit: create new OR add existing (lists characters not already in the current party)
+- Removed the C++ selftest harness; green build is the verification gate
+
+**Verified:** build green (`make` exit 0, no errors/undefined refs); arena-symbol regression check PASS (no ArenaDialog/Arena::/ArenaRecords/ArenaWavesCleared/arenaButton/on_arenaButton in src/, test/, or .pro); guild quests persist and grant rewards on complete (playtested).
 
 ## v6.1.0 — Skill & Ability System Overhaul (2026-10-31)
 
