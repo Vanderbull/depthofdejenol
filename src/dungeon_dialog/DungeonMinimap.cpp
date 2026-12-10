@@ -132,6 +132,18 @@ void DungeonDialog::drawMinimap()
             stairsRect->setZValue(1);
         }
     }
+    // v6.2.0 slice 6.2e: mark the exit (up stairs) and entrance (down stairs)
+    // with distinct inset markers so the level connectors are discoverable.
+    if (revealAll || m_visitedTiles.contains(m_stairsUpPosition)) {
+        scene->addRect(m_stairsUpPosition.first * TILE_SIZE + TILE_SIZE / 2 - 2,
+                       m_stairsUpPosition.second * TILE_SIZE + TILE_SIZE / 2 - 2,
+                       4, 4, QPen(Qt::black), QBrush(Qt::green));
+    }
+    if (revealAll || m_visitedTiles.contains(m_stairsDownPosition)) {
+        scene->addRect(m_stairsDownPosition.first * TILE_SIZE + TILE_SIZE / 2 - 2,
+                       m_stairsDownPosition.second * TILE_SIZE + TILE_SIZE / 2 - 2,
+                       4, 4, QPen(Qt::black), QBrush(Qt::yellow));
+    }
     // 4. Draw Chutes (Only if visited)
     for (const auto& pos : m_chutePositions) {
         if (revealAll || m_visitedTiles.contains(pos)) {
@@ -263,6 +275,14 @@ void DungeonDialog::drawMinimap()
             scene->addRect(pos.first * TILE_SIZE + 1, pos.second * TILE_SIZE + 1, 
                            TILE_SIZE - 2, TILE_SIZE - 2, 
                            QPen(Qt::darkRed), QBrush(Qt::black));
+        }
+    }
+    // v6.2.0 slice 6.2c: puzzle levers (magenta squares).
+    for (const auto& pos : m_puzzleLeverPositions) {
+        if (revealAll || m_visitedTiles.contains(pos)) {
+            scene->addRect(pos.first * TILE_SIZE + 2, pos.second * TILE_SIZE + 2,
+                           TILE_SIZE - 4, TILE_SIZE - 4,
+                           QPen(Qt::black), QBrush(Qt::magenta));
         }
     }
 

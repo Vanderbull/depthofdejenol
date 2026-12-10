@@ -39,6 +39,11 @@ struct LevelSnapshot {
     // Trapped floor tiles that have already fired (so they don't repeat).
     QSet<QPair<int, int>> triggeredTraps;
 
+    // v6.2.0 slice 6.2c: lever puzzles (lever tile -> locked chest it unlocks).
+    QSet<QPair<int, int>> puzzleLeverPositions;
+    QMap<QPair<int, int>, QPair<int, int>> puzzleLeverChest;
+    QSet<QPair<int, int>> solvedPuzzles;
+
     // Trap positions with their type (e.g. "Spike", "Dart").
     QMap<QPair<int, int>, QString> trapPositions;
 

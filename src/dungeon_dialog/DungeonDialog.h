@@ -326,6 +326,13 @@ public:
     QMap<QPair<int, int>, QString> m_chestKeys; // chest pos -> key name
     QSet<QPair<int, int>> m_openedChests;      // chests already opened
     QSet<QPair<int, int>> m_triggeredTraps;
+    // v6.2.0 slice 6.2c: lever puzzles. Stepping on a lever requires a skill
+    // check; on success it unlocks a linked locked chest (no key needed).
+    QSet<QPair<int, int>> m_puzzleLeverPositions;      // lever tiles
+    QMap<QPair<int, int>, QPair<int, int>> m_puzzleLeverChest; // lever -> chest
+    QSet<QPair<int, int>> m_solvedPuzzles;             // levers already activated
+    void generatePuzzles(QRandomGenerator& rng);
+    void tryActivatePuzzle(const QPair<int, int>& leverPos);
     QMap<QString, QString> m_MonsterAttitude;
     enum class StairDirection {
         Up,

@@ -1,11 +1,39 @@
 #include "DungeonFloorGenerator.h"
 
 #include <QList>
+#include <QDebug>
 
 namespace {
 struct Room {
     int x, y, w, h;
 };
+
+// BFS flood from the spawn over the walkable set. Procedural generation must
+// never leave an unreachable island: every walkable tile must be reachable from
+// the player start. The carver links each room to the existing tree, so this
+// should always hold; the check proves it instead of assuming it.
+bool floorLayoutIsConnected(const DungeonFloorLayout& layout)
+{
+    if (layout.walkable.isEmpty()) return true;
+    QSet<QPair<int, int>> visited;
+    QList<QPair<int, int>> stack;
+    visited.insert(layout.playerStart);
+    stack.append(layout.playerStart);
+    while (!stack.isEmpty()) {
+        const QPair<int, int> p = stack.takeLast();
+        const int x = p.first, y = p.second;
+        const QPair<int, int> neighbors[4] = {
+            {x + 1, y}, {x - 1, y}, {x, y + 1}, {x, y - 1}
+        };
+        for (const auto& n : neighbors) {
+            if (layout.walkable.contains(n) && !visited.contains(n)) {
+                visited.insert(n);
+                stack.append(n);
+            }
+        }
+    }
+    return visited.size() == layout.walkable.size();
+}
 } // namespace
 
 DungeonFloorLayout generateFloorLayout(QRandomGenerator& rng, int mapSize, int roomCount)
@@ -129,6 +157,11 @@ DungeonFloorLayout generateFloorLayout(QRandomGenerator& rng, int mapSize, int r
                 layout.walkable.insert({x, y});
 
     layout.playerStart = { rooms[0].x + 1, rooms[0].y + 1 };
+    // Prove connectivity (6.2a): the carver builds a tree, but verify no
+    // unreachable island slipped in rather than assuming it.
+    if (!floorLayoutIsConnected(layout))
+        qWarning() << "DungeonFloorGenerator: walkable set is not fully connected "
+                   << "(walkable=" << layout.walkable.size() << ")";
     return layout;
 }
 

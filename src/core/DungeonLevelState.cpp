@@ -85,6 +85,17 @@ QVariantMap LevelSnapshot::toMap() const {
     m["unlockedDoors"] = positionsToList(unlockedDoors);
     m["triggeredTraps"] = positionsToList(triggeredTraps);
     m["trapPositions"] = monsterMapToList(trapPositions);
+
+    // v6.2.0 slice 6.2c: lever puzzles (lever -> linked chest).
+    QVariantList puzzles;
+    for (auto it = puzzleLeverChest.constBegin(); it != puzzleLeverChest.constEnd(); ++it) {
+        QVariantMap pm;
+        pm["leverX"] = it.key().first; pm["leverY"] = it.key().second;
+        pm["chestX"] = it.value().first; pm["chestY"] = it.value().second;
+        puzzles.append(pm);
+    }
+    m["puzzles"] = puzzles;
+    m["solvedPuzzles"] = positionsToList(solvedPuzzles);
     return m;
 }
 
@@ -115,6 +126,17 @@ void LevelSnapshot::loadFromMap(const QVariantMap& map) {
     unlockedDoors = listToPositions(map.value("unlockedDoors").toList());
     triggeredTraps = listToPositions(map.value("triggeredTraps").toList());
     trapPositions = listToMonsterMap(map.value("trapPositions").toList());
+
+    // v6.2.0 slice 6.2c: lever puzzles (lever -> linked chest).
+    puzzleLeverPositions.clear(); puzzleLeverChest.clear(); solvedPuzzles.clear();
+    for (const QVariant& v : map.value("puzzles").toList()) {
+        QVariantMap pm = v.toMap();
+        const QPair<int, int> lever{pm.value("leverX", 0).toInt(), pm.value("leverY", 0).toInt()};
+        const QPair<int, int> chest{pm.value("chestX", 0).toInt(), pm.value("chestY", 0).toInt()};
+        puzzleLeverChest.insert(lever, chest);
+        puzzleLeverPositions.insert(lever);
+    }
+    solvedPuzzles = listToPositions(map.value("solvedPuzzles").toList());
 }
 
 // --- DungeonLevelRegistry ---

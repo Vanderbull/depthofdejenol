@@ -415,6 +415,10 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
     DungeonHandlers::handleExtinguisher(this, newX, newY);
     DungeonHandlers::handleEncounters(this, newX, newY);
     DungeonHandlers::handlePit(this, newX, newY); // Added pit check
+    // v6.2.0 slice 6.2c: stepping on a rune-lever activates it (skill-gated).
+    if (m_puzzleLeverPositions.contains(qMakePair(newX, newY))
+        && !m_solvedPuzzles.contains(qMakePair(newX, newY)))
+        tryActivatePuzzle(qMakePair(newX, newY));
     updateTorchState();
     logMessage(QString("You move to (%1, %2).").arg(newX).arg(newY));
 
@@ -1121,6 +1125,10 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
         m_trapPositions = snap->trapPositions;
         m_triggeredTraps = snap->triggeredTraps;
         m_openedChests = snap->openedChests;
+        // v6.2.0 slice 6.2c: restore lever puzzles.
+        m_puzzleLeverPositions = snap->puzzleLeverPositions;
+        m_puzzleLeverChest = snap->puzzleLeverChest;
+        m_solvedPuzzles = snap->solvedPuzzles;
         m_roomFloorTiles.clear();
 
         // Some of the cleared monsters have moved back in.
@@ -1158,6 +1166,8 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
     populateRandomTreasures(theme.treasureCount, treasureRng);
     // Scale the number of special tiles with the theme.
     generateSpecialTiles(theme.monsterCount + theme.trapCount, levelRng);
+    // v6.2.0 slice 6.2c: place a rune-lever puzzle linked to a locked chest.
+    generatePuzzles(levelRng);
 
     // 3. Boss floors get their guardian placed on a room tile.
     if (theme.isBossFloor && !theme.bossName.isEmpty()) {
@@ -1189,6 +1199,10 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
     snap.trapPositions = m_trapPositions;
     snap.triggeredTraps = m_triggeredTraps;
     snap.openedChests = m_openedChests;
+    // v6.2.0 slice 6.2c: persist lever puzzles so returning to the floor keeps them.
+    snap.puzzleLeverPositions = m_puzzleLeverPositions;
+    snap.puzzleLeverChest = m_puzzleLeverChest;
+    snap.solvedPuzzles = m_solvedPuzzles;
     registry.store(snap);
 
     // 6. Update Game State and UI
@@ -1237,6 +1251,17 @@ void DungeonDialog::openAutomap()
     QString facing = m_compassLabel->text().replace("Facing ", "").toUpper();
 
     AutomapDialog* dlg = new AutomapDialog(this);
+    // v6.2.0 slice 6.2e: show the real explored map + stairs + exit/entrance
+    // instead of the bare position dot. Floor 1's up/down stairs are the
+    // surface exit/entrance; deeper floors show only the U/D stairs.
+    DungeonMapData data;
+    data.visited = m_visitedTiles;
+    data.stairsUp = m_stairsUpPosition;
+    data.stairsDown = m_stairsDownPosition;
+    data.exitPos = (z == 1) ? m_stairsUpPosition : QPair<int, int>{-1, -1};
+    data.entrancePos = (z == 1) ? m_stairsDownPosition : QPair<int, int>{-1, -1};
+    data.level = z;
+    dlg->setMapData(data);
     dlg->updatePlayerPosition(x, y, facing);
     dlg->setAttribute(Qt::WA_DeleteOnClose);
     dlg->show();
@@ -1939,6 +1964,10 @@ void DungeonDialog::storeCurrentFloorSnapshot()
     snap.trapPositions = m_trapPositions;
     snap.triggeredTraps = m_triggeredTraps;
     snap.openedChests = m_openedChests;
+    // v6.2.0 slice 6.2c: persist lever puzzles on save/exit.
+    snap.puzzleLeverPositions = m_puzzleLeverPositions;
+    snap.puzzleLeverChest = m_puzzleLeverChest;
+    snap.solvedPuzzles = m_solvedPuzzles;
     snap.torchTurnsRemaining = m_torchFuel;
     // The boss flag lives in the snapshot (not a member); carry it over.
     if (const LevelSnapshot* existing = registry.level(level))
@@ -2735,6 +2764,79 @@ void DungeonDialog::processTreasureOpening()
         drawMinimap();
     }
 }
+// v6.2.0 slice 6.2c: place a rune-lever linked to a locked chest. The lever
+// sits on a free walkable tile adjacent to the chest; stepping on it and
+// succeeding at a skill check unlocks the chest (no key needed).
+void DungeonDialog::generatePuzzles(QRandomGenerator& rng)
+{
+    Q_UNUSED(rng);
+    m_puzzleLeverPositions.clear();
+    m_puzzleLeverChest.clear();
+    m_solvedPuzzles.clear();
+    if (m_lockedChests.isEmpty()) return;
+
+    const QPair<int, int> chest = *m_lockedChests.begin();
+    const QPair<int, int> neighbors[4] = {
+        {chest.first + 1, chest.second}, {chest.first - 1, chest.second},
+        {chest.first, chest.second + 1}, {chest.first, chest.second - 1}
+    };
+    QPair<int, int> lever;
+    bool found = false;
+    for (const auto& n : neighbors) {
+        if (n.first < 0 || n.first >= MAP_SIZE || n.second < 0 || n.second >= MAP_SIZE) continue;
+        if (m_obstaclePositions.contains(n)) continue;
+        if (m_treasurePositions.contains(n)) continue;
+        if (n == m_stairsUpPosition || n == m_stairsDownPosition) continue;
+        if (m_lockedChests.contains(n)) continue;
+        lever = n; found = true; break;
+    }
+    if (!found) return;  // no adjacent free tile; skip this floor's puzzle
+
+    m_puzzleLeverPositions.insert(lever);
+    m_puzzleLeverChest.insert(lever, chest);
+    logMessage(QString("<font color='gold'>A rune-lever sits beside the locked chest at (%1, %2).</font>")
+               .arg(lever.first).arg(lever.second));
+}
+
+// v6.2.0 slice 6.2c: stepping on a lever requires a skill check; on success
+// (or partial success) the linked chest unlocks. Failure leaves it shut and
+// retryable. High skill raises the odds of Success vs. Failure.
+void DungeonDialog::tryActivatePuzzle(const QPair<int, int>& leverPos)
+{
+    if (m_solvedPuzzles.contains(leverPos)) return;
+    auto it = m_puzzleLeverChest.constFind(leverPos);
+    if (it == m_puzzleLeverChest.constEnd()) return;
+    const QPair<int, int> chest = it.value();
+
+    gameStateManager* gsm = gameStateManager::instance();
+    const Character actor = gsm->getCurrentCharacter();
+    int skill = actor.skillLevel("DisarmTrap");
+    if (skill <= 0) skill = actor.skillLevel("Thievery");
+    const int dexMod = qMax(0, (actor.dexterity - 10) / 2);
+    const int floorLevel = qMax(1, gsm->getGameValue("DungeonLevel").toInt());
+    const int dc = 10 + floorLevel;
+
+    QString reason;
+    QRandomGenerator rng(QRandomGenerator::global()->generate());
+    const auto res = DoorAndSearch::checkSkill(skill, dexMod, dc, rng);
+    if (res == DungeonCheckResult::Success || res == DungeonCheckResult::PartialSuccess) {
+        m_solvedPuzzles.insert(leverPos);
+        m_lockedChests.remove(chest);
+        m_chestKeys.remove(chest);
+        logMessage(QString("<font color='gold'>The rune-lever clicks; the chest at (%1, %2) unlocks.</font>")
+                   .arg(chest.first).arg(chest.second));
+        JournalDialog::addEntry("Exploration",
+            QString("Pulled the rune-lever at (%1, %2) and unlocked the chest there.")
+                .arg(leverPos.first).arg(leverPos.second));
+    } else {
+        logMessage(QString("<font color='orange'>The rune-lever jams (%1). You need a better check.</font>").arg(reason));
+        JournalDialog::addEntry("Exploration",
+            QString("Failed to pull the rune-lever at (%1, %2): %3")
+                .arg(leverPos.first).arg(leverPos.second).arg(reason));
+    }
+    drawMinimap();
+}
+
 bool DungeonDialog::isWallAt(int x, int y) {
     // Check if the coordinates are outside the map boundaries
     if (x < 0 || x >= MAP_SIZE || y < 0 || y >= MAP_SIZE) {

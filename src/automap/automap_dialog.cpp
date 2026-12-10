@@ -36,14 +36,50 @@ void MapViewWidget::paintEvent(QPaintEvent *event) {
     borderPen.setWidth(1);
     painter.setPen(borderPen);
     painter.drawRect(0, 0, width - 1, height - 1);
-    
+
+    // v6.2.0 slice 6.2e: render the real dungeon map (explored tiles + stairs +
+    // exit/entrance + player) when the DungeonDialog supplies map data.
+    if (hasMapData()) {
+        const int MAP_SIZE = 30;
+        const int tileW = qMax(1, width / MAP_SIZE);
+        const int tileH = qMax(1, height / MAP_SIZE);
+        for (int x = 0; x < MAP_SIZE; ++x)
+            for (int y = 0; y < MAP_SIZE; ++y) {
+                bool explored = m_map.visited.contains(qMakePair(x, y));
+                QColor col = explored ? QColor("#3a3a3a") : QColor("#0a0a0a");
+                painter.fillRect(x * tileW, y * tileH, tileW, tileH, col);
+            }
+        auto drawMark = [&](const QPair<int, int>& p, const QColor& c, const QString& ch) {
+            if (p.first < 0 || p.second < 0) return;
+            painter.setPen(c);
+            painter.setBrush(c);
+            int px = p.first * tileW + tileW / 2 - 4;
+            int py = p.second * tileH + tileH / 2 - 4;
+            painter.drawRect(px, py, 8, 8);
+            painter.setBrush(Qt::NoBrush);
+            painter.drawText(QRect(px - 6, py - 16, 24, 16), Qt::AlignCenter, ch);
+        };
+        drawMark(m_map.stairsUp, QColor("#4FC3F7"), "U");
+        drawMark(m_map.stairsDown, QColor("#FFB74D"), "D");
+        drawMark(m_map.exitPos, QColor("#66BB6A"), "EXIT");
+        drawMark(m_map.entrancePos, QColor("#FFCA28"), "IN");
+        if (playerVisible) {
+            int px = qBound(5, playerX * tileW + tileW / 2 - 4, width - 9);
+            int py = qBound(5, playerY * tileH + tileH / 2 - 4, height - 9);
+            painter.setBrush(QColor("#FF4500"));
+            painter.setPen(QPen(QColor("#FFFFFF"), 2));
+            painter.drawEllipse(px, py, 8, 8);
+        }
+        return;
+    }
+
     if (!playerVisible) {
         painter.setPen(QColor("#5D4037"));
         painter.setFont(QFont("Consolas", 14));
         painter.drawText(rect(), Qt::AlignCenter, "Map Data (Position Hidden)");
         return;
     }
-    // 2. Draw the Player Marker (The Dot)
+    // 2. Draw the Player Marker (The Dot) - fallback when no map data.
     const int MAP_MAX_COORD = 100;
     qreal normalizedX = (qreal)playerX / MAP_MAX_COORD;
     qreal normalizedY = (qreal)playerY / MAP_MAX_COORD; 
@@ -113,6 +149,12 @@ void AutomapDialog::updatePlayerPosition(int x, int y, const QString &facing) {
  * @brief Handles key presses for map movement.
  */
 void AutomapDialog::keyPressEvent(QKeyEvent *event) {
+    // v6.2.0 slice 6.2e: with a real map, the player dot follows the dungeon,
+    // so arrow-key movement is disabled (only Esc closes).
+    if (hasMapData() && event->key() != Qt::Key_Escape) {
+        event->accept();
+        return;
+    }
     int newX = currentX;
     int newY = currentY;
     QString newFacing = currentFacing;
