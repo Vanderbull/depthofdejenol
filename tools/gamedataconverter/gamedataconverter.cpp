@@ -464,7 +464,69 @@ int main(int argc, char *argv[]) {
     QTextStream f(&file);
     QJsonDocument doc(root);
 
-    if (extension == "json") {
+    auto csvQuote = [](const QString& s) {
+        if (!(s.contains(',') || s.contains('"') || s.contains('\n') || s.contains('\r'))) return s;
+        QString t = s;
+        t.replace("\"", "\"\"");
+        return "\"" + t + "\"";
+    };
+    auto writeBlock = [&](const QString& base, const QString& name, const QStringList& header,
+                          const std::vector<QStringList>& rows) {
+        QFile f(base + "_" + name + ".csv");
+        if (!f.open(QIODevice::WriteOnly | QIODevice::Text)) { qCritical() << "cannot write" << (base + "_" + name + ".csv"); return; }
+        QTextStream o(&f);
+        o << header.join(",") << "\n";
+        for (const auto& r : rows) { QStringList l; for (const auto& c : r) l << csvQuote(c); o << l.join(",") << "\n"; }
+        f.close();
+    };
+
+    if (extension == "csv") {
+        file.close(); // write per-block files instead of the base .csv
+        QString base = outPath;
+        if (base.endsWith(".csv", Qt::CaseInsensitive)) base.chop(4);
+        QStringList statNames{"Str","Int","Wis","Con","Cha","Dex","U7"};
+        QStringList resNames{"Fire","Cold","Electric","Mind","Poison","Disease","Magic","Physical","Weapon","Spell","Special","U12"};
+        // Races
+        { QStringList h{"name"}; for (auto& s : statNames) h << "min_" + s; for (auto& s : statNames) h << "max_" + s;
+          for (auto& s : resNames) h << "res_" + s; h << "alignment" << "size" << "bonusPoints" << "maxAge" << "expFactor";
+          std::vector<QStringList> rows;
+          for (const auto& r : gd.races) { QStringList row{QString::fromStdString(r.name)};
+            for (int i=0;i<7;i++) row << QString::number(r.minStats[i]);
+            for (int i=0;i<7;i++) row << QString::number(r.maxStats[i]);
+            for (int i=0;i<12;i++) row << QString::number(r.resistances[i]);
+            row << QString::number((qlonglong)r.alignment) << QString::number(r.size) << QString::number(r.bonusPoints)
+                << QString::number(r.maxAge) << QString::number(r.expFactor,'g',9); rows.push_back(row); }
+          writeBlock(base, "races", h, rows); }
+        // Guilds
+        { QStringList h{"name","averageHits","MaxLevel","MH","expFactor","u3"};
+          for (auto& s : statNames) h << "req_" + s; h << "alignment";
+          for (int i=0;i<7;i++) h << "abilityrate_" + QString::number(i);
+          h << "u7" << "u8" << "questPercentage";
+          for (int i=0;i<38;i++) h << "spellstuff_" + QString::number(i);
+          h << "RaceMask" << "u12" << "levelMod" << "u13" << "u14" << "u15" << "u16" << "u17" << "u18";
+          std::vector<QStringList> rows;
+          for (const auto& g : gd.guilds) { QStringList row{QString::fromStdString(g.name), QString::number(g.averageHits),
+                QString::number(g.MaxLevel), QString::number(g.MH), QString::number(g.expFactor,'g',9), QString::number(g.u3)};
+            for (int i=0;i<7;i++) row << QString::number(g.reqStats[i]);
+            row << QString::number((qlonglong)g.alignment);
+            for (int i=0;i<7;i++) row << QString::number(g.abilityrates[i],'g',9);
+            row << QString::number(g.u7) << QString::number(g.u8) << QString::number(g.questPercentage,'g',9);
+            for (int i=0;i<38;i++) row << QString::number(g.spellstuff[i],'g',9);
+            row << QString::number((qlonglong)g.RaceMask) << QString::number(g.u12) << QString::number(g.levelMod,'g',9)
+                << QString::number(g.u13,'g',9) << QString::number(g.u14,'g',9) << QString::number(g.u15)
+                << QString::number(g.u16,'g',9) << QString::number(g.u17) << QString::number(g.u18);
+            rows.push_back(row); }
+          writeBlock(base, "guilds", h, rows); }
+        // Simple blocks
+        { std::vector<QStringList> rows; for (const auto& s : gd.subItemTypes) rows.push_back({QString::fromStdString(s.name), QString::number(s.itemtype)});
+          writeBlock(base, "subItemTypes", {"name","itemtype"}, rows); }
+        { std::vector<QStringList> rows; for (const auto& s : gd.itemTypes) rows.push_back({QString::fromStdString(s.name), QString::number(s.IsEquipable)});
+          writeBlock(base, "itemTypes", {"name","isEquipable"}, rows); }
+        { std::vector<QStringList> rows; for (const auto& s : gd.subMonsterTypes) rows.push_back({QString::fromStdString(s.name), QString::number(s.MonsterType)});
+          writeBlock(base, "subMonsterTypes", {"name","monsterTypeID"}, rows); }
+        { std::vector<QStringList> rows; for (const auto& s : gd.monsterTypes) rows.push_back({QString::fromStdString(s.name), QString::number(s.notUsed)});
+          writeBlock(base, "monsterTypes", {"name","notUsed"}, rows); }
+    } else if (extension == "json") {
         f << doc.toJson(QJsonDocument::Indented);
     } else if (extension == "js") {
         // Output as a JavaScript variable (camelCase for JS convention)

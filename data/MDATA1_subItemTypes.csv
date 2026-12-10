@@ -1,0 +1,36 @@
+name,itemtype
+Hands,0
+Dagger,0
+Cross,0
+Sword,0
+Staff,0
+Mace,0
+Axe,0
+Hammer,0
+Leather Armor,1
+Chain Armor,1
+Plate Armor,1
+Shield,2
+Cap,3
+Helmet,3
+Gloves,4
+Gauntlets,4
+Cloak,5
+Bracers,7
+Sash,8
+Belt,18
+Boots,6
+Ring,9
+Amulet,15
+Potion,10
+Scroll,12
+Tome,13
+Dust,11
+Crystal,21
+Rod,14
+Stone,20
+Sphere,16
+Cube,17
+Artifact,19
+Miscellaneous Item,23
+Guild Crest,22

@@ -1,0 +1,25 @@
+name,isEquipable
+Weapon,1
+Armor,1
+Shield,1
+Head Protection,1
+Hand Protection,1
+Cloth,1
+Foot Protection,1
+Wrist Protection,1
+Garment,1
+Ornament,1
+Liquid,0
+Particles,0
+Parchment,0
+Book,0
+Stick,0
+Neck Ornament,1
+Round Object,0
+Square Object,0
+Waist Protection,1
+Old Object,1
+Element,1
+Glittering Object,0
+Crest,1
+Miscellaneous Object,-1
