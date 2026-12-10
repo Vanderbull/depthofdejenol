@@ -106,6 +106,10 @@ private:
     // Standalone
     bool isOfflineMode = false;
     void startOfflineMode();
+    bool m_gameOver = false;
+
+public:
+    bool wasGameOver() const { return m_gameOver; }
 
 protected:
     void keyPressEvent(QKeyEvent *event) override;

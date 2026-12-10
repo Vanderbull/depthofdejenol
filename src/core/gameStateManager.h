@@ -313,6 +313,18 @@ public:
     // --- Persistence ---
     bool loadCharacterFromFile(const QString& characterName);
     bool saveCharacterToFile(int partyIndex);
+    // Remove every dead member from the active roster, stashing each body in the
+    // morgue (data/characters) first so it can be fetched/raised later.
+    void removeDeadFromParty();
+    // Revive data/characters/<name>.json and APPEND it to the party (preserving
+    // living members) — used by the morgue raise. Does not clear the party.
+    bool resurrectCharacterToParty(const QString& name);
+    // Move an existing character (data/characters/<name>.json) into the current
+    // party, removing it from any other save's party first. False if it is
+    // already in the current party or cannot be read.
+    bool addExistingCharacterToParty(const QString& name);
+    QString currentSaveName() const { return m_currentSaveName; }
+    void setCurrentSaveName(const QString& name) { m_currentSaveName = name; }
     //bool verifySaveGame(const QString& characterName);
     //bool repairSaveGame(const QString& characterName);
     void startAutosave(int intervalms = 10000);
@@ -380,6 +392,7 @@ private slots:
 private:
     int m_currentCharacterIndex = 0;
     QList<PlacedItem> m_placedItems;
+    QString m_currentSaveName = "autosave";
     QVariantMap m_gameStateData;
     QMap<QString, int> m_confinementStock;
     QList<QVariantMap> m_gameData;

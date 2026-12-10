@@ -2,8 +2,15 @@
 #include "gameStateManager.h"
 #include "src/core/GoldSinks.h"
 #include "character.h"
+#include "src/create_character/createcharacterdialog.h"
+#include "src/race_data/RaceData.h"
 #include <QtWidgets>
 #include <QMessageBox>
+#include <QDir>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QInputDialog>
 
 TavernDialog::TavernDialog(QWidget *parent) : QDialog(parent) {
     setupUi();
@@ -56,6 +63,13 @@ void TavernDialog::setupUi() {
     cureLayout->addWidget(m_cureBtn);
     mainLayout->addWidget(cureGroup);
 
+    // Recruit section
+    auto *recruitGroup = new QGroupBox(tr("Recruit Party Member"));
+    auto *recruitLayout = new QVBoxLayout(recruitGroup);
+    m_recruitBtn = new QPushButton(tr("Create & Recruit Party Member..."));
+    recruitLayout->addWidget(m_recruitBtn);
+    mainLayout->addWidget(recruitGroup);
+
     // Advance time
     m_advanceBtn = new QPushButton(tr("Advance Time (1 year)"));
     mainLayout->addWidget(m_advanceBtn);
@@ -74,6 +88,7 @@ void TavernDialog::setupUi() {
     connect(m_cureBtn, &QPushButton::clicked, this, &TavernDialog::onCureClicked);
     connect(m_advanceBtn, &QPushButton::clicked, this, &TavernDialog::onAdvanceTimeClicked);
     connect(m_exitBtn, &QPushButton::clicked, this, &TavernDialog::onExitClicked);
+    connect(m_recruitBtn, &QPushButton::clicked, this, &TavernDialog::onRecruitClicked);
 }
 
 void TavernDialog::refreshStatus() {
@@ -195,6 +210,67 @@ void TavernDialog::onAdvanceTimeClicked() {
 
 void TavernDialog::onExitClicked() {
     accept();
+}
+
+void TavernDialog::onRecruitClicked()
+{
+    auto *gsm = gameStateManager::instance();
+
+    bool ok;
+    QStringList options = {tr("Create new character"), tr("Add existing character")};
+    QString choice = QInputDialog::getItem(this, tr("Recruit Party Member"),
+        tr("How should the party member be added?"), options, 0, false, &ok);
+    if (!ok) return;
+
+    if (choice == options[0]) {
+        // Create a new character and append them to the current party
+        // (CreateCharacterDialog calls addCharacterToParty). No new game.
+        auto *dlg = new CreateCharacterDialog(loadRaceData(), loadGuildData(), this);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        connect(dlg, &CreateCharacterDialog::characterCreated, this, [this](const QString& name) {
+            m_log->append(tr("Recruited %1 to the party.").arg(name));
+            refreshStatus();
+        });
+        dlg->show();
+        return;
+    }
+
+    // Add an EXISTING character (not currently in the party). If they belong to
+    // another party (another save), addExistingCharacterToParty removes them from
+    // that save first, so they end up only in the current party.
+    QStringList available;
+    QDir dir("data/characters/");
+    if (dir.exists()) {
+        for (const QString& f : dir.entryList({"*.json"}, QDir::Files)) {
+            QFile file(dir.filePath(f));
+            if (!file.open(QIODevice::ReadOnly)) continue;
+            QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+            file.close();
+            if (!doc.isObject()) continue;
+            QString name = doc.toVariant().toMap().value("Name").toString();
+            if (name.isEmpty()) continue;
+            bool inParty = false;
+            for (const Character& m : gsm->getPartyMembers())
+                if (m.name == name) { inParty = true; break; }
+            if (!inParty) available.append(name);
+        }
+    }
+    if (available.isEmpty()) {
+        QMessageBox::information(this, tr("Recruit"), tr("No available characters to add."));
+        return;
+    }
+    bool ok2;
+    QString picked = QInputDialog::getItem(this, tr("Recruit Party Member"),
+        tr("Select an existing character to add (removed from their current party):"),
+        available, 0, false, &ok2);
+    if (!ok2 || picked.isEmpty()) return;
+
+    if (gsm->addExistingCharacterToParty(picked)) {
+        m_log->append(tr("Added %1 to the party (removed from their previous party).").arg(picked));
+        refreshStatus();
+    } else {
+        QMessageBox::warning(this, tr("Recruit"), tr("Could not add %1.").arg(picked));
+    }
 }
 
 int TavernDialog::restCost(int hours, int livingMembers) {

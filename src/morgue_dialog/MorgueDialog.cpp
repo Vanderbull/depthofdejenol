@@ -81,14 +81,15 @@ bool MorgueDialog::moveBodyToCityInFile(const QString &fileName)
     if (!doc.isObject()) return false;
 
     QVariantMap c = doc.toVariant().toMap();
+    // Fetch only: the body stays dead (isAlive=false, HP=0) but rests at the
+    // city gates. Raising happens separately (Raise Character) via
+    // resurrectCharacterToParty(), which revives and adds it to the party.
     c["inCity"] = true;
-    c["isAlive"] = true;
+    c["isAlive"] = false;
+    c["HP"] = 0;
     c["DungeonLevel"] = 0;
     c["DungeonX"] = 17;
     c["DungeonY"] = 12;
-    // A revived character must not stay at 0 HP, or it loads as dead again.
-    if (c.value("MaxHP").toInt() <= 0) c["MaxHP"] = 10;
-    if (c.value("HP").toInt() <= 0) c["HP"] = c.value("MaxHP");
 
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
     file.write(QJsonDocument(QJsonObject::fromVariantMap(c)).toJson(QJsonDocument::Indented));
@@ -116,7 +117,7 @@ void MorgueDialog::onActionClicked()
     auto *btn = qobject_cast<QPushButton*>(sender());
     QString action = btn->text();
     auto* gsm = gameStateManager::instance();
-    
+
     QList<DeadCharacterInfo> deadChars = fetchDeadCharacterData();
     if (deadChars.isEmpty()) {
         QMessageBox::information(this, tr("Morgue"), tr("No dead heroes found."));
@@ -131,54 +132,45 @@ void MorgueDialog::onActionClicked()
     DeadCharacterInfo currentInfo;
     for (const auto& info : deadChars) if (info.fileName == selected) { currentInfo = info; break; }
 
-    if (action == tr("Hire Rescuers")) {
+    if (action == tr("Hire Rescuers") || action == tr("Grab Body")) {
+        // Fetch the body from the dungeon to the city gates (still dead).
         int cost = calculateRescueCost(currentInfo.dungeonLevel);
-        
-        if (!currentInfo.inCity) {
-            cost += 500;
-        }
-
-        qulonglong currentGold = gsm->getPC().at(0).gold;
-
-        if (currentGold < (qulonglong)cost) {
+        if (!currentInfo.inCity) cost += 500;
+        if (gsm->getPartyGold() < cost) {
             QMessageBox::warning(this, tr("Funds"), tr("Rescue requires %1 gold.").arg(cost));
             return;
         }
-        if (QMessageBox::Yes == QMessageBox::question(this, tr("Hire"), tr("Pay %1 to rescue %2?").arg(cost).arg(selected))) {
-            gsm->updateCharacterGold(0, (qulonglong)cost, false);
+        if (QMessageBox::Yes == QMessageBox::question(this, tr("Hire"),
+                tr("Pay %1 to fetch %2 from the dungeon?").arg(cost).arg(selected))) {
+            gsm->spendPartyGold(cost);
             if (moveBodyToCityInFile(selected)) {
-                QMessageBox::information(this, tr("Success"), tr("The body is now at the city gates."));
+                QMessageBox::information(this, tr("Success"),
+                    tr("%1's body is now at the city gates (still dead).").arg(selected));
             }
         }
     }
-    else if (action == tr("Grab Body")) {
-        if (!moveBodyToCityInFile(selected)) {
-            QMessageBox::critical(this, tr("Error"), tr("Failed to update character save file."));
+    else if (action == tr("Raise Character")) {
+        // Raise a body that has already been fetched to the city.
+        QString filePath = "data/characters/" + selected;
+        QFile file(filePath);
+        if (!file.open(QIODevice::ReadOnly)) {
+            QMessageBox::critical(this, tr("Error"), tr("Could not read %1.").arg(selected));
             return;
         }
-
-        QString nameOnly = selected;
-        if (nameOnly.endsWith(".json")) nameOnly.chop(5);
-
-        if (gsm->loadCharacterFromFile(nameOnly)) {
-            QMessageBox::information(this, tr("Success"), tr("%1 has been brought to the city, revived, and placed on the altar.").arg(nameOnly));
-        }
-    }
-    else if (action == tr("Raise Character")) {
-        QString activeName = gsm->getPC().at(0).name;
-        if (activeName + ".json" != selected) {
-            QMessageBox::warning(this, tr("Not Ready"), tr("You must 'Grab Body' for %1 first.").arg(selected));
+        QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+        file.close();
+        QVariantMap c = doc.toVariant().toMap();
+        if (!c.value("inCity", false).toBool()) {
+            QMessageBox::warning(this, tr("Not Ready"),
+                tr("Fetch %1 from the dungeon first.").arg(selected));
             return;
         }
         if (!gsm->isActiveCharacterInCity()) {
-            QMessageBox::critical(this, tr("Error"), tr("%1 is not in the city!").arg(selected));
+            QMessageBox::critical(this, tr("Error"), tr("You are not in the city!"));
             return;
         }
-
-        // Raising the dead costs gold via GoldSinks; the body is in town here,
-        // so the cheaper in-city rate applies.
         int level = gsm->getPC().at(0).level;
-        int raiseFee = raiseCost(level, true);
+        int raiseFee = raiseCost(level, true);  // in-city rate
         if (gsm->getPartyGold() < raiseFee) {
             QMessageBox::warning(this, tr("Funds"),
                 tr("Raising %1 costs %2 gold (you have %3).")
@@ -186,16 +178,18 @@ void MorgueDialog::onActionClicked()
             return;
         }
         if (QMessageBox::Yes != QMessageBox::question(this, tr("Raise"),
-                tr("Pay %1 gold to raise %2?").arg(raiseFee).arg(selected))) {
+                tr("Pay %1 gold to raise %2 and add them to the party?")
+                    .arg(raiseFee).arg(selected))) {
             return;
         }
         gsm->spendPartyGold(raiseFee);
-
-        if (updateCharacterFile(selected)) {
-            QString nameOnly = selected;
-            if (nameOnly.endsWith(".json")) nameOnly.chop(5);
-            gsm->loadCharacterFromFile(nameOnly);
-            QMessageBox::information(this, tr("Success"), tr("%1 has returned to life!").arg(nameOnly));
+        QString nameOnly = selected;
+        if (nameOnly.endsWith(".json")) nameOnly.chop(5);
+        if (gsm->resurrectCharacterToParty(nameOnly)) {
+            QMessageBox::information(this, tr("Success"),
+                tr("%1 has been raised and returned to the party!").arg(nameOnly));
+        } else {
+            QMessageBox::critical(this, tr("Error"), tr("Failed to raise %1.").arg(selected));
         }
     }
 }

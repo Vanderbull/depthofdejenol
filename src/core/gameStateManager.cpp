@@ -756,6 +756,164 @@ bool gameStateManager::saveCharacterToFile(int partyIndex)
     qDebug() << "Successfully saved character:" << characterName;
     return true;
 }
+
+void gameStateManager::removeDeadFromParty()
+{
+    auto& members = m_partyManager->currentParty().members;
+    // Iterate backwards so removals do not invalidate pending indices. Each dead
+    // body is re-stashed in the morgue (idempotent overwrite) before removal.
+    for (int i = members.size() - 1; i >= 0; --i) {
+        if (members[i].isAlive) continue;
+        saveCharacterToFile(i);
+        members.removeAt(i);
+    }
+    if (!members.isEmpty()) {
+        // Keep the active index valid if the active member was removed.
+        if (m_currentCharacterIndex >= members.size())
+            setCurrentCharacterIndex(members.size() - 1);
+    }
+    refreshUI();
+}
+
+bool gameStateManager::resurrectCharacterToParty(const QString& name)
+{
+    QString path = "data/characters/" + name + ".json";
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return false;
+    QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+    file.close();
+    if (!doc.isObject()) return false;
+
+    Character c;
+    c.loadFromMap(doc.toVariant().toMap());
+    // Revive in memory...
+    c.isAlive = true;
+    c.hp = c.maxHp > 0 ? c.maxHp : 10;
+    c.dungeonLevel = 0;
+    c.dungeonX = 17;
+    c.dungeonY = 12;
+    c.status = GameConstants::Normal;
+    if (c.inventory.isEmpty()) {
+        HeldItem rations;
+        rations.name = "Rations";
+        if (const ItemDef* def = ItemDatabase::instance().byName("Rations"))
+            rations.M4E97 = static_cast<int16_t>(def->id);
+        c.inventory.append(rations);
+    }
+    // ...and persist the revival so the morgue no longer lists the body.
+    QFile wf(path);
+    if (wf.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        wf.write(QJsonDocument(QJsonObject::fromVariantMap(c.toMap())).toJson(QJsonDocument::Indented));
+    wf.close();
+
+    // Append to the party — living members are preserved (unlike loadCharacterFromFile).
+    m_partyManager->currentParty().members.append(c);
+    setCurrentCharacterIndex(m_partyManager->currentParty().members.size() - 1);
+    refreshUI();
+    return true;
+}
+
+bool gameStateManager::addExistingCharacterToParty(const QString& name)
+{
+    // Load the character from its file.
+    const QString charPath = "data/characters/" + name + ".json";
+    QFile cf(charPath);
+    if (!cf.open(QIODevice::ReadOnly)) return false;
+    QJsonDocument cdoc = QJsonDocument::fromJson(cf.readAll());
+    cf.close();
+    if (!cdoc.isObject()) return false;
+    Character c;
+    c.loadFromMap(cdoc.toVariant().toMap());
+    if (c.name.isEmpty()) return false;
+
+    // Already in the current party?
+    for (const Character& m : m_partyManager->currentParty().members)
+        if (m.name == c.name) return false;
+
+    // Remove the character from every OTHER save (move, not duplicate).
+    // If removing it empties that save (no party members left anywhere in it),
+    // delete the save file. The current save is skipped here: it receives the
+    // character below via the in-memory party + save.
+    const QString currentSave = m_currentSaveName + ".json";
+    QDir saves("data/saves/");
+    if (saves.exists()) {
+        for (const QString& sf : saves.entryList({"*.json"}, QDir::Files)) {
+            if (sf == currentSave) continue;
+            const QString spath = "data/saves/" + sf;
+            QFile sf2(spath);
+            if (!sf2.open(QIODevice::ReadOnly)) continue;
+            QJsonDocument sdoc = QJsonDocument::fromJson(sf2.readAll());
+            sf2.close();
+            if (!sdoc.isObject()) continue;
+            QJsonObject root = sdoc.object();
+            bool changed = false;
+            auto stripFrom = [&](QJsonObject& partyObj) {
+                QJsonArray members = partyObj.value("Members").toArray();
+                QJsonArray kept;
+                for (const auto& v : members) {
+                    if (v.toObject().value("Name").toString() == c.name) changed = true;
+                    else kept.append(v);
+                }
+                partyObj["Members"] = kept;
+            };
+            if (root.contains("Party") && root["Party"].isObject()) {
+                QJsonObject party = root["Party"].toObject();
+                stripFrom(party);
+                root["Party"] = party;
+            }
+            if (root.contains("GameStates") && root["GameStates"].isArray()) {
+                QJsonArray states = root["GameStates"].toArray();
+                for (int i = 0; i < states.size(); ++i) {
+                    QJsonObject st = states[i].toObject();
+                    if (st.contains("Party") && st["Party"].isObject()) {
+                        QJsonObject party = st["Party"].toObject();
+                        stripFrom(party);
+                        st["Party"] = party;
+                        states[i] = st;
+                    }
+                }
+                root["GameStates"] = states;
+            }
+            if (!changed) continue;
+            // Does the save still have any party member (top-level or any GameStates)?
+            auto partyHasMembers = [](const QJsonObject& partyObj) {
+                return !partyObj.value("Members").toArray().isEmpty();
+            };
+            bool anyMembers = false;
+            if (root.contains("Party") && root["Party"].isObject()
+                && partyHasMembers(root["Party"].toObject())) {
+                anyMembers = true;
+            }
+            if (!anyMembers && root.contains("GameStates") && root["GameStates"].isArray()) {
+                for (const auto& v : root["GameStates"].toArray()) {
+                    const QJsonObject st = v.toObject();
+                    if (st.contains("Party") && st["Party"].isObject()
+                        && partyHasMembers(st["Party"].toObject())) {
+                        anyMembers = true;
+                        break;
+                    }
+                }
+            }
+            if (!anyMembers) {
+                // No party members left -> the save is empty, remove it.
+                QFile::remove(spath);
+            } else {
+                QSaveFile out(spath);
+                if (out.open(QIODevice::WriteOnly)) {
+                    out.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+                    out.commit();
+                }
+            }
+        }
+    }
+
+    // Append to the current party (in memory) and persist the current save.
+    m_partyManager->currentParty().members.append(c);
+    packStateForSaving();
+    saveFullGameState(m_currentSaveName);
+    return true;
+}
+
 // Example of how to correctly update HP in the Game State
 void gameStateManager::updatePartyMemberHP(int index, int newHP) 
 {
@@ -2119,6 +2277,7 @@ bool gameStateManager::loadFullGameState(const QString& saveName) {
     }
 
     m_gameStateData = loaded;
+    m_currentSaveName = saveName;  // track which save is current
 
     // unpackStateAfterLoading() restores the Party from m_gameStateData; doing
     // it here as well would load the party twice.

@@ -30,6 +30,7 @@ public:
     void onCureClicked();
     void onAdvanceTimeClicked();
     void onExitClicked();
+    void onRecruitClicked();
 
     QSpinBox *m_hoursSpin = nullptr;
     QTextEdit *m_log = nullptr;
@@ -48,6 +49,7 @@ private:
     QPushButton *m_cureBtn = nullptr;
     QPushButton *m_advanceBtn = nullptr;
     QPushButton *m_exitBtn = nullptr;
+    QPushButton *m_recruitBtn = nullptr;
 };
 
 #endif // TAVERNDIALOG_H

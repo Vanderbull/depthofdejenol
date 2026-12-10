@@ -441,6 +441,10 @@ void theCity::on_dungeonButton_clicked() {
         this->show();
         playCityAudio(); // Back in the city -> resume ambience
     });
+    connect(d, &DungeonDialog::exitedDungeonToGameOver, this, [this]() {
+        m_gameOver = true;
+        this->reject();  // close city -> main menu (startNewGame on finished)
+    });
     d->show();
     d->raise();
     d->activateWindow();

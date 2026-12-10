@@ -39,8 +39,6 @@ private slots:
     void enterCity();
     void onEventTriggered(const GameEvent& event);
     void onCharacterCreated(const QString &characterName);
-    void onCreateCharacterClicked();
-    void onAssemblePartyClicked();
 
 private:
     void positionContinueButton();
@@ -51,8 +49,6 @@ private:
     void positionSaveButton();
     void positionHelpButton();
     void positionOptionsButton();
-    void positionCreateCharacterButton();
-    void positionAssemblePartyButton();
     void positionRecordsButton();
 
     void setupUI();
@@ -76,8 +72,6 @@ private:
     QLabel *m_partyPreviewLabel = nullptr;
     QPushButton *m_continueButton = nullptr;
     QPushButton *m_newButton = nullptr;
-    QPushButton *m_createCharacterButton = nullptr;
-    QPushButton *m_assemblePartyButton = nullptr;
     QPushButton *m_saveButton = nullptr;
     QPushButton *m_loadButton = nullptr;
     QPushButton *m_recordsButton = nullptr;
@@ -88,9 +82,6 @@ private:
     QSettings m_settings;
     QString m_subfolderName;
     QPixmap m_backgroundPixmap;
-
-signals:
-    void logMessageTriggered(const QString &message);
 
 };
 

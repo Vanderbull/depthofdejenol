@@ -8,7 +8,7 @@
 #include "src/create_character/createcharacterdialog.h"
 #include "src/options_dialog/optionsdialog.h"
 #include "src/about_dialog/AboutDialog.h"
-#include "src/message_window/MessageWindow.h"
+
 #include "src/helplesson/helplesson.h"
 #include "src/loadingscreen/LoadingScreen.h"
 #include "src/load_party_dialog/LoadPartyDialog.h"
@@ -82,7 +82,6 @@ GameMenu::GameMenu(QWidget *parent)
     playMenuAudio();
     scaleGeometry();
     EventManager::instance()->update("GAME_START");
-    emit logMessageTriggered("GameMenu has successfully initialized.");
 }
 
 void GameMenu::setupUI() {
@@ -104,15 +103,7 @@ void GameMenu::setupUI() {
     m_newButton->setMinimumHeight(45);
     m_newButton->setFont(font);
 
-    m_createCharacterButton = new QPushButton(tr("Create Character"), this);
-    m_createCharacterButton->setObjectName("createCharacterButton");
-    m_createCharacterButton->setMinimumHeight(45);
-    m_createCharacterButton->setFont(font);
-
-    m_assemblePartyButton = new QPushButton(tr("Assemble Party"), this);
-    m_assemblePartyButton->setObjectName("assemblePartyButton");
-    m_assemblePartyButton->setMinimumHeight(45);
-    m_assemblePartyButton->setFont(font);
+    
 
     m_saveButton = new QPushButton(tr("Save Game"), this);
     m_saveButton->setObjectName("saveGameButton");
@@ -161,8 +152,7 @@ void GameMenu::setupConnections() {
     // Button Signals
     connect(m_continueButton, &QPushButton::clicked, this, &GameMenu::onContinueClicked);
     connect(m_newButton, &QPushButton::clicked, this, &GameMenu::startNewGame);
-    connect(m_createCharacterButton, &QPushButton::clicked, this, &GameMenu::onCreateCharacterClicked);
-    connect(m_assemblePartyButton, &QPushButton::clicked, this, &GameMenu::onAssemblePartyClicked);
+    
     connect(m_saveButton, &QPushButton::clicked, this, &GameMenu::saveGame);
     connect(m_loadButton, &QPushButton::clicked, this, &GameMenu::loadGame);
     connect(m_helpButton, &QPushButton::clicked, this, &GameMenu::onHelpClicked);
@@ -173,11 +163,6 @@ void GameMenu::setupConnections() {
 
     // Engine Signals
     connect(EventManager::instance(), &EventManager::eventTriggered, this, &GameMenu::onEventTriggered);
-
-    // Logging Window Setup
-    MessagesWindow *loggerWindow = new MessagesWindow();
-    connect(this, &GameMenu::logMessageTriggered, loggerWindow, &MessagesWindow::logMessage);
-    loggerWindow->show();
 }
 
 void GameMenu::loadStyleSheet() {
@@ -232,8 +217,7 @@ void GameMenu::resizeEvent(QResizeEvent *event) {
     positionSaveButton();
     positionHelpButton();
     positionOptionsButton();
-    positionCreateCharacterButton();
-    positionAssemblePartyButton();
+    
     positionRecordsButton();
 }
 
@@ -390,7 +374,6 @@ void GameMenu::onContinueClicked() {
     audioManager::instance()->stopAllAudio();
     if (gameStateManager::instance()->loadFullGameState("autosave")) {
         if (gameStateManager::instance()->hasLivingCharacters()) {
-            emit logMessageTriggered(tr("Autosave loaded."));
             enterCity();
         } else {
             QMessageBox::warning(this, tr("Load Error"),
@@ -408,9 +391,14 @@ void GameMenu::enterCity() {
     cityDialog->setAttribute(Qt::WA_DeleteOnClose);
     hide();
 
-    connect(cityDialog, &QDialog::finished, this, [this](int){
-        this->refreshContinueState();
-        this->show();
+    connect(cityDialog, &QDialog::finished, this, [this, cityDialog](int){
+        if (cityDialog->wasGameOver()) {
+            this->show();
+            this->startNewGame();  // party wiped for good -> fresh character/party
+        } else {
+            this->refreshContinueState();
+            this->show();
+        }
     });
     cityDialog->show();
 }
@@ -432,7 +420,6 @@ void GameMenu::loadGame() {
 
     if (gameStateManager::instance()->loadFullGameState(saveName)) {
         if (gameStateManager::instance()->hasLivingCharacters()) {
-            emit logMessageTriggered(tr("Game loaded successfully."));
             enterCity();
         } else {
             QMessageBox::warning(this, tr("Load Error"),
@@ -454,6 +441,7 @@ void GameMenu::saveGame() {
     name = name.replace(QRegularExpression("[^a-zA-Z0-9_\\-]"), "_");
 
     if (gameStateManager::instance()->saveFullGameState(name)) {
+        gameStateManager::instance()->setCurrentSaveName(name);
         QMessageBox::information(this, tr("Save Game"),
             tr("Game saved as '%1'.").arg(name));
     } else {
@@ -464,8 +452,10 @@ void GameMenu::saveGame() {
 
 void GameMenu::onCharacterCreated(const QString &characterName) {
     // CreateCharacterDialog already saved the character to data/characters/
-    // and added it to the party. Just enter the city.
-    emit logMessageTriggered(QString("Character %1 created.").arg(characterName));
+    // and added it to the party. New game => the current save is the autosave.
+    // Reset it so a later tavern recruit (move) strips the character from the
+    // correct saves instead of a stale one.
+    gameStateManager::instance()->setCurrentSaveName("autosave");
     gameStateManager::instance()->startAutosave(10000); // 10s intervals
     enterCity();
 }
@@ -506,7 +496,11 @@ void GameMenu::startNewGame() {
     auto *dialog = new CreateCharacterDialog(loadRaceData(), loadGuildData(), this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     connect(dialog, &CreateCharacterDialog::characterCreated, this, [this](const QString &name) {
-        emit logMessageTriggered(QString("Character %1 created.").arg(name));
+        // A new game always starts from the autosave. Track it as the current
+        // save so a later tavern recruit (move) strips characters from the
+        // correct saves instead of a stale named one left over from the last
+        // game/save.
+        gameStateManager::instance()->setCurrentSaveName("autosave");
         // Write the initial game state so Continue works.
         gameStateManager::instance()->saveFullGameState("autosave");
         gameStateManager::instance()->startAutosave(10000);
@@ -515,18 +509,7 @@ void GameMenu::startNewGame() {
     dialog->show();
 }
 
-void GameMenu::onCreateCharacterClicked() {
-    auto *dialog = new CreateCharacterDialog(loadRaceData(), loadGuildData(), this);
-    connect(dialog, &CreateCharacterDialog::characterCreated, this, &GameMenu::onCharacterCreated);
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->show();
-}
 
-void GameMenu::onAssemblePartyClicked() {
-    auto *dialog = new AssemblePartyDialog(this);
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->exec();
-}
 
 void GameMenu::onEventTriggered(const GameEvent& event) {
     qDebug() << "Triggered event:" << event.id << event.description;
@@ -677,34 +660,6 @@ void GameMenu::positionOptionsButton() {
 
     m_optionsButton->setGeometry(x, y, btnWidth, btnHeight);
     m_optionsButton->raise(); // Keep above sibling widgets if overlapping
-}
-
-void GameMenu::positionCreateCharacterButton() {
-    if (!m_createCharacterButton) return;
-
-    const int btnWidth = 260;
-    const int btnHeight = 50;
-
-    // Example: centered horizontally, 62% down the window
-    const int x = (width() - btnWidth) / 4;
-    const int y = static_cast<int>(height() * 0.60);
-
-    m_createCharacterButton->setGeometry(x, y, btnWidth, btnHeight);
-    m_createCharacterButton->raise(); // Keep above sibling widgets if overlapping
-}
-
-void GameMenu::positionAssemblePartyButton() {
-    if (!m_assemblePartyButton) return;
-
-    const int btnWidth = 260;
-    const int btnHeight = 50;
-
-    // Example: centered horizontally, 62% down the window
-    const int x = (width() - btnWidth) / 4;
-    const int y = static_cast<int>(height() * 0.65);
-
-    m_assemblePartyButton->setGeometry(x, y, btnWidth, btnHeight);
-    m_assemblePartyButton->raise(); // Keep above sibling widgets if overlapping
 }
 
 void GameMenu::positionRecordsButton() {
