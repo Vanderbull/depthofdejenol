@@ -127,7 +127,7 @@ if (!GameStateManager::instance()) {
 
 ---
 
-## 10. Old String-Based SIGNAL/SLOT Macros ( ONGOING )
+## 10. Old String-Based SIGNAL/SLOT Macros ( FIXED )
 **Files:** `blacklands.cpp:302-303`, `DungeonDialog.cpp:40, 65`
 **Problem:** Uses old Qt4-style `SIGNAL()` / `SLOT()` macros which bypass compile-time type checking. Typos in signal/slot names silently fail at runtime.
 **Fix:** Replace with modern pointer-to-member syntax:
@@ -139,6 +139,8 @@ connect(dialog, &CreateCharacterDialog::characterCreated,
 // DungeonDialog.cpp createButton/setupControls — refactor to use lambdas or
 // &Class::method pointers instead of SIGNAL()/SLOT() strings.
 ```
+
+**Status:** Done. `DungeonDialog::setupControls()` now uses a `QMap<QString, void (DungeonDialog::*)()>` of member pointers with a lambda connect (`&QPushButton::clicked` → lambda invoking the member pointer). The dead `createButton()` helper (whose `connect` held a `SIGNAL/SLOT`) was removed — it had no callers. `blacklands.cpp` was already on the new syntax; the remaining macros were in `DungeonDialog.cpp`. No `SIGNAL()/SLOT()` macros remain in `src/`.
 
 ---
 

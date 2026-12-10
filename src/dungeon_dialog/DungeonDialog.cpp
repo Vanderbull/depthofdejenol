@@ -58,38 +58,32 @@ const int MAP_HEIGHT_PIXELS = MAP_SIZE * TILE_SIZE;
 const int MAP_MIN = 0;
 const int MAP_MAX = MAP_SIZE - 1;
 
-QPushButton* DungeonDialog::createButton(const QString& text, const char* slot) {
-    QPushButton* button = new QPushButton(text, this);
-    button->setFocusPolicy(Qt::NoFocus); // Keeps focus on the main window for movement
-    connect(button, SIGNAL(clicked()), this, slot);
-    return button;
-}
-
 void DungeonDialog::setupControls() {
-    // Define the buttons and their corresponding slots
-    QMap<QString, const char*> buttonConfigs = {
-        {"Fight",   SLOT(on_fightButton_clicked())},
-        {"Eat",     SLOT(on_eatButton_clicked())},
-        {"Spell",   SLOT(on_spellButton_clicked())},
-        {"Rest",    SLOT(on_restButton_clicked())},
-        {"Talk",    SLOT(on_talkButton_clicked())},
-        {"Search",  SLOT(on_searchButton_clicked())},
-        {"Disarm",  SLOT(on_disarmButton_clicked())},
-        {"Pickup",  SLOT(on_pickupButton_clicked())},
-        {"Drop",    SLOT(on_dropButton_clicked())},
-        {"Open",    SLOT(on_openButton_clicked())},
-        {"Map",     SLOT(on_mapButton_clicked())},
-        {"Chest",   SLOT(on_chestButton_clicked())},
-        {"Teleport",SLOT(on_teleportButton_clicked())},
-        {"Exit",    SLOT(on_exitButton_clicked())},
-        {"Stairs",   SLOT(on_stairsButton_clicked())},
+    // Button table: label -> member function pointer (modern pointer-to-member
+    // syntax; replaces the old string-based connect macros — FIXLIST #10).
+    QMap<QString, void (DungeonDialog::*)()> buttonConfigs = {
+        {"Fight",   &DungeonDialog::on_fightButton_clicked},
+        {"Eat",     &DungeonDialog::on_eatButton_clicked},
+        {"Spell",   &DungeonDialog::on_spellButton_clicked},
+        {"Rest",    &DungeonDialog::on_restButton_clicked},
+        {"Talk",    &DungeonDialog::on_talkButton_clicked},
+        {"Search",  &DungeonDialog::on_searchButton_clicked},
+        {"Disarm",  &DungeonDialog::on_disarmButton_clicked},
+        {"Pickup",  &DungeonDialog::on_pickupButton_clicked},
+        {"Drop",    &DungeonDialog::on_dropButton_clicked},
+        {"Open",    &DungeonDialog::on_openButton_clicked},
+        {"Map",     &DungeonDialog::on_mapButton_clicked},
+        {"Chest",   &DungeonDialog::on_chestButton_clicked},
+        {"Teleport",&DungeonDialog::on_teleportButton_clicked},
+        {"Exit",    &DungeonDialog::on_exitButton_clicked},
+        {"Stairs",  &DungeonDialog::on_stairsButton_clicked},
     };
-
 
     // Loop through and create them automatically
     for (auto it = buttonConfigs.begin(); it != buttonConfigs.end(); ++it) {
         QPushButton* btn = new QPushButton(it.key(), this);
-        connect(btn, SIGNAL(clicked()), this, it.value());
+        connect(btn, &QPushButton::clicked, this,
+                [this, fn = it.value()](bool) { (this->*fn)(); });
         m_controls.insert(it.key(), btn);
     }
 }
