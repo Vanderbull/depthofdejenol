@@ -109,9 +109,9 @@ void DungeonDialog::scaleGeometry() {
 
 void DungeonDialog::showEvent(QShowEvent *event) {
     QDialog::showEvent(event);
-    // Defer fullscreen until after the window has mapped so setting the window
-    // state during the show can't hide the dialog.
-    QTimer::singleShot(0, this, [this]() { scaleGeometry(); });
+    // Re-apply fullscreen on show (the window is a Qt::Window now, so this is
+    // immediate and matches the main menu / city).
+    scaleGeometry();
 }
 
 void DungeonDialog::populateRandomTreasures(int level, QRandomGenerator& rng)
@@ -774,8 +774,11 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     setWindowTitle("Dungeon: Depth of Dejenol");
     setMinimumSize(900, 640);
     resize(1280, 800);
-    // Fullscreen is applied on show (deferred) so setting the window state
-    // before/while showing a QDialog can't suppress the initial display.
+    // Make this a normal top-level window (like the main menu / city) so
+    // WindowFullScreen is true fullscreen, not a "fullscreen window".
+    setWindowFlags(Qt::Window | Qt::WindowTitleHint | Qt::WindowSystemMenuHint |
+                   Qt::WindowCloseButtonHint | Qt::WindowMinimizeButtonHint);
+    scaleGeometry();
     // Load gameStateManager data
 
     // Retrieve Constitution to calculate a simple placeholder for maximum HP
@@ -2638,6 +2641,13 @@ void DungeonDialog::keyPressEvent(QKeyEvent *event)
             event->accept();
             break;
         }
+        case Qt::Key_Escape:
+            // ESC -> back to the main menu (like the city's exit button), not a
+            // silent close that leaves the hidden city with nothing on screen.
+            // The city accepts itself (queued) and cleans up the dungeon child.
+            event->accept();
+            emit exitedDungeonToMainMenu();
+            break;
         default:
             QDialog::keyPressEvent(event);
             break;

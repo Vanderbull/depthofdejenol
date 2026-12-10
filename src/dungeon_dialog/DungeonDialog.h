@@ -79,6 +79,10 @@ signals:
 
     void exitedDungeonToCity();
 
+    // Left the dungeon via ESC -> back to the main menu (no wipe). The caller
+    // (theCity) accepts itself so GameMenu shows the main menu and cleans up.
+    void exitedDungeonToMainMenu();
+
     // Party wiped for good (solo character fell): the caller routes this to
     // the main menu so a fresh character/party must be created.
     void exitedDungeonToGameOver();

@@ -450,6 +450,9 @@ void theCity::on_dungeonButton_clicked() {
         m_gameOver = true;
         this->reject();  // close city -> main menu (startNewGame on finished)
     });
+    connect(d, &DungeonDialog::exitedDungeonToMainMenu, this, [this]() {
+        this->accept();   // -> GameMenu shows the main menu (no wipe)
+    }, Qt::QueuedConnection);
     d->show();
     d->raise();
     d->activateWindow();
@@ -476,6 +479,9 @@ void theCity::on_abyssButton_clicked()
         m_gameOver = true;
         this->reject();
     });
+    connect(d, &DungeonDialog::exitedDungeonToMainMenu, this, [this]() {
+        this->accept();   // -> GameMenu shows the main menu (no wipe)
+    }, Qt::QueuedConnection);
     d->show();
     d->raise();
     d->activateWindow();
