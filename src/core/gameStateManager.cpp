@@ -299,9 +299,6 @@ gameStateManager::gameStateManager(QObject *parent)
 
     qDebug() << "Lua Heartbeat started: Script will run every 10 seconds.";
 
-    //m_proportionalFont = QFont("MS Sans Serif", 8); 
-    //m_fixedFont = QFont("Courier New", 9);
-
     fontManager::instance()->setProportionalFont(QFont("MS Sans Serif", 8));
     fontManager::instance()->setFixedFont(QFont("Courier New", 9));
 
@@ -1033,9 +1030,6 @@ void gameStateManager::incrementPartyAge(int years)
     emit gameValueChanged("Party", partyList);
 
     // 4. Update the "CurrentCharacterAge" global value if index 0 changed
-//    if (!m_partyManager->currentParty().members.isEmpty()) {
-//        setGameValue("CurrentCharacterAge", m_partyManager->currentParty().members[0].age);
-//    }
 
     qDebug() << "The party has aged by" << years << "year(s).";
     
