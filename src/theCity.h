@@ -18,6 +18,7 @@
 #include "src/core/ResolutionScaler.h"
 
 class TempleDialog;
+class QCloseEvent;
 
 class theCity : public QDialog
 {
@@ -31,6 +32,20 @@ public:
     void applyScaling(QWidget* widget);
     void scaleFonts();
     void scaleGeometry();
+
+    // Re-show this window as the active top-level window (used when the main
+    // menu returns here after a dungeon trip or ESC navigation). Keeps the
+    // window alive between trips instead of accepting/closing it.
+    void showFromOverlay();
+
+signals:
+    // The GameMenu owns the dungeon window (decoupled from the city); the
+    // city only announces that the player wants to enter it.
+    void dungeonRequested(bool startInAbyss);
+    // The player asked to leave the city for the main menu (exit button,
+    // ESC, or window close). The window stays alive and hidden so the menu
+    // can return to it as the last window.
+    void exitToMenu();
 
 private slots:
     void handleLocationClick();
@@ -108,13 +123,10 @@ private:
     // Standalone
     bool isOfflineMode = false;
     void startOfflineMode();
-    bool m_gameOver = false;
-
-public:
-    bool wasGameOver() const { return m_gameOver; }
 
 protected:
     void keyPressEvent(QKeyEvent *event) override;
+    void closeEvent(QCloseEvent *event) override;
 };
 
 #endif // theCity_H

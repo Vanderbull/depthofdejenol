@@ -26,6 +26,7 @@
 #include <QHBoxLayout>
 #include <QGridLayout>
 #include <QApplication>
+#include <QKeyEvent>
 #include <QScreen>
 #include <QMessageBox>
 #include <QDebug>
@@ -82,6 +83,7 @@ GameMenu::GameMenu(QWidget *parent)
     playMenuAudio();
     scaleGeometry();
     EventManager::instance()->update("GAME_START");
+    qApp->installEventFilter(this);   // reliable ESC -> last window (menu-only)
 }
 
 void GameMenu::setupUI() {
@@ -387,20 +389,123 @@ void GameMenu::onContinueClicked() {
 
 void GameMenu::enterCity() {
     audioManager::instance()->stopAllAudio();
-    theCity *cityDialog = new theCity(this);
-    cityDialog->setAttribute(Qt::WA_DeleteOnClose);
-    hide();
 
-    connect(cityDialog, &QDialog::finished, this, [this, cityDialog](int){
-        if (cityDialog->wasGameOver()) {
-            this->show();
-            this->startNewGame();  // party wiped for good -> fresh character/party
-        } else {
-            this->refreshContinueState();
-            this->show();
+    // Fresh entry from the menu: drop any leftover zone windows and build a
+    // fresh city (matches the old behavior of a new city per enterCity).
+    if (m_dungeon) { m_dungeon->hide(); m_dungeon->disconnect(this); m_dungeon->deleteLater(); m_dungeon = nullptr; }
+    if (m_city)   { m_city->hide();   m_city->disconnect(this);   m_city->deleteLater();   m_city = nullptr; }
+    m_lastWindow = nullptr;
+
+    m_city = new theCity(this);
+    connect(m_city, &theCity::dungeonRequested, this, &GameMenu::onDungeonRequested);
+    connect(m_city, &theCity::exitToMenu, this, &GameMenu::onCityExitToMenu);
+
+    hide();
+    m_city->show(); m_city->raise(); m_city->activateWindow(); m_city->setFocus();
+    m_lastWindow = m_city;
+    refreshContinueState();
+}
+
+void GameMenu::onDungeonRequested(bool startInAbyss) {
+    audioManager::instance()->stopAllAudio();
+    // Defensive: no stale dungeon should exist when entering from the city.
+    if (m_dungeon) { m_dungeon->disconnect(this); m_dungeon->deleteLater(); m_dungeon = nullptr; }
+
+    // The dungeon is owned by the menu (NOT a child of the city) so it can be
+    // kept alive across ESC->menu and returned to exactly where the player left
+    // it. The menu owns its lifetime (no WA_DeleteOnClose).
+    m_dungeon = new DungeonDialog(this, startInAbyss);
+    m_dungeon->setAttribute(Qt::WA_DeleteOnClose, false);
+    connect(m_dungeon, &DungeonDialog::exitedDungeonToCity, this, &GameMenu::onDungeonExitToCity);
+    connect(m_dungeon, &DungeonDialog::exitedDungeonToMainMenu, this, &GameMenu::onDungeonExitToMenu);
+    connect(m_dungeon, &DungeonDialog::exitedDungeonToGameOver, this, &GameMenu::onDungeonExitToGameOver, Qt::QueuedConnection);
+
+    if (m_city) m_city->hide();
+    this->hide();
+    m_dungeon->show(); m_dungeon->raise(); m_dungeon->activateWindow(); m_dungeon->setFocus();
+    m_lastWindow = m_dungeon;
+}
+
+void GameMenu::onDungeonExitToCity() {
+    // Surface exit or party wipe (bodies stay in the dungeon): the dungeon has
+    // closed; drop it and return to the still-alive city.
+    DungeonDialog *d = m_dungeon;
+    m_dungeon = nullptr;
+    if (d) { d->disconnect(this); d->deleteLater(); }
+    if (m_city) {
+        m_city->showFromOverlay();
+        m_lastWindow = m_city;
+    } else {
+        enterCity();
+    }
+    refreshContinueState();
+}
+
+void GameMenu::onDungeonExitToMenu() {
+    // ESC in the dungeon -> main menu, but KEEP the dungeon alive (hidden) so
+    // ESC on the menu returns to it at the exact spot the player left it.
+    audioManager::instance()->stopAllAudio();
+    if (m_dungeon) m_dungeon->hide();   // NOT deleted — kept for ESC-return
+    // Ensure the city is fully hidden/behind so the menu is the sole active
+    // window and ESC can't be intercepted by it.
+    if (m_city) m_city->hide();
+    this->show(); this->activateWindow(); this->setFocus();
+    if (m_dungeon) m_lastWindow = m_dungeon;
+    refreshContinueState();
+}
+
+void GameMenu::onDungeonExitToGameOver() {
+    // Solo death -> game over -> fresh character/party. Drop both zone windows.
+    DungeonDialog *d = m_dungeon; m_dungeon = nullptr;
+    if (d) { d->disconnect(this); d->deleteLater(); }
+    theCity *c = m_city; m_city = nullptr;
+    if (c) { c->disconnect(this); c->deleteLater(); }
+    m_lastWindow = nullptr;
+    this->show(); this->activateWindow(); this->setFocus();
+    refreshContinueState();
+    startNewGame();
+}
+
+void GameMenu::onCityExitToMenu() {
+    // City exit / ESC / window close -> main menu; keep the city alive (hidden)
+    // so ESC can return to it as the last window.
+    audioManager::instance()->stopAllAudio();
+    if (m_city) m_city->hide();
+    this->show(); this->activateWindow(); this->setFocus();
+    if (m_city) m_lastWindow = m_city;
+    refreshContinueState();
+}
+
+void GameMenu::showLastWindow() {
+    QWidget *w = m_lastWindow;
+    if (!w) return;
+    // Hide every OTHER zone window first so a stale city/dungeon can never
+    // sit on top of the one we're returning to.
+    if (m_city && m_city != w) m_city->hide();
+    if (m_dungeon && m_dungeon != w) m_dungeon->hide();
+    this->hide();
+    if (w == m_dungeon && m_dungeon) {
+        m_dungeon->show(); m_dungeon->raise(); m_dungeon->activateWindow(); m_dungeon->setFocus();
+    } else if (w == m_city && m_city) {
+        m_city->showFromOverlay();
+    } else {
+        w->show(); w->raise(); w->activateWindow(); w->setFocus();
+    }
+    refreshContinueState();
+}
+
+bool GameMenu::eventFilter(QObject *obj, QEvent *ev) {
+    if (ev->type() == QEvent::KeyPress) {
+        auto *ke = static_cast<QKeyEvent *>(ev);
+        if (ke->key() == Qt::Key_Escape
+            && QApplication::activeWindow() == this
+            && !QApplication::activeModalWidget() && !QApplication::activePopupWidget()
+            && m_lastWindow && !m_lastWindow->isVisible()) {
+            showLastWindow();
+            return true; // consume: handled
         }
-    });
-    cityDialog->show();
+    }
+    return QWidget::eventFilter(obj, ev);
 }
 
 void GameMenu::loadGame() {
@@ -677,5 +782,6 @@ void GameMenu::positionRecordsButton() {
 }
 
 GameMenu::~GameMenu() {
+    qApp->removeEventFilter(this);
     qDebug() << "GameMenu Destructor.";
 }

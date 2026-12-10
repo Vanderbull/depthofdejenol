@@ -12,6 +12,8 @@
 class QLabel;
 class QPushButton;
 class QListWidget;
+class theCity;
+class DungeonDialog;
 
 class GameMenu : public QWidget {
     Q_OBJECT
@@ -25,6 +27,9 @@ protected:
     void hideEvent(QHideEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
     void showEvent(QShowEvent *event) override;
+    // App-wide ESC filter: returns to the last window only while the menu is
+    // the active window; never swallows the dungeon/city ESC.
+    bool eventFilter(QObject *obj, QEvent *ev) override;
 
 private slots:
     void startNewGame();
@@ -39,6 +44,15 @@ private slots:
     void enterCity();
     void onEventTriggered(const GameEvent& event);
     void onCharacterCreated(const QString &characterName);
+
+    // Window manager: the city and dungeon are owned by the menu (not parented
+    // to each other) and tracked so ESC can return to the last one.
+    void onDungeonRequested(bool startInAbyss);
+    void onDungeonExitToCity();
+    void onDungeonExitToMenu();
+    void onDungeonExitToGameOver();
+    void onCityExitToMenu();
+    void showLastWindow();
 
 private:
     void positionContinueButton();
@@ -83,6 +97,12 @@ private:
     QString m_subfolderName;
     QPixmap m_backgroundPixmap;
 
+    // Owned zone windows (decoupled from each other; the menu is the window
+    // manager). The dungeon is NOT a child of the city.
+    theCity *m_city = nullptr;
+    DungeonDialog *m_dungeon = nullptr;
+    // Last non-menu window to return to on ESC (null if none).
+    QWidget *m_lastWindow = nullptr;
 };
 
 #endif // MAINMENU_H

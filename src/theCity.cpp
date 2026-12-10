@@ -11,7 +11,6 @@
 #include "src/seer_dialog/SeerDialog.h"
 #include "src/confinement_dialog/ConfinementDialog.h"
 #include "src/bank_dialog/BankDialog.h"
-#include "src/dungeon_dialog/DungeonDialog.h"
 #include "src/tavern_dialog/TavernDialog.h"
 #include "src/library_dialog/BestiaryDialog.h"
 #include "src/library_dialog/library_dialog.h"
@@ -20,11 +19,13 @@
 #include "src/quest_chain_dialog/QuestChainDialog.h"
 #include "src/core/QuestChainDriver.h"
 #include "src/npc_dialog/NPCDialog.h"
+#include "gameStateManager.h"
 
 #include "src/core/AlignmentSystem.h"
 #include <QDebug>
 #include <QDateTime>
 #include <QScrollBar>
+#include <QRandomGenerator>
 
 
 void theCity::processLocation(GameConstants::CityLocation location) {
@@ -440,24 +441,9 @@ void theCity::on_guildsButton_clicked() {
 
 void theCity::on_dungeonButton_clicked() {
     stopCityAudio(); // Leave the city: halt city ambience before entering the dungeon
-    DungeonDialog *d = new DungeonDialog(this); 
-    d->setAttribute(Qt::WA_DeleteOnClose);    
-    connect(d, &DungeonDialog::exitedDungeonToCity, this, [this]() {
-        this->show();
-        playCityAudio(); // Back in the city -> resume ambience
-    });
-    connect(d, &DungeonDialog::exitedDungeonToGameOver, this, [this]() {
-        m_gameOver = true;
-        this->reject();  // close city -> main menu (startNewGame on finished)
-    });
-    connect(d, &DungeonDialog::exitedDungeonToMainMenu, this, [this]() {
-        this->accept();   // -> GameMenu shows the main menu (no wipe)
-    }, Qt::QueuedConnection);
-    d->show();
-    d->raise();
-    d->activateWindow();
-    d->setFocus();
-    this->hide();
+    // The GameMenu owns the dungeon window (decoupled from this city) and
+    // shows/hides it; we only announce the request.
+    emit dungeonRequested(false);
 }
 
 // 6.3c: enter the Abyss (fresh run) once the Prince is dead.
@@ -469,24 +455,7 @@ void theCity::on_abyssButton_clicked()
         return;
     }
     stopCityAudio();
-    DungeonDialog *d = new DungeonDialog(this, true);   // 6.3c: start in the Abyss
-    d->setAttribute(Qt::WA_DeleteOnClose);
-    connect(d, &DungeonDialog::exitedDungeonToCity, this, [this]() {
-        this->show();
-        playCityAudio();
-    });
-    connect(d, &DungeonDialog::exitedDungeonToGameOver, this, [this]() {
-        m_gameOver = true;
-        this->reject();
-    });
-    connect(d, &DungeonDialog::exitedDungeonToMainMenu, this, [this]() {
-        this->accept();   // -> GameMenu shows the main menu (no wipe)
-    }, Qt::QueuedConnection);
-    d->show();
-    d->raise();
-    d->activateWindow();
-    d->setFocus();
-    this->hide();
+    emit dungeonRequested(true);   // 6.3c: start in the Abyss
 }
 
 void theCity::on_confinementButton_clicked() {
@@ -595,10 +564,36 @@ void theCity::on_npcButton_clicked() {
 
 void theCity::on_exitButton_clicked() {
     NetworkManager::instance()->sendAction("leave_zone", {{"zone", "theCity"}});
-    accept(); 
+    // Do not accept/close: the GameMenu hides this window and shows the main
+    // menu, keeping the city alive so ESC can return to it as the last window.
+    emit exitToMenu();
+}
+
+void theCity::closeEvent(QCloseEvent *event) {
+    // Window close (X) == leave for the main menu; stay alive/hidden so the
+    // menu can return here as the last window instead of destroying the city.
+    emit exitToMenu();
+    this->hide();
+    event->ignore();
+}
+
+// Re-show the (hidden) city as the active top-level window and resume ambience.
+void theCity::showFromOverlay() {
+    show();
+    raise();
+    activateWindow();
+    setFocus();
+    playCityAudio();
 }
 
 void theCity::keyPressEvent(QKeyEvent *event) {
+    if (event->key() == Qt::Key_Escape) {
+        // ESC leaves the city for the main menu, but the window stays alive
+        // (hidden) so the menu can return to it as the last window.
+        emit exitToMenu();
+        event->accept();
+        return;
+    }
     switch (event->key()) {
     case Qt::Key_I:
         { InventoryDialog *inv = new InventoryDialog(this);

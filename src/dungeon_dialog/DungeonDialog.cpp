@@ -2642,9 +2642,9 @@ void DungeonDialog::keyPressEvent(QKeyEvent *event)
             break;
         }
         case Qt::Key_Escape:
-            // ESC -> back to the main menu (like the city's exit button), not a
-            // silent close that leaves the hidden city with nothing on screen.
-            // The city accepts itself (queued) and cleans up the dungeon child.
+            // ESC -> main menu. The GameMenu owns this dungeon (decoupled from
+            // the city) and keeps it alive/hidden so ESC on the menu returns
+            // here at the same spot. Do NOT close: the window must survive.
             event->accept();
             emit exitedDungeonToMainMenu();
             break;
