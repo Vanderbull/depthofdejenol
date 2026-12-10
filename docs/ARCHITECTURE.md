@@ -127,6 +127,10 @@
 | Doc | Covers |
 |---|---|
 | [`CODE_DOCS.md`](CODE_DOCS.md) | Master index: every module + file inventory, reading order |
+| [`FINISHED_GAME_PLAN.md`](FINISHED_GAME_PLAN.md) | Master plan + architecture: the finished-game definition, current→target architecture, and the phase/slice roadmap that directs every version/slice |
+| [`COMPLETE_GAME_INVENTORY.md`](COMPLETE_GAME_INVENTORY.md) | Exhaustive content/feature inventory (audio, entities, algorithms, minimap, views) that the roadmaps pick tasks from |
+| [`COMPLETE_GAME_REQUIREMENTS.md`](COMPLETE_GAME_REQUIREMENTS.md) | Per-entity finishing checklist (version + stats + features + done) with `content_requirements.csv` |
+| [`CITY_BUILDINGS.md`](CITY_BUILDINGS.md) | Every city building: features, how it works, stubs/gaps, and the item→system traceability (shop/player/drops/treasure/quests) |
 | [`modules/core.md`](modules/core.md) | `gameStateManager`, `Character`/`Party`, data loading, persistence, progression |
 | [`modules/combat.md`](modules/combat.md) | Turn engine, actions, AI, encounters, rewards, deaths |
 | [`modules/data.md`](modules/data.md) | Items, skills, spell casting, race data, automap, events, resources |

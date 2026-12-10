@@ -101,8 +101,6 @@ These all read/write through `gameStateManager` and `Character` (core.md).
   — checks for/performs remote updates and shows the update dialog.
 - `tutorial/Tutorial.cpp` (158) / `.h` (72) — tutorial engine/steps.
 - `loadingscreen/LoadingScreen.cpp` (120) / `.h` (41) — startup loading screen.
-- `message_window/MessageWindow.cpp` (38) / `.h` (29) — transient message/toast
-  window.
 - `mordorstatistics/mordorstatistics.cpp` (80) / `.h` (26) — statistics display.
 - `helplesson/helplesson.cpp` (828) / `.h` (36) — help/tutorial overlay.
 - `victory_dialog/VictoryDialog.cpp` (75) / `.h` (27) — combat-victory dialog

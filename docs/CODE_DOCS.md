@@ -9,6 +9,22 @@ Guilds dialog deep-dive: [`GUILDS_DIALOG.md`](GUILDS_DIALOG.md).
 
 ---
 
+## AI agent guides (working docs)
+- [`AGENTS_GUIDE.md`](AGENTS_GUIDE.md) — build/verify/LVC/conventions/gotchas for
+  continuing work (the `make check` trap, no `make test`, include/`.pro`/PartyManager
+  pitfalls, pointers to the feature/verification docs).
+- [`ADDING_FEATURES.md`](ADDING_FEATURES.md) — cookbook: how to add skills, dialogs,
+  items, traps/locks/doors, game values/save fields, and new files.
+- [`VERIFICATION_HARNESS.md`](VERIFICATION_HARNESS.md) — how to verify: the
+  `make check` trap, the isolated g++ harness recipe (GC flags, scratch dir, the
+  DoorAndSearch 41/41 example), adding a selftest check, determinism.
+- Root `agents.md` — corrected short entry point (build/verify + links).
+
+Note: `make check` boots the game (it does not run the selftest headless), and there
+is no `make test` target — verify logic with `make` + an isolated harness instead.
+
+---
+
 ## How the codebase is organised
 
 ```
@@ -56,7 +72,6 @@ Lua script runtime.
 | `update` | 4 | Update dialog + remote update manager | [system.md](modules/system.md) |
 | `tutorial` | 2 | Tutorial engine | [system.md](modules/system.md) |
 | `loadingscreen` | 2 | Startup loading screen | [system.md](modules/system.md) |
-| `message_window` | 2 | Toast/message window | [system.md](modules/system.md) |
 | `mordorstatistics` | 2 | Statistics display | [system.md](modules/system.md) |
 | Entry points | — | `main.cpp`, `blacklands.cpp/h`, `fontManager`, `stable`, `traps_calculations`, `storyDialog` | [system.md](modules/system.md) |
 | `theCity`, `mainMenu` | 2 each | City hub and main menu (largest UI) | [system.md](modules/system.md) |
@@ -97,7 +112,7 @@ marked ⚡).
 ### `network_manager` / `partymanager` / `game_controller` / `update` / `tutorial` / misc
 `NetworkManager.cpp` 74 / `.h` 47 · `PartyManager.cpp` 143 / `.h` 37 ·
 `game_controller.cpp` 50 / `.h` 21 · `UpdateDialog.cpp` 203 / `.h` 47 · `UpdateManager.cpp` 254 / `.h` 43 ·
-`Tutorial.cpp` 158 / `.h` 72 · `LoadingScreen.cpp` 120 / `.h` 41 · `MessageWindow.cpp` 38 / `.h` 29 ·
+`Tutorial.cpp` 158 / `.h` 72 · `LoadingScreen.cpp` 120 / `.h` 41 ·
 `mordorstatistics.cpp` 80 / `.h` 26 · `fontManager.cpp` 90 / `.h` 45 · `stable.h` 39 ·
 `traps_calculations.h` 47 · `storyDialog.h` 133 · `DataLoader.h` 71 · `dataRegistry.h` 42
 

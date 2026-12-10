@@ -1,0 +1,6 @@
+id,title,giver,targetFloor,targetMonster,killCount,rewardGold,rewardXp,isFetch,fetchItem,targetMonsterInData,fetchItemInItems,verified
+kill_rats,Vermin in the Mines,Guildmaster,1,Large Rat,5,200,500,N,,Y,,
+kill_goblins,Goblin Troubles,Captain of the Guard,3,Goblin,8,500,1500,N,,Y,,
+kill_skeletons,The Restless Dead,Priest of Light,7,Skeleton,10,1000,3000,N,,Y,,
+kill_orcs,Orc Warband,Guildmaster,10,Orc,12,2500,7500,N,,Y,,
+fetch_herb,Medicinal Herbs,Temple Acolyte,2,,0,300,800,Y,Moonpetal,,N,

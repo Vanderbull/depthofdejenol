@@ -81,7 +81,6 @@ and the conventions they share. Per-dialog deep dives exist for the complex ones
 | **AboutDialog** | `about_dialog/AboutDialog.cpp` 53 / `.h` 17 | About/credits/version | `ReleaseInfo`, fixed layout, OK button |
 | **UpdateDialog** | `update/UpdateDialog.cpp` 203 / `.h` 47 | Update progress/result | `UpdateManager` |
 | **Tutorial / Helplesson** | `helplesson/helplesson.cpp` 828 / `.h` 36; `tutorial/Tutorial.cpp` 158 / `.h` 72 | Help/tutorial overlay and engine | tutorial steps/state |
-| **MessageWindow** | `message_window/MessageWindow.cpp` 38 / `.h` 29 | Transient message/toast | transient, non-modal |
 | **LoadingScreen** | `loadingscreen/LoadingScreen.cpp` 120 / `.h` 41 | Startup loading screen | startup, resource/audio loading |
 | **MordorStatistics** | `mordorstatistics/mordorstatistics.cpp` 80 / `.h` 26 | Statistics display | play time / session stats |
 
@@ -92,8 +91,7 @@ and the conventions they share. Per-dialog deep dives exist for the complex ones
 1. **No authoritative state in a dialog.** They read/write `gameStateManager` and
    the model classes; never mirror game state into a dialog member except short-lived
    UI selection (e.g. the guilds `"* "` mark).
-2. **Modal vs. non-modal.** Content dialogs use `exec()` (modal, blocks); toasts
-   (`MessageWindow`) and the loading screen are non-modal/transient.
+2. **Modal vs. non-modal.** Content dialogs use `exec()` (modal, blocks); the loading screen is non-modal/transient.
 3. **Feedback loops.** User action → validate → mutate via manager/character →
    `QMessageBox` confirmation or disable the controlling control.
 4. **Refresh on selection.** List/detail pairs (`itemSelectionChanged`) re-query the
