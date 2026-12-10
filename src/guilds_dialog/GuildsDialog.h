@@ -12,6 +12,7 @@
 #include <QMessageBox>
 
 #include "gameStateManager.h"
+#include "GuildQuestData.h"
 #include <QObject>
 
 class GuildsDialog : public QDialog
@@ -32,6 +33,12 @@ private slots:
     void on_visitButton_clicked();
     void on_exitButton_clicked();
     void on_guildsListWidget_itemSelectionChanged();
+    // 6.2f: guild rank/benefits + quests.
+    void on_acceptQuestButton_clicked();
+    void on_completeQuestButton_clicked();
+    void on_questsListWidget_itemSelectionChanged();
+    void updateRankAndBenefits();
+    void updateQuestsList();
 private:
     // Widgets for the left side
     QLabel *welcomeLabel;
@@ -50,6 +57,13 @@ private:
     QPushButton *readGuildLogButton;
     QPushButton *visitButton;
     QPushButton *exitButton;
+    // 6.2f: rank/benefits + quests widgets.
+    QLabel *rankLabel;
+    QLabel *benefitsLabel;
+    QListWidget *questsListWidget;
+    QPushButton *acceptQuestButton;
+    QPushButton *completeQuestButton;
+    QLabel *questStatusLabel;
     void setupConnections(); // Utility function to connect signals and slots
     void setInitialGuildSelection(); // Function to set the selected guild based on GameState
     bool hasPassedVisitCheck = false; // Tracks if the player can re-acquaint

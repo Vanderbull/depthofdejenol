@@ -14,7 +14,7 @@ GuildsDialog::GuildsDialog(QWidget *parent)
     : QDialog(parent)
 {
     setWindowTitle("Guilds");
-    setFixedSize(600, 450);
+    setFixedSize(820, 720);
     // --- Left Side Widgets ---
     welcomeLabel = new QLabel("<b><font color='blue' size='4'>Welcome to the Sorcerer's guild!</font></b>");
     welcomeLabel->setAlignment(Qt::AlignCenter);
@@ -45,6 +45,14 @@ GuildsDialog::GuildsDialog(QWidget *parent)
     leftLayout->addWidget(statsRequiredLabel);
     leftLayout->addWidget(statsLabel);
     leftLayout->addWidget(tooLowLabel);
+    // 6.2f: rank + benefits display for the selected guild/level.
+    rankLabel = new QLabel("Select a guild to see your rank.", this);
+    rankLabel->setWordWrap(true);
+    benefitsLabel = new QLabel("Benefits appear at each guild level.", this);
+    benefitsLabel->setWordWrap(true);
+    benefitsLabel->setStyleSheet("background-color: lightgray; border: 1px solid black; padding: 5px;");
+    leftLayout->addWidget(rankLabel);
+    leftLayout->addWidget(benefitsLabel);
     leftLayout->addStretch(1); // Push content upwards
     leftLayout->addLayout(leftButtonLayout);
     // --- Right Side Widgets ---
@@ -70,6 +78,21 @@ GuildsDialog::GuildsDialog(QWidget *parent)
     QVBoxLayout *rightLayout = new QVBoxLayout();
     rightLayout->addWidget(guildsLabel);
     rightLayout->addWidget(guildsListWidget);
+    // 6.2f: quests panel for the selected guild.
+    QLabel *questsLabel = new QLabel("<b><font color='red'>Guild Quests</font></b>", this);
+    questsListWidget = new QListWidget(this);
+    questsListWidget->setMaximumHeight(140);
+    acceptQuestButton = new QPushButton("Accept Quest", this);
+    completeQuestButton = new QPushButton("Complete Quest", this);
+    questStatusLabel = new QLabel("Select a quest.", this);
+    questStatusLabel->setWordWrap(true);
+    QHBoxLayout *questButtonLayout = new QHBoxLayout();
+    questButtonLayout->addWidget(acceptQuestButton);
+    questButtonLayout->addWidget(completeQuestButton);
+    rightLayout->addWidget(questsLabel);
+    rightLayout->addWidget(questsListWidget);
+    rightLayout->addLayout(questButtonLayout);
+    rightLayout->addWidget(questStatusLabel);
     rightLayout->addLayout(rightButtonLayout);
     // --- Main Layout ---
     QHBoxLayout *mainLayout = new QHBoxLayout(this);
@@ -97,6 +120,10 @@ void GuildsDialog::setupConnections()
     connect(visitButton, &QPushButton::clicked, this, &GuildsDialog::on_visitButton_clicked);
     connect(exitButton, &QPushButton::clicked, this, &GuildsDialog::on_exitButton_clicked);
     connect(guildsListWidget, &QListWidget::itemSelectionChanged, this, &GuildsDialog::on_guildsListWidget_itemSelectionChanged);
+    // 6.2f: quests.
+    connect(acceptQuestButton, &QPushButton::clicked, this, &GuildsDialog::on_acceptQuestButton_clicked);
+    connect(completeQuestButton, &QPushButton::clicked, this, &GuildsDialog::on_completeQuestButton_clicked);
+    connect(questsListWidget, &QListWidget::itemSelectionChanged, this, &GuildsDialog::on_questsListWidget_itemSelectionChanged);
 }
 /**
  * @brief Retrieves the current character's guild from gameStateManager, marks it with a '*' and selects it.
@@ -410,6 +437,111 @@ void GuildsDialog::on_guildsListWidget_itemSelectionChanged()
     // RESET the visit check when selection changes
     hasPassedVisitCheck = false;
     reAcquaintButton->setEnabled(false);
+    // 6.2f: refresh rank/benefits + quests for the new selection.
+    updateRankAndBenefits();
+    updateQuestsList();
 }
 
-GuildsDialog::~GuildsDialog(){}
+GuildsDialog::~GuildsDialog() {}
+
+// --- 6.2f: guild rank/benefits + quests ---
+
+void GuildsDialog::updateRankAndBenefits()
+{
+    QString guildName = guildsListWidget->currentItem() ? guildsListWidget->currentItem()->text() : QString();
+    if (guildName.startsWith("* ")) guildName.remove(0, 2);
+    if (guildName.isEmpty()) {
+        rankLabel->setText("Select a guild to see your rank.");
+        benefitsLabel->setText("Benefits appear at each guild level.");
+        return;
+    }
+    Character& c = gameStateManager::instance()->getPartyMember(0);
+    int lvl = c.guildLevel(guildName);
+    rankLabel->setText(QString("<b>%1</b> — guild level %2 (%3)")
+        .arg(guildName).arg(lvl).arg(c.guildRankName(guildName)));
+    benefitsLabel->setText(guildBenefitsText(guildName, lvl));
+}
+
+void GuildsDialog::updateQuestsList()
+{
+    QString guildName = guildsListWidget->currentItem() ? guildsListWidget->currentItem()->text() : QString();
+    if (guildName.startsWith("* ")) guildName.remove(0, 2);
+    questsListWidget->clear();
+    if (guildName.isEmpty()) {
+        questStatusLabel->setText("Select a guild to see its quests.");
+        return;
+    }
+    Character& c = gameStateManager::instance()->getPartyMember(0);
+    for (const GuildQuest& q : guildQuests(guildName)) {
+        QString marker;
+        if (c.guildCompletedQuests.value(guildName).contains(q.id)) marker = "[done] ";
+        else if (c.guildAcceptedQuests.value(guildName).contains(q.id)) marker = "[active] ";
+        questsListWidget->addItem(marker + q.name);
+        // Store the quest id in the item data for the accept/complete handlers.
+        questsListWidget->item(questsListWidget->count() - 1)->setData(Qt::UserRole, q.id);
+    }
+    if (questsListWidget->count() == 0)
+        questStatusLabel->setText("This guild has no quests defined.");
+    else
+        questStatusLabel->setText("Select a quest, then Accept or Complete.");
+}
+
+void GuildsDialog::on_questsListWidget_itemSelectionChanged()
+{
+    auto *item = questsListWidget->currentItem();
+    questStatusLabel->setText(item ? QString("Selected: %1").arg(item->text())
+                                  : QString("Select a quest."));
+}
+
+void GuildsDialog::on_acceptQuestButton_clicked()
+{
+    auto *item = questsListWidget->currentItem();
+    if (!item) {
+        QMessageBox::warning(this, "No Quest", "Select a quest first.");
+        return;
+    }
+    QString guildName = guildsListWidget->currentItem()->text();
+    if (guildName.startsWith("* ")) guildName.remove(0, 2);
+    const QString questId = item->data(Qt::UserRole).toString();
+    Character& c = gameStateManager::instance()->getPartyMember(0);
+    if (c.acceptGuildQuest(guildName, questId)) {
+        gameStateManager::instance()->logGuildAction(QString("Accepted guild quest '%1' in the %2.")
+                                                    .arg(item->text()).arg(guildName));
+        updateQuestsList();
+        QMessageBox::information(this, "Quest Accepted", "You have accepted: " + item->text());
+    } else {
+        QMessageBox::warning(this, "Cannot Accept", "You cannot accept that quest now.");
+    }
+}
+
+void GuildsDialog::on_completeQuestButton_clicked()
+{
+    auto *item = questsListWidget->currentItem();
+    if (!item) {
+        QMessageBox::warning(this, "No Quest", "Select a quest first.");
+        return;
+    }
+    QString guildName = guildsListWidget->currentItem()->text();
+    if (guildName.startsWith("* ")) guildName.remove(0, 2);
+    const QString questId = item->data(Qt::UserRole).toString();
+    Character& c = gameStateManager::instance()->getPartyMember(0);
+    if (!c.completeGuildQuest(guildName, questId)) {
+        QMessageBox::warning(this, "Not Accepted", "Accept the quest before completing it.");
+        return;
+    }
+    // Grant rewards.
+    int rewardGold = 0, rewardXp = 0;
+    QString rewardSpell;
+    for (const GuildQuest& q : guildQuests(guildName)) {
+        if (q.id == questId) { rewardGold = q.rewardGold; rewardXp = q.rewardXp; rewardSpell = q.rewardSpell; break; }
+    }
+    gameStateManager::instance()->addPartyGold(rewardGold);
+    c.addExperience(rewardXp);
+    gameStateManager::instance()->logGuildAction(QString("Completed guild quest '%1' in the %2 (reward %3 gold, %4 xp).")
+        .arg(item->text()).arg(guildName).arg(rewardGold).arg(rewardXp));
+    QString msg = QString("Quest complete: %1\nReward: %2 gold, %3 xp.")
+        .arg(item->text()).arg(rewardGold).arg(rewardXp);
+    if (!rewardSpell.isEmpty()) msg += "\n(Spell reward " + rewardSpell + " via guild progression.)";
+    updateQuestsList();
+    QMessageBox::information(this, "Quest Complete", msg);
+}
