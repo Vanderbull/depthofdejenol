@@ -6,6 +6,7 @@
 #include "src/items/ItemDatabase.h"
 #include "character.h"
 #include "src/core/DungeonThemes.h"
+#include "src/core/DungeonFloorGenerator.h"
 #include "src/core/DungeonLevelState.h"
 #include "src/core/MonsterBalance.h"
 #include "src/core/BossEncounter.h"
@@ -78,8 +79,7 @@ void DungeonDialog::setupControls() {
         {"Chest",   SLOT(on_chestButton_clicked())},
         {"Teleport",SLOT(on_teleportButton_clicked())},
         {"Exit",    SLOT(on_exitButton_clicked())},
-        {"Stairs Up",    SLOT(on_stairsUpButton_clicked())},
-        {"Stairs Down",    SLOT(on_stairsDownButton_clicked())},
+        {"Stairs",   SLOT(on_stairsButton_clicked())},
     };
 
 
@@ -92,27 +92,30 @@ void DungeonDialog::setupControls() {
 }
 
 
-void DungeonDialog::populateRandomTreasures(int level)
+void DungeonDialog::populateRandomTreasures(int level, QRandomGenerator& rng)
 {
     gameStateManager* gsm = gameStateManager::instance();
     // MDATA3 is loaded into m_itemData in gameStateManager
-    const QList<QVariantMap>& allItems = gsm->itemData(); 
+    const QList<QVariantMap>& allItems = gsm->itemData();
     if (allItems.isEmpty()) {
         qDebug() << "MDATA3 not loaded or empty.";
         return;
     }
-    QRandomGenerator* rng = QRandomGenerator::global();
     int itemsPlaced = 0;
     int chestCount = 0;
-    while (itemsPlaced < 100) {
+    int attempts = 0;
+    const int maxAttempts = 100000;
+    while (itemsPlaced < 100 && attempts < maxAttempts) {
+        ++attempts;
         // 1. Pick a random coordinate
-        int x = rng->bounded(MAP_SIZE);
-        int y = rng->bounded(MAP_SIZE);
+        int x = rng.bounded(MAP_SIZE);
+        int y = rng.bounded(MAP_SIZE);
         QPair<int, int> pos = {x, y};
-        // 2. Ensure it is a floor tile (not a wall/obstacle) and not already a treasure
-        if (!m_obstaclePositions.contains(pos) && !m_treasurePositions.contains(pos)) {
+        // 2. Ensure it is a floor tile (not a wall, stair or other treasure)
+        if (!m_obstaclePositions.contains(pos) && !m_treasurePositions.contains(pos)
+            && pos != m_stairsUpPosition && pos != m_stairsDownPosition) {
             // 3. Pick a random item from the MDATA3 list
-            int itemIdx = rng->bounded(allItems.size());
+            int itemIdx = rng.bounded(allItems.size());
             QString itemName = allItems.at(itemIdx).value("name").toString();
             // 4. Add to local level map (for rendering/interaction)
             m_treasurePositions.insert(pos, itemName);
@@ -138,7 +141,7 @@ void DungeonDialog::populateRandomTreasures(int level)
             itemsPlaced++;
         }
     }
-    qDebug() << "Successfully placed 10 random items from MDATA3 on level" << level;
+    qDebug() << "Successfully placed" << itemsPlaced << "items from MDATA3 on level" << level;
 }
 
 void DungeonDialog::revealAroundPlayer(int x, int y, int z=0)
@@ -257,6 +260,9 @@ void DungeonDialog::updatePartyMemberHealth(int row, int damage)
             DeathRecovery::killCharacter(c, gsm->getGameValue("DungeonLevel").toInt(),
                                          gsm->getGameValue("DungeonX").toInt(),
                                          gsm->getGameValue("DungeonY").toInt());
+            // Stash the body in the morgue (data/characters, isAlive=false) so it
+            // can be fetched/raised later; the roster is pruned at safe points.
+            gsm->saveCharacterToFile(row);
             JournalDialog::addEntry(QStringLiteral("Combat"),
                 QStringLiteral("%1 was defeated on floor %2 (%3,%4).")
                     .arg(c.name).arg(gsm->getGameValue("DungeonLevel").toInt())
@@ -264,10 +270,16 @@ void DungeonDialog::updatePartyMemberHealth(int row, int damage)
                     .arg(gsm->getGameValue("DungeonY").toInt()));
             logMessage("You have been defeated!");
             if (DeathRecovery::isPartyWiped(members)) {
+                // All dead: stash every body in the morgue and drop them from the
+                // roster (party returns to town to rebuild from the morgue).
+                gsm->removeDeadFromParty();
                 handlePartyWipe();
                 return;
             }
             if (row == 0) {
+                // Leader down: stash the body, drop the dead from the roster, and
+                // return to town (living members remain; raise the leader later).
+                gsm->removeDeadFromParty();
                 gsm->setGameValue("isAlive", 0);
                 this->close();
                 emit exitedDungeonToCity();
@@ -281,6 +293,9 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
 {
     Q_UNUSED(dz);
     gameStateManager* gsm = gameStateManager::instance();
+    // Drop any bodies left in the roster from an earlier fight/turn (they are
+    // stashed in the morgue); the roster is living members only.
+    gsm->removeDeadFromParty();
     int currentX = gsm->getGameValue("DungeonX").toInt();
     int currentY = gsm->getGameValue("DungeonY").toInt();
     int currentZ = gsm->getGameValue("DungeonLevel").toInt();
@@ -317,13 +332,33 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
                 }
                 if (hasKey) break;
             }
-            if (!hasKey) {
-                logMessage(QString("The door is locked. It needs the %1.").arg(door.keyName));
-                return;
+            if (hasKey) {
+                // Unlock with the key and pass through.
+                doorIt.value().locked = false;
+                logMessage(QString("The %1 turns in the lock; the door opens.").arg(door.keyName));
+                JournalDialog::addEntry("Exploration",
+                    QString("Unlocked a locked door (key: %1).").arg(door.keyName));
+            } else {
+                // No key: attempt to pick the lock (PickLock, or Thievery as base).
+                const Character actor = gsm->getCurrentCharacter();
+                int pickSkill = actor.skillLevel("PickLock");
+                if (pickSkill <= 0) pickSkill = actor.skillLevel("Thievery");
+                const int dexMod = qMax(0, (actor.dexterity - 10) / 2);
+                const int floorLevel = gsm->getGameValue("DungeonLevel").toInt();
+                const int dc = 10 + floorLevel;
+                QString reason;
+                QRandomGenerator rng(QRandomGenerator::global()->generate());
+                const auto res = DoorAndSearch::tryPickLock(
+                    doorIt.value(), pickSkill, dexMod, dc, rng, reason);
+                if (res == DungeonCheckResult::Success) {
+                    logMessage(QString("<font color='gold'>You pick the lock; the door opens.</font>"));
+                    JournalDialog::addEntry("Exploration", reason);
+                } else {
+                    logMessage(QString("<font color='orange'>%1</font>").arg(reason));
+                    JournalDialog::addEntry("Exploration", reason);
+                    return;
+                }
             }
-            // Unlock and pass through.
-            doorIt.value().locked = false;
-            logMessage(QString("The %1 turns in the lock; the door opens.").arg(door.keyName));
         }
     }
     // Record current position as a breadcrumb before moving
@@ -350,6 +385,7 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
             members[i].hp = qMax(0, members[i].hp - 1);
             if (members[i].hp == 0) {
                 DeathRecovery::killCharacter(members[i], level, posX, posY);
+                gsm->saveCharacterToFile(i);  // stash body in the morgue
                 logMessage(QString("<font color='red'>%1 has starved to death!</font>").arg(members[i].name));
                 JournalDialog::addEntry(QStringLiteral("Combat"),
                     QStringLiteral("%1 starved to death on floor %2 (%3,%4).")
@@ -361,6 +397,7 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
     }
     // If the whole party starved, the run is over — handle it like a combat wipe.
     if (DeathRecovery::isPartyWiped(members)) {
+        gsm->removeDeadFromParty();
         handlePartyWipe();
         return;
     }
@@ -522,111 +559,35 @@ void DungeonDialog::updateLocation(const QString& location)
 void DungeonDialog::generateRandomObstacles(int roomCount, QRandomGenerator& rng)
 {
     m_obstaclePositions.clear();
-    // 1. Fill entire map with rock
+    m_roomFloorTiles.clear();
+
+    // Pure, seeded layout generation (see DungeonFloorGenerator).
+    const DungeonFloorLayout layout = generateFloorLayout(rng, MAP_SIZE, roomCount);
+
+    // m_obstaclePositions is the wall (rock) set: everything not carved.
     for (int x = 0; x < MAP_SIZE; ++x)
         for (int y = 0; y < MAP_SIZE; ++y)
-            m_obstaclePositions.insert({x, y});
-    struct Room { int x, y, w, h; };
-    QList<Room> rooms;
-    QList<Room> processingQueue;
-    // 2. Start Room in a random corner
-    int startX = rng.bounded(2) == 0 ? 1 : MAP_SIZE - 6;
-    int startY = rng.bounded(2) == 0 ? 1 : MAP_SIZE - 6;
-    Room seed = {startX, startY, rng.bounded(3, 5), rng.bounded(3, 5)};
-    for (int rx = seed.x; rx < seed.x + seed.w; ++rx)
-        for (int ry = seed.y; ry < seed.y + seed.h; ++ry)
-            m_obstaclePositions.remove({rx, ry});
-    rooms.append(seed);
-    processingQueue.append(seed);
-    int roomsCreated = 1;
-    // 3. Sprout until we hit the target count or run out of space
-    while (!processingQueue.isEmpty() && roomsCreated < roomCount) {
-        // Pick a room from the queue (shuffling makes it more "web-like")
-        int idx = rng.bounded(processingQueue.size());
-        Room current = processingQueue.takeAt(idx);
-        // Try to sprout in all 4 directions
-        QList<int> directions = {0, 1, 2, 3};
-        for(int i=0; i<4; ++i) { // Randomize direction order
-            int swapIdx = rng.bounded(4);
-            directions.swapItemsAt(i, swapIdx);
-        }
-        for (int dir : directions) {
-            if (roomsCreated >= roomCount) break;
-            int corridorLen = rng.bounded(2, 5); // Shorter corridors allow more rooms
-            int newW = rng.bounded(3, 6);
-            int newH = rng.bounded(3, 6);
-            int cX = current.x + current.w / 2;
-            int cY = current.y + current.h / 2;
-            int endX = cX, endY = cY;
-            int roomX = 0, roomY = 0;
-            // Direction Logic
-            if (dir == 0) { // North
-                endY = current.y - corridorLen;
-                roomX = endX - newW / 2; roomY = endY - newH;
-            } else if (dir == 1) { // East
-                endX = current.x + current.w + corridorLen;
-                roomY = endY - newH / 2; roomX = endX;
-            } else if (dir == 2) { // South
-                endY = current.y + current.h + corridorLen;
-                roomX = endX - newW / 2; roomY = endY;
-            } else { // West
-                endX = current.x - corridorLen;
-                roomY = endY - newH / 2; roomX = endX - newW;
-            }
-            // Boundary and Overlap Check
-            if (roomX > 0 && roomY > 0 && roomX + newW < MAP_MAX && roomY + newH < MAP_MAX) {
-                bool overlaps = false;
-                for (const auto& r : rooms) {
-                    // Using 1-tile buffer to keep corridors distinct
-                    if (roomX < r.x + r.w + 1 && roomX + newW > r.x - 1 && 
-                        roomY < r.y + r.h + 1 && roomY + newH > r.y - 1) {
-                        overlaps = true; break;
-                    }
-                }
-                if (!overlaps) {
-                    // Carve Corridor
-                    int stepX = cX, stepY = cY;
-                    while (stepX != endX || stepY != endY) {
-                        if (stepX < endX) stepX++; else if (stepX > endX) stepX--;
-                        if (stepY < endY) stepY++; else if (stepY > endY) stepY--;
-                        m_obstaclePositions.remove({stepX, stepY});
-                    }
-                    // Carve Room
-                    Room nextRoom = {roomX, roomY, newW, newH};
-                    for (int rx = roomX; rx < roomX + newW; ++rx) {
-                        for (int ry = roomY; ry < roomY + newH; ++ry) {
-                            m_obstaclePositions.remove({rx, ry});
-                            m_roomFloorTiles.insert(qMakePair(rx, ry));
-                        }
-                    }
-                    rooms.append(nextRoom);
-                    processingQueue.append(nextRoom);
-                    roomsCreated++;
-                }
-            }
-        }
-    }
-    // Start player in the first room created
-    gameStateManager::instance()->setGameValue("DungeonX", rooms[0].x + 1);
-    gameStateManager::instance()->setGameValue("DungeonY", rooms[0].y + 1);
+            if (!layout.walkable.contains({x, y}))
+                m_obstaclePositions.insert({x, y});
+
+    m_roomFloorTiles = layout.roomTiles;
+
+    gameStateManager* gsm = gameStateManager::instance();
+    gsm->setGameValue("DungeonX", layout.playerStart.first);
+    gsm->setGameValue("DungeonY", layout.playerStart.second);
 }
 
 void DungeonDialog::generateStairs(QRandomGenerator& rng)
 {
     gameStateManager* gsm = gameStateManager::instance();
-    int currentX = gsm->getGameValue("DungeonX").toInt();
-    int currentY = gsm->getGameValue("DungeonY").toInt();
-    QPair<int, int> currentPos = {currentX, currentY};
-    do {
-        m_stairsUpPosition = {rng.bounded(MAP_SIZE), rng.bounded(MAP_SIZE)};
-        //m_stairsUpPosition = {QRandomGenerator::global()->bounded(MAP_SIZE), QRandomGenerator::global()->bounded(MAP_SIZE)};
-    } while (m_stairsUpPosition == currentPos || m_obstaclePositions.contains(m_stairsUpPosition));
-    do {
-        m_stairsDownPosition = {rng.bounded(MAP_SIZE), rng.bounded(MAP_SIZE)};
-        //m_stairsDownPosition = {QRandomGenerator::global()->bounded(MAP_SIZE), QRandomGenerator::global()->bounded(MAP_SIZE)};
-    } while (m_stairsDownPosition == currentPos || m_stairsDownPosition == m_stairsUpPosition || m_obstaclePositions.contains(m_stairsDownPosition));
-    m_obstaclePositions.remove(m_stairsUpPosition);
-    m_obstaclePositions.remove(m_stairsDownPosition);
+    const QPair<int, int> currentPos = {gsm->getGameValue("DungeonX").toInt(),
+                                       gsm->getGameValue("DungeonY").toInt()};
+    const StairPair sp = placeStairs(rng, m_obstaclePositions, currentPos, MAP_SIZE);
+    m_stairsUpPosition = sp.up;
+    m_stairsDownPosition = sp.down;
+    // Stairs are walkable, so they are not walls.
+    m_obstaclePositions.remove(sp.up);
+    m_obstaclePositions.remove(sp.down);
 }
 
 void DungeonDialog::generateSpecialTiles(int tileCount, QRandomGenerator& rng)
@@ -926,7 +887,7 @@ DungeonDialog::DungeonDialog(QWidget *parent)
     QGroupBox* miniMapBox = new QGroupBox("Automap");
     QVBoxLayout* miniMapBoxLayout = new QVBoxLayout(miniMapBox);
     m_miniMapViewIntegrated = new QGraphicsView(miniMapBox);
-    m_miniMapViewIntegrated->setMinimumSize(100, 100);
+    m_miniMapViewIntegrated->setMinimumSize(300, 300);
     m_miniMapViewIntegrated->setFocusPolicy(Qt::NoFocus);
     m_miniMapViewIntegrated->setBackgroundRole(QPalette::Dark);
     miniMapBoxLayout->addWidget(m_miniMapViewIntegrated);
@@ -1186,12 +1147,15 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
     // 1. Generate the map using Room-and-Corridor logic
     // Seed by level to ensure the layout is deterministic
     QRandomGenerator levelRng(level + 12345);
-    populateRandomTreasures(theme.treasureCount);
     // We pass a 'Room Count' instead of 'Obstacle Count'.
     generateRandomObstacles(40, levelRng);
     // 2. Place Stairs and Special Tiles
     // These must be called AFTER generateRandomObstacles so they know where the floor is.
     generateStairs(levelRng);
+    // Treasures go on the freshly generated floor (never walls/stairs), from a
+    // dedicated seeded RNG so the whole floor is reproducible per level.
+    QRandomGenerator treasureRng(static_cast<quint32>(level * 2654435761u) ^ 0x9E3779B9u);
+    populateRandomTreasures(theme.treasureCount, treasureRng);
     // Scale the number of special tiles with the theme.
     generateSpecialTiles(theme.monsterCount + theme.trapCount, levelRng);
 
@@ -1215,6 +1179,7 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
     // 5. Persist this floor so it survives leaving and returning.
     LevelSnapshot snap;
     snap.level = level;
+    snap.depth = level;
     snap.generated = true;
     snap.monsterPositions = m_monsterPositions;
     snap.treasurePositions = m_treasurePositions;
@@ -1449,6 +1414,9 @@ bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
         boss.level = bossData["level"].toInt();
         boss.damageMod = bossData["damageMod"].toInt();
         boss.swings = bossData["swings"].toInt();
+        // Calibrate the boss's combat skill so its attack routes through the
+        // 6.1b skill-check path (same calibration as regular monsters).
+        EncounterBuilder::applyMonsterSkill(boss);
         m_combatState->addParticipant(boss);
     } else {
         // Monster stats come from the game's own MDATA5 table (loaded by
@@ -1777,6 +1745,7 @@ void DungeonDialog::advanceCombat()
         if (m_deathHandler->isVictory()) {
             handleVictory();
         } else if (m_deathHandler->isPartyWipe()) {
+            gameStateManager::instance()->removeDeadFromParty();
             handlePartyWipe();
         }
         return;
@@ -1814,7 +1783,7 @@ void DungeonDialog::handleVictory()
 
     // Calculate rewards from the same monster table the encounter came from.
     const QList<QVariantMap>& monsters = gsm->getMonsterData();
-    int xp = VictoryReward::calculateXp(m_combatMonsterName, monsters);
+    int xp = VictoryReward::calculateXp(m_combatMonsterName, monsters, level);
     // Pass the NG+ cycle so the reward multiplier actually applies: without it
     // New Game Plus was all cost and no reward.
     int gold = VictoryReward::calculateGold(m_combatMonsterName, monsters, gsm->getNgPlusLevel());
@@ -1923,6 +1892,9 @@ void DungeonDialog::handleVictory()
 void DungeonDialog::handlePartyWipe()
 {
     gameStateManager* gsm = gameStateManager::instance();
+    const auto& party = gsm->getPartyMembers();
+    const bool solo = party.size() <= 1;
+
     logMessage("<font color='red'>💀 Your party has been defeated!</font>");
     gsm->setGameValue("isAlive", 0);
 
@@ -1930,15 +1902,48 @@ void DungeonDialog::handlePartyWipe()
         QStringLiteral("The party was wiped out on floor %1.")
             .arg(gsm->getGameValue("DungeonLevel").toInt()));
 
-    // Save dead characters to file so the Morgue can find them
-    for (int i = 0; i < gsm->getParty().members.size(); ++i) {
-        gsm->saveCharacterToFile(i);
-    }
-
     m_inCombat = false;
     m_combatGroup->setVisible(false);
     this->close();
+
+    if (solo) {
+        // Sole character down, no one left to carry the body: game over.
+        // Route to the main menu so a fresh character/party must be created.
+        logMessage("<font color='red'>Game over — your last character has fallen.</font>");
+        emit exitedDungeonToGameOver();
+        return;
+    }
+
+    // Multi-character wipe: bodies stay where they fell (not auto-moved to the
+    // morgue/town). The party returns to town to hire a rescue, which recovers
+    // the bodies from the dungeon; living carriers could also have brought them.
     emit exitedDungeonToCity();
+}
+
+// Re-save the current floor so exploration (fog/visited tiles), traps, opened
+// chests and torch survive leaving and coming back. The snapshot is written at
+// generation only; without this, returning restores the stale generation state.
+void DungeonDialog::storeCurrentFloorSnapshot()
+{
+    DungeonLevelRegistry& registry = DungeonLevelRegistry::instance();
+    const int level = gameStateManager::instance()->getGameValue("DungeonLevel").toInt();
+    LevelSnapshot snap;
+    snap.level = level;
+    snap.depth = level;
+    snap.generated = true;
+    snap.monsterPositions = m_monsterPositions;
+    snap.treasurePositions = m_treasurePositions;
+    snap.visitedTiles = m_visitedTiles;
+    snap.stairsUp = m_stairsUpPosition;
+    snap.stairsDown = m_stairsDownPosition;
+    snap.trapPositions = m_trapPositions;
+    snap.triggeredTraps = m_triggeredTraps;
+    snap.openedChests = m_openedChests;
+    snap.torchTurnsRemaining = m_torchFuel;
+    // The boss flag lives in the snapshot (not a member); carry it over.
+    if (const LevelSnapshot* existing = registry.level(level))
+        snap.bossDefeated = existing->bossDefeated;
+    registry.store(snap);
 }
 
 void DungeonDialog::syncCombatToGameState()
@@ -1958,6 +1963,7 @@ void DungeonDialog::syncCombatToGameState()
                 int x = gsm->getGameValue("DungeonX").toInt();
                 int y = gsm->getGameValue("DungeonY").toInt();
                 DeathRecovery::killCharacter(members[memberIdx], level, x, y);
+                gsm->saveCharacterToFile(memberIdx);  // stash body in the morgue
                 JournalDialog::addEntry(QStringLiteral("Combat"),
                     QStringLiteral("%1 fell in battle on floor %2 (%3,%4).")
                         .arg(members[memberIdx].name).arg(level).arg(x).arg(y));
@@ -2167,6 +2173,11 @@ void DungeonDialog::on_searchButton_clicked()
     int wisdom = gsm->getGameValue("CurrentCharacterWisdom").toInt();
     int intelligence = gsm->getGameValue("CurrentCharacterIntelligence").toInt();
 
+    // Detection / Search skill bonuses wire the survival skills into searching.
+    const Character actor = gsm->getCurrentCharacter();
+    const int detectionLevel = actor.skillLevel("Detection");
+    const int searchLevel = actor.skillLevel("Search");
+
     // Hidden doors on this floor, as searchable DoorStates.
     QMap<QPair<int, int>, DoorState> doors;
     for (auto it = m_hiddenDoorPositions.constBegin(); it != m_hiddenDoorPositions.constEnd(); ++it) {
@@ -2180,7 +2191,7 @@ void DungeonDialog::on_searchButton_clicked()
     QList<QPair<int, int>> found;
     QRandomGenerator rng(QRandomGenerator::global()->generate());
     int count = DoorAndSearch::searchForSecretDoors(doors, currentPos.first, currentPos.second,
-                                                    wisdom, intelligence, found, rng);
+                                                    wisdom, intelligence, found, rng, detectionLevel);
 
     if (count > 0) {
         for (const QPair<int, int>& pos : found) {
@@ -2191,12 +2202,15 @@ void DungeonDialog::on_searchButton_clicked()
             m_visitedTiles.insert(pos);
         }
         drawMinimap(); // Redraw map to show the discovered door
+        JournalDialog::addEntry("Exploration",
+            QString("Detection revealed %1 hidden door(s) on floor %2.")
+                .arg(count).arg(floorLevel));
     }
 
     // Also search for traps in the same 3x3 area.
     QList<QPair<int, int>> foundTraps;
     int trapCount = DoorAndSearch::searchForTraps(m_trapPositions, currentPos.first, currentPos.second,
-                                                   wisdom, intelligence, floorLevel, foundTraps, rng);
+                                                  wisdom, intelligence, floorLevel, foundTraps, rng, searchLevel);
     if (trapCount > 0) {
         for (const QPair<int, int>& pos : foundTraps) {
             logMessage(QString("You notice a trap at %1, %2!")
@@ -2205,8 +2219,13 @@ void DungeonDialog::on_searchButton_clicked()
             m_visitedTiles.insert(pos);
         }
         drawMinimap();
+        JournalDialog::addEntry("Exploration",
+            QString("Search revealed %1 trap(s) on floor %2.")
+                .arg(trapCount).arg(floorLevel));
     } else if (count == 0) {
         logMessage("You search the area but find nothing hidden.");
+        JournalDialog::addEntry("Exploration",
+            QString("Search of floor %1 found nothing hidden.").arg(floorLevel));
     }
 }
 void DungeonDialog::on_talkButton_clicked()
@@ -2237,43 +2256,52 @@ void DungeonDialog::on_disarmButton_clicked()
     QString trapType = m_trapPositions.value(pos);
     int floorLevel = gsm->getGameValue("DungeonLevel").toInt();
 
-    // Get the active party member's stats for the skill check.
-    auto& members = gsm->getPartyMembers();
+    const auto& members = gsm->getPartyMembers();
     if (members.isEmpty()) {
         logMessage("No party member to disarm the trap.");
         return;
     }
 
-    // ----- Skill check (Thievery) -----
-    const Character& player = members[0];
-    int thieveryLevel = player.skillLevel("Thievery");
-    int dexMod = qMax(0, (player.dexterity - 10) / 2);
-    int mod = thieveryLevel + dexMod;
-    int difficulty = 10 + floorLevel; // increases with dungeon depth
-    int roll = QRandomGenerator::global()->bounded(1, 21);
-    int total = roll + mod;
-    bool success = total >= difficulty;
-    bool partialSuccess = total >= (difficulty - 5);
+    // Active character makes the check; prefer the dedicated DisarmTrap
+    // skill, falling back to the general Thievery base.
+    const Character actor = gsm->getCurrentCharacter();
+    const QString disarmSkillName =
+        (actor.skillLevel("DisarmTrap") > 0) ? QString("DisarmTrap") : QString("Thievery");
+    const int disarmSkill = actor.skillLevel(disarmSkillName);
+    const int dexMod = qMax(0, (actor.dexterity - 10) / 2);
+    const int difficulty = 10 + floorLevel; // increases with dungeon depth
 
-    CombatActions::SkillCheckResult checkResult = success ? CombatActions::SkillCheckResult::Success
-                                                          : (partialSuccess ? CombatActions::SkillCheckResult::PartialSuccess
-                                                                           : CombatActions::SkillCheckResult::Failure);
+    QRandomGenerator rng(QRandomGenerator::global()->generate());
+    const auto checkResult = DoorAndSearch::checkSkill(disarmSkill, dexMod, difficulty, rng);
 
     // Notify the UI of the skill check result.
-    emit skillCheckResult("Thievery", checkResult);
+    const CombatActions::SkillCheckResult signalResult =
+        (checkResult == DungeonCheckResult::Success)
+            ? CombatActions::SkillCheckResult::Success
+        : (checkResult == DungeonCheckResult::PartialSuccess)
+            ? CombatActions::SkillCheckResult::PartialSuccess
+            : CombatActions::SkillCheckResult::Failure;
+    emit skillCheckResult(disarmSkillName, signalResult);
 
-    if (success) {
-        // Disarm the trap.
-        m_triggeredTraps.insert(pos);
+    if (checkResult == DungeonCheckResult::Success) {
+        // Disarm and consume the trap (it no longer exists).
+        m_trapPositions.remove(pos);
+        m_triggeredTraps.remove(pos);
         logMessage(QString("<font color='green'>You successfully disarm the %1 trap!</font>").arg(trapType));
         SoundEffects::instance()->play(SoundEffects::Type::SecretDoor);
-    } else if (partialSuccess) {
-        // Partial success: trap triggers but deals less damage.
+        JournalDialog::addEntry("Exploration",
+            QString("Disarmed a %1 trap on floor %2.").arg(trapType).arg(floorLevel));
+    } else if (checkResult == DungeonCheckResult::PartialSuccess) {
+        // Partial success: trap triggers but the player weakened it.
         logMessage(QString("<font color='orange'>You partially disarm the %1 trap; it triggers anyway!</font>").arg(trapType));
+        JournalDialog::addEntry("Exploration",
+            QString("Partial disarm of a %1 trap (it triggered).").arg(trapType));
         DungeonHandlers::handleTrap(this, pos.first, pos.second);
     } else {
         // Failure: trap fully triggers.
         logMessage(QString("<font color='red'>You fail to disarm the %1 trap!</font>").arg(trapType));
+        JournalDialog::addEntry("Exploration",
+            QString("Failed to disarm a %1 trap (it triggered).").arg(trapType));
         DungeonHandlers::handleTrap(this, pos.first, pos.second);
     }
 
@@ -2325,26 +2353,9 @@ void DungeonDialog::keyPressEvent(QKeyEvent *event)
             on_rotateRightButton_clicked();
             break;
         // --- Other Action Shortcuts ---
-        case Qt::Key_T: {
-            gameStateManager* gsm = gameStateManager::instance();
-            QPair<int, int> currentPos = { 
-                gsm->getGameValue("DungeonX").toInt(), 
-                gsm->getGameValue("DungeonY").toInt() 
-            };
-
-            if (currentPos == m_stairsUpPosition) {
-                logMessage("Taking shortcut: Climbing up...");
-                transitionLevel(StairDirection::Up);
-            } 
-            else if (currentPos == m_stairsDownPosition) {
-                logMessage("Taking shortcut: Descending down...");
-                transitionLevel(StairDirection::Down);
-            } 
-            else {
-                logMessage("There are no stairs here to use.");
-            }
+        case Qt::Key_T:
+            useStairs();
             break;
-        }
         case Qt::Key_F:
             on_fightButton_clicked();
             break;
@@ -2397,6 +2408,36 @@ void DungeonDialog::keyPressEvent(QKeyEvent *event)
             event->accept();
             break;
         }
+        case Qt::Key_M: { // Toggle the standalone automap
+            if (m_standaloneMinimap) {
+                if (m_standaloneMinimap->isVisible()) {
+                    m_standaloneMinimap->hide();
+                    logMessage("Map closed.");
+                } else {
+                    m_standaloneMinimap->show();
+                    this->activateWindow();
+                    m_standaloneMinimap->raise();
+                    drawMinimap();
+                    logMessage("Map opened. Press V to reveal the entire map.");
+                }
+            }
+            event->accept();
+            break;
+        }
+        case Qt::Key_V: { // Toggle reveal-all (opens the map if closed)
+            if (m_standaloneMinimap) {
+                bool on = !m_standaloneMinimap->isRevealAllEnabled();
+                m_standaloneMinimap->setRevealAll(on); // triggers drawMinimap via the toggled signal
+                if (!m_standaloneMinimap->isVisible()) {
+                    m_standaloneMinimap->show();
+                }
+                this->activateWindow();
+                m_standaloneMinimap->raise();
+                logMessage(on ? "Revealing entire map." : "Restoring map fog.");
+            }
+            event->accept();
+            break;
+        }
         default:
             QDialog::keyPressEvent(event);
             break;
@@ -2424,25 +2465,30 @@ void DungeonDialog::on_restButton_clicked()
     SoundEffects::instance()->play(SoundEffects::Type::Rest);
 }
 
-void DungeonDialog::on_stairsDownButton_clicked()
+void DungeonDialog::on_stairsButton_clicked()
 {
-    transitionLevel(StairDirection::Down);
+    useStairs();
 }
 
-void DungeonDialog::on_stairsUpButton_clicked()
+// One context-aware stairs action: which way you go depends on which stair
+// tile you are standing on, so a single button/key replaces the old Up/Down pair.
+void DungeonDialog::useStairs()
 {
     gameStateManager* gsm = gameStateManager::instance();
-    QPair<int, int> currentPos = { 
-        gsm->getGameValue("DungeonX").toInt(), 
-        gsm->getGameValue("DungeonY").toInt() 
+    QPair<int, int> currentPos = {
+        gsm->getGameValue("DungeonX").toInt(),
+        gsm->getGameValue("DungeonY").toInt()
     };
 
     if (currentPos == m_stairsUpPosition) {
         logMessage("Taking shortcut: Climbing up...");
         transitionLevel(StairDirection::Up);
+    } else if (currentPos == m_stairsDownPosition) {
+        logMessage("Taking shortcut: Descending down...");
+        transitionLevel(StairDirection::Down);
+    } else {
+        logMessage("There are no stairs here to use.");
     }
-
-    //transitionLevel(StairDirection::Up);
 }
 
 void DungeonDialog::on_openButton_clicked()
@@ -2537,6 +2583,9 @@ void DungeonDialog::rotate(int step)
 void DungeonDialog::transitionLevel(StairDirection direction)
 {
     gameStateManager* gsm = gameStateManager::instance();
+    // Drop dead bodies from the roster (stashed in the morgue) before a level
+    // change; the roster is living members only.
+    gsm->removeDeadFromParty();
     // Retrieve current position once
     int currentZ = gsm->getGameValue("DungeonLevel").toInt();
     QPair<int, int> currentPos = { 
@@ -2550,6 +2599,8 @@ void DungeonDialog::transitionLevel(StairDirection direction)
         logMessage("There are no stairs here to take.");
         return;
     }
+    // Persist the floor we're leaving so fog/exploration and state survive.
+    storeCurrentFloorSnapshot();
     if (isGoingUp) {
         int newLevel = currentZ - 1;
         if (newLevel >= 1) {
@@ -2561,6 +2612,10 @@ void DungeonDialog::transitionLevel(StairDirection direction)
         }
     } else {
         int newLevel = currentZ + 1;
+        if (newLevel > DungeonThemes::MAX_DEPTH) {
+            logMessage(QString("<font color='gray'>You are at the deepest floor — the way down ends here.</font>"));
+            return;
+        }
 
         // Boss floors: the guardian must fall before the stairs will work.
         if (BossEncounter::hasBoss(currentZ)) {
@@ -2583,6 +2638,11 @@ void DungeonDialog::handleSurfaceExit()
 {
     // Log the exit for the user
     logMessage("You climb the stairs and emerge into the bright sunlight of The City.");
+    // Persist the floor before leaving so fog/exploration and state survive.
+    storeCurrentFloorSnapshot();
+    // Drop dead bodies from the roster (they are in the morgue) before returning
+    // to town; the player fetches/raises them there.
+    gameStateManager::instance()->removeDeadFromParty();
     // 1. Emit the signal so the parent/manager knows we are leaving
     emit exitedDungeonToCity();
     // 2. Close the dungeon dialog
@@ -2606,7 +2666,7 @@ void DungeonDialog::processTreasureOpening()
         QString treasure = m_treasurePositions.value(pos);
         int activeIdx = gsm->getGameValue("ActiveCharacterIndex").toInt(); //
 
-        // Locked chest: requires a specific key item in the party inventory.
+        // Locked chest: requires a specific key item, or a successful PickLock.
         if (m_lockedChests.contains(pos)) {
             QString requiredKey = m_chestKeys.value(pos);
             bool hasKey = false;
@@ -2621,12 +2681,36 @@ void DungeonDialog::processTreasureOpening()
                 if (hasKey) break;
             }
             if (!hasKey) {
-                logMessage(QString("<font color='orange'>The chest is locked. It needs the %1.</font>").arg(requiredKey));
-                return;
+                // No key: attempt to pick the lock (PickLock, or Thievery as base).
+                const Character actor = gsm->getCurrentCharacter();
+                int pickSkill = actor.skillLevel("PickLock");
+                if (pickSkill <= 0) pickSkill = actor.skillLevel("Thievery");
+                const int dexMod = qMax(0, (actor.dexterity - 10) / 2);
+                const int floorLevel = gsm->getGameValue("DungeonLevel").toInt();
+                const int dc = 10 + floorLevel;
+                DoorState chest{pos, requiredKey, /*locked*/true, /*secret*/false, /*difficulty*/0};
+                QString reason;
+                QRandomGenerator rng(QRandomGenerator::global()->generate());
+                const auto res = DoorAndSearch::tryPickLock(chest, pickSkill, dexMod, dc, rng, reason);
+                if (res == DungeonCheckResult::Success) {
+                    m_lockedChests.remove(pos);
+                    m_chestKeys.remove(pos);
+                    logMessage(QString("<font color='gold'>You pick the chest lock; it opens.</font>"));
+                    JournalDialog::addEntry("Exploration", reason);
+                } else {
+                    logMessage(QString("<font color='orange'>The chest is locked. It needs the %1. (%2)</font>")
+                               .arg(requiredKey, reason));
+                    JournalDialog::addEntry("Exploration",
+                        QString("Failed to pick locked chest (%1): %2").arg(requiredKey, reason));
+                    return;
+                }
+            } else {
+                logMessage(QString("<font color='gold'>You unlock the chest with the %1!</font>").arg(requiredKey));
+                JournalDialog::addEntry("Exploration",
+                    QString("Unlocked a locked chest (key: %1).").arg(requiredKey));
+                m_lockedChests.remove(pos);
+                m_chestKeys.remove(pos);
             }
-            logMessage(QString("<font color='gold'>You unlock the chest with the %1!</font>").arg(requiredKey));
-            m_lockedChests.remove(pos);
-            m_chestKeys.remove(pos);
         }
 
         if (treasure.contains("Gold")) {
@@ -3162,40 +3246,11 @@ void DungeonDialog::awardBattleLoot() {
 
 QStringList DungeonDialog::getThematicMonsters(int level) const
 {
-    // Monsters come from the game's own monster table (MDATA5, loaded by
-    // gameStateManager). Each row carries `levelFound`, the dungeon floor it
-    // belongs on, so a floor draws from monsters of a matching level rather
-    // than a hardcoded name list. Fall back to nearby levels if a floor is thin.
+    // Encounter composition is keyed by floor depth and lives in the pure
+    // EncounterBuilder::thematicMonstersForFloor (depth-keyed thematic pool,
+    // ±3 widening, never-empty fallback) so it is testable without game state.
     const QList<QVariantMap>& table = gameStateManager::instance()->getMonsterData();
-    QStringList monsters;
-
-    auto collect = [&](int wantLevel) {
-        for (const QVariantMap& m : table) {
-            if (m.value("levelFound").toInt() == wantLevel) {
-                const QString name = m.value("name").toString();
-                if (!name.isEmpty() && !monsters.contains(name)) {
-                    monsters << name;
-                }
-            }
-        }
-    };
-
-    collect(level);
-    // Widen the net if this floor has too few distinct monsters.
-    for (int delta = 1; delta <= 3 && monsters.size() < 4; ++delta) {
-        if (level - delta >= 1) collect(level - delta);
-        collect(level + delta);
-    }
-
-    // Last resort: any monster at all, so the floor is never empty.
-    if (monsters.isEmpty()) {
-        for (const QVariantMap& m : table) {
-            const QString name = m.value("name").toString();
-            if (!name.isEmpty()) monsters << name;
-        }
-    }
-
-    return monsters;
+    return EncounterBuilder::thematicMonstersForFloor(table, level);
 }
 
 DungeonDialog::~DungeonDialog(){}

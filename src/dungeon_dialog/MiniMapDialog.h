@@ -16,10 +16,10 @@ public:
     explicit MinimapDialog(QWidget *parent = nullptr) : QDialog(parent) 
     {
         setWindowTitle("Dungeon Automap");
-        resize(450, 500);        
+        resize(700, 720);        
         QVBoxLayout *layout = new QVBoxLayout(this);
         // Add the Debug Toggle
-        m_revealAllCheck = new QCheckBox("Reveal Entire Map (Debug)", this);
+        m_revealAllCheck = new QCheckBox("Reveal Entire Map", this);
         layout->addWidget(m_revealAllCheck);
         m_view = new QGraphicsView(this);
         m_view->setRenderHint(QPainter::Antialiasing);
@@ -33,6 +33,12 @@ public:
     bool isRevealAllEnabled() const 
     { 
         return m_revealAllCheck->isChecked();
+    }
+    // Programmatic toggle (used by the V hotkey). setChecked() emits toggled(),
+    // which forwards requestMapUpdate() so the caller redraws automatically.
+    void setRevealAll(bool on)
+    {
+        m_revealAllCheck->setChecked(on);
     }
     void updateScene(QGraphicsScene *newScene) 
     {

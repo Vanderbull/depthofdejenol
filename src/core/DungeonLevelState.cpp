@@ -72,6 +72,7 @@ QVariantMap LevelSnapshot::toMap() const {
     down["y"] = stairsDown.second;
     m["stairsDown"] = down;
 
+    m["depth"] = depth;
     m["bossDefeated"] = bossDefeated;
 
     // Torch / light state.
@@ -89,6 +90,7 @@ QVariantMap LevelSnapshot::toMap() const {
 
 void LevelSnapshot::loadFromMap(const QVariantMap& map) {
     level = map.value("level").toInt();
+    depth = map.value("depth", level).toInt();
     generated = map.value("generated", false).toBool();
     monsterPositions = listToMonsterMap(map.value("monsters").toList());
     treasurePositions = listToMonsterMap(map.value("treasures").toList());

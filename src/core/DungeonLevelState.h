@@ -13,6 +13,7 @@
 // Serialized so a floor can be left and returned to without regenerating.
 struct LevelSnapshot {
     int level = 0;
+    int depth = 1;         // per-floor depth counter (1..MAX_DEPTH)
     bool generated = false;
 
     // Where things are.

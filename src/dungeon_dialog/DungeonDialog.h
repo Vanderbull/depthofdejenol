@@ -75,6 +75,10 @@ signals:
 
     void exitedDungeonToCity();
 
+    // Party wiped for good (solo character fell): the caller routes this to
+    // the main menu so a fresh character/party must be created.
+    void exitedDungeonToGameOver();
+
     void skillCheckResult(const QString& skillName, CombatActions::SkillCheckResult result);
 public slots:
     void on_eatButton_clicked();
@@ -102,8 +106,8 @@ private slots:
     void on_searchButton_clicked();
     void on_disarmButton_clicked();
     void on_talkButton_clicked();
-    void on_stairsDownButton_clicked();
-    void on_stairsUpButton_clicked();
+    void on_stairsButton_clicked();
+    void useStairs();
     void on_chestButton_clicked();
     void onEventTriggered(const GameEvent& event);
     void initiateFight();
@@ -332,13 +336,14 @@ public:
     void handleSurfaceExit();
     void transitionLevel(StairDirection direction);
     void tryUseStairs(bool goingUp);
+    void storeCurrentFloorSnapshot();
     void rotate(int step);
     void movePlayer(int dx, int dy, int dz);
     // Helper functions
     void logMessage(const QString& message); 
     void spawnMonsters(const QString& monsterType, int count);
     void revealAroundPlayer(int x, int y, int z);
-    void populateRandomTreasures(int level);
+    void populateRandomTreasures(int level, QRandomGenerator& rng);
     void processTreasureOpening();
     void keyPressEvent(QKeyEvent *event) override;
     // Main first-person wireframe view (fills the left panel).

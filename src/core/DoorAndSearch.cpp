@@ -47,9 +47,10 @@ int DoorAndSearch::searchForSecretDoors(const QMap<QPair<int, int>, DoorState>& 
                                         int x, int y,
                                         int wisdom, int intelligence,
                                         QList<QPair<int, int>>& found,
-                                        QRandomGenerator& rng) {
+                                        QRandomGenerator& rng,
+                                        int detectionLevel) {
     int count = 0;
-    int roll = searchRoll(wisdom, intelligence, rng);
+    int roll = searchRoll(wisdom, intelligence, rng) + detectionLevel;
 
     for (auto it = doors.constBegin(); it != doors.constEnd(); ++it) {
         const DoorState& door = it.value();
@@ -78,9 +79,10 @@ int DoorAndSearch::searchForTraps(const QMap<QPair<int, int>, QString>& traps,
                                   int wisdom, int intelligence,
                                   int floorLevel,
                                   QList<QPair<int, int>>& found,
-                                  QRandomGenerator& rng) {
+                                  QRandomGenerator& rng,
+                                  int searchLevel) {
     int count = 0;
-    int roll = searchRoll(wisdom, intelligence, rng);
+    int roll = searchRoll(wisdom, intelligence, rng) + searchLevel;
     int dc = trapDetectionDifficulty(floorLevel);
 
     for (auto it = traps.constBegin(); it != traps.constEnd(); ++it) {
@@ -95,4 +97,37 @@ int DoorAndSearch::searchForTraps(const QMap<QPair<int, int>, QString>& traps,
         }
     }
     return count;
+}
+
+// --- Skill-based dungeon checks (wire Thievery / PickLock / Detection / Search / DisarmTrap) ---
+
+int DoorAndSearch::skillCheckRoll(int skillLevel, int statMod, QRandomGenerator& rng) {
+    return rng.bounded(1, 21) + skillLevel + statMod;
+}
+
+DungeonCheckResult DoorAndSearch::checkSkill(int skillLevel, int statMod, int difficulty, QRandomGenerator& rng) {
+    const int total = skillCheckRoll(skillLevel, statMod, rng);
+    if (total >= difficulty) return DungeonCheckResult::Success;
+    if (total >= difficulty - 5) return DungeonCheckResult::PartialSuccess;
+    return DungeonCheckResult::Failure;
+}
+
+DungeonCheckResult DoorAndSearch::tryPickLock(DoorState& door, int pickLockLevel, int dexMod,
+                                             int difficulty, QRandomGenerator& rng, QString& reason) {
+    if (!door.locked) {
+        reason = "The door is already open.";
+        return DungeonCheckResult::Success;
+    }
+    const int total = skillCheckRoll(pickLockLevel, dexMod, rng);
+    if (total >= difficulty) {
+        door.locked = false;
+        reason = "You pick the lock; the door opens.";
+        return DungeonCheckResult::Success;
+    }
+    if (total >= difficulty - 5) {
+        reason = "You partially pick the lock; it stays shut.";
+        return DungeonCheckResult::PartialSuccess;
+    }
+    reason = "You fail to pick the lock.";
+    return DungeonCheckResult::Failure;
 }
