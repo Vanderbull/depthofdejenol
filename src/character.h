@@ -4,6 +4,7 @@
 #include <QString>
 #include <QStringList>
 #include <QList>
+#include <QSet>
 #include <QVariantMap>
 #include <QDateTime>
 #include <cstdint>
@@ -157,6 +158,9 @@ struct Character {
     // total power is the sum of all guild levels.
     QMap<QString, int> guildLevels;
     QMap<QString, qint64> guildExperience;  // XP earned within each guild
+    // 6.2f: guild quest tracking (accepted vs completed per guild).
+    QMap<QString, QSet<QString>> guildAcceptedQuests;
+    QMap<QString, QSet<QString>> guildCompletedQuests;
 
     // --- Inventory ---
     QList<HeldItem> inventory;
@@ -378,6 +382,10 @@ struct Character {
     qint64 guildXpToNextLevel(const QString& guildName) const;
     // Add XP to a guild. Returns true if a level was gained.
     bool addGuildExperience(const QString& guildName, qint64 amount);
+    // 6.2f: guild quests.
+    bool acceptGuildQuest(const QString& guildName, const QString& questId);
+    bool completeGuildQuest(const QString& guildName, const QString& questId);
+    QString guildRankName(const QString& guildName) const;
 };
 
 // --- Party ---

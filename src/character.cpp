@@ -4,6 +4,7 @@
 #include "src/race_data/RaceData.h"
 #include "src/skill/SkillDatabase.h"
 #include "src/core/GameConstants.h"
+#include "src/guilds_dialog/GuildQuestData.h"
 
 // --- Character Implementation ---
 
@@ -142,6 +143,21 @@ QVariantMap Character::toMap() const {
         guildXpMap[it.key()] = QVariant::fromValue(it.value());
     }
     map["GuildExperience"] = guildXpMap;
+    // 6.2f: serialize guild quest acceptance/completion.
+    QVariantMap acceptedQuestsMap;
+    for (auto it = guildAcceptedQuests.constBegin(); it != guildAcceptedQuests.constEnd(); ++it) {
+        QVariantList ids;
+        for (const QString& id : it.value()) ids.append(id);
+        acceptedQuestsMap[it.key()] = ids;
+    }
+    map["GuildAcceptedQuests"] = acceptedQuestsMap;
+    QVariantMap completedQuestsMap;
+    for (auto it = guildCompletedQuests.constBegin(); it != guildCompletedQuests.constEnd(); ++it) {
+        QVariantList ids;
+        for (const QString& id : it.value()) ids.append(id);
+        completedQuestsMap[it.key()] = ids;
+    }
+    map["GuildCompletedQuests"] = completedQuestsMap;
 
     // Serialize inventory as a list of maps.
     QVariantList invList;
@@ -253,6 +269,21 @@ void Character::loadFromMap(const QVariantMap &map) {
     QVariantMap guildXpMap = map.value("GuildExperience").toMap();
     for (auto it = guildXpMap.constBegin(); it != guildXpMap.constEnd(); ++it) {
         guildExperience[it.key()] = it.value().toLongLong();
+    }
+    // 6.2f: load guild quest acceptance/completion.
+    guildAcceptedQuests.clear();
+    QVariantMap acceptedQuestsMap = map.value("GuildAcceptedQuests").toMap();
+    for (auto it = acceptedQuestsMap.constBegin(); it != acceptedQuestsMap.constEnd(); ++it) {
+        QSet<QString> ids;
+        for (const QVariant& v : it.value().toList()) ids.insert(v.toString());
+        guildAcceptedQuests[it.key()] = ids;
+    }
+    guildCompletedQuests.clear();
+    QVariantMap completedQuestsMap = map.value("GuildCompletedQuests").toMap();
+    for (auto it = completedQuestsMap.constBegin(); it != completedQuestsMap.constEnd(); ++it) {
+        QSet<QString> ids;
+        for (const QVariant& v : it.value().toList()) ids.insert(v.toString());
+        guildCompletedQuests[it.key()] = ids;
     }
 
     // Load inventory — handle old (QStringList or QVariantList of strings) and
@@ -833,6 +864,32 @@ int Character::incrementGuildLevel(const QString& guildName) {
     }
     guildLevels[guildName] += 1;
     return guildLevels[guildName];
+}
+
+bool Character::acceptGuildQuest(const QString& guildName, const QString& questId) {
+    if (guildLevel(guildName) <= 0) return false;  // must be a guild member
+    // Re-accepting a completed quest is only allowed if it is repeatable.
+    if (guildCompletedQuests.value(guildName).contains(questId)) {
+        bool repeatable = false;
+        for (const GuildQuest& q : guildQuests(guildName)) {
+            if (q.id == questId) { repeatable = q.repeatable; break; }
+        }
+        if (!repeatable) return false;
+    }
+    guildAcceptedQuests[guildName].insert(questId);
+    return true;
+}
+
+bool Character::completeGuildQuest(const QString& guildName, const QString& questId) {
+    auto it = guildAcceptedQuests.find(guildName);
+    if (it == guildAcceptedQuests.end() || !it->contains(questId)) return false;  // not accepted
+    it->remove(questId);
+    guildCompletedQuests[guildName].insert(questId);
+    return true;
+}
+
+QString Character::guildRankName(const QString& guildName) const {
+    return ::guildRankName(guildName, guildLevel(guildName));
 }
 
 int Character::totalGuildLevels() const {
