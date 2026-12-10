@@ -19,6 +19,7 @@
 #include "src/quest_board/QuestBoardDialog.h"
 #include "src/automap/automap_dialog.h"
 #include "src/core/Endgame.h"
+#include "src/core/AbyssThemes.h"
 #include "src/core/DeathRecovery.h"
 #include "src/journal_dialog/JournalDialog.h"
 #include "src/victory_dialog/VictoryDialog.h"
@@ -1110,9 +1111,20 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
     m_chestKeys.clear();
     gameStateManager* gsm = gameStateManager::instance();
 
-    // Theme drives the floor's population and difficulty.
-    FloorTheme theme = DungeonThemes::forLevel(level);
-    DungeonLevelRegistry& registry = DungeonLevelRegistry::instance();
+    // Theme drives the floor's population and difficulty. In the Abyss we
+    // use the Abyss theme and a separate registry (floors 1-10) so it never
+    // collides with the main dungeon's 1-15.
+    FloorTheme theme;
+    DungeonLevelRegistry* registryPtr;
+    if (m_inAbyss) {
+        theme = AbyssThemes::forLevel(level);
+        registryPtr = &m_abyssRegistry;
+        m_abyssFloor = level;
+    } else {
+        theme = DungeonThemes::forLevel(level);
+        registryPtr = &DungeonLevelRegistry::instance();
+    }
+    DungeonLevelRegistry& registry = *registryPtr;
 
     // Restoring a floor the party has already visited: keep it as they left it.
     if (registry.hasLevel(level)) {
@@ -1367,7 +1379,13 @@ bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
     gameStateManager* gsm = gameStateManager::instance();
     QString monsterName = m_monsterPositions.value(pos);
     int level = gsm->getGameValue("DungeonLevel").toInt();
-    bool isBoss = BossEncounter::hasBoss(level) && monsterName == BossEncounter::bossName(level);
+    bool isBoss;
+    if (m_inAbyss) {
+        isBoss = AbyssThemes::isBossFloor(level)
+                 && monsterName == AbyssThemes::bossNameForLevel(level);
+    } else {
+        isBoss = BossEncounter::hasBoss(level) && monsterName == BossEncounter::bossName(level);
+    }
 
     m_combatMonsterName = monsterName;
     m_combatMonsterLevel = level;
@@ -1425,8 +1443,13 @@ bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
 
     // Add monsters
     if (isBoss) {
+        // Abyss boss floors (5/10) use the Abyssal boss builder; the main
+        // dungeon floor 15 is the Prince (full final-boss stats); other
+        // main-dungeon bosses use the standard floor-boss tier.
         QVariantMap bossData;
-        if (level == 15 && monsterName == Endgame::finalBossName()) {
+        if (m_inAbyss) {
+            bossData = BossEncounter::buildAbyssBoss(level);
+        } else if (level == 15 && monsterName == Endgame::finalBossName()) {
             bossData = Endgame::buildFinalBoss();
         } else {
             bossData = BossEncounter::buildBoss(level);
@@ -1891,6 +1914,23 @@ void DungeonDialog::handleVictory()
     m_inCombat = false;
     m_combatGroup->setVisible(false);
 
+    // Abyss completion: defeating the Heart (the floor-10 Abyss boss) ends
+    // the endgame mega-dungeon -> New Game Plus.
+    if (m_inAbyss && gsm->getGameValue("DungeonLevel").toInt() == 10 && m_combatIsBoss) {
+        logMessage("<font color='gold'>💀 The Abyssal Heart is destroyed. The Abyss is still.</font>");
+        VictoryDialog* dlg = new VictoryDialog("The Abyss Ends",
+            QStringList{"The Abyssal Heart falls. The dark below is still, "
+                       "and the way home is open."}, true, this);
+        dlg->setAttribute(Qt::WA_DeleteOnClose);
+        connect(dlg, &VictoryDialog::startNewGamePlus, gsm, [gsm]() {
+            gsm->startNewGamePlus();
+        });
+        dlg->exec();
+        drawMinimap();
+        renderWireframeView();
+        return;
+    }
+
     // Check for final victory: the quest chain is complete (Prince of Devils dead).
     if (questResult.chainJustCompleted) {
         QString title = Endgame::victoryTitle();
@@ -1899,6 +1939,10 @@ void DungeonDialog::handleVictory()
         dlg->setAttribute(Qt::WA_DeleteOnClose);
         connect(dlg, &VictoryDialog::startNewGamePlus, gsm, [gsm]() {
             gsm->startNewGamePlus();
+        });
+        connect(dlg, &VictoryDialog::startAbyss, this, [this, dlg]() {
+            m_abyssRequested = true;
+            dlg->accept();
         });
         // Record the run for the Hall of Records.
         GameRecord rec;
@@ -1913,10 +1957,50 @@ void DungeonDialog::handleVictory()
         rec.won = true;
         gsm->addGameRecord(rec);
         dlg->exec();
+        if (m_abyssRequested) {
+            m_abyssRequested = false;
+            startAbyssRun();
+            return;
+        }
     }
 
     drawMinimap();
     renderWireframeView();
+}
+
+void DungeonDialog::startAbyssRun()
+{
+    // Begin the post-victory Abyss mega-dungeon at floor 1 with a clean
+    // registry so it never collides with the main dungeon's floors 1-15.
+    m_inAbyss = true;
+    m_abyssFloor = 1;
+    m_abyssRegistry.clear();
+
+    // Reset the member floor state so the Abyss generates cleanly.
+    m_monsterPositions.clear();
+    m_treasurePositions.clear();
+    m_visitedTiles.clear();
+    m_lockedChests.clear();
+    m_chestKeys.clear();
+    m_openedChests.clear();
+    m_triggeredTraps.clear();
+    m_stairsUpPosition = {-1, -1};
+    m_stairsDownPosition = {-1, -1};
+    m_puzzleLeverPositions.clear();
+    m_puzzleLeverChest.clear();
+    m_solvedPuzzles.clear();
+    m_roomFloorTiles.clear();
+    m_bodyPositions.clear();
+    m_MonsterAttitude.clear();
+
+    gameStateManager* gsm = gameStateManager::instance();
+    gsm->setDungeonLevel(1);
+    gsm->setGameValue("AbyssFloor", 1);
+
+    enterLevel(1, false);
+    drawMinimap();
+    renderWireframeView();
+    logMessage("<font color='purple'>You descend into The Abyss, the dark beneath the dead.</font>");
 }
 
 void DungeonDialog::handlePartyWipe()

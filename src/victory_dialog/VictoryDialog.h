@@ -16,11 +16,13 @@ public:
 
 signals:
     void startNewGamePlus();
+    void startAbyss();
 
 private:
     QLabel* m_titleLabel;
     QLabel* m_bodyLabel;
     QPushButton* m_ngPlusBtn;
+    QPushButton* m_abyssBtn;
     QPushButton* m_quitBtn;
 };
 

@@ -43,6 +43,14 @@ VictoryDialog::VictoryDialog(const QString& title, const QStringList& paragraphs
         m_ngPlusBtn->setMinimumSize(150, 40);
         connect(m_ngPlusBtn, &QPushButton::clicked, this, &VictoryDialog::startNewGamePlus);
         btnLayout->addWidget(m_ngPlusBtn);
+
+        m_abyssBtn = new QPushButton("Enter the Abyss", this);
+        m_abyssBtn->setMinimumSize(150, 40);
+        connect(m_abyssBtn, &QPushButton::clicked, this, [this]() {
+            emit startAbyss();
+            accept();
+        });
+        btnLayout->addWidget(m_abyssBtn);
     }
 
     m_quitBtn = new QPushButton("Return to Menu", this);

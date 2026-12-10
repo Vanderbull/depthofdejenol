@@ -18,6 +18,7 @@
 
 #include "src/inventory_dialog/inventorydialog.h"
 #include "src/partyinfo_dialog/partyinfodialog.h"
+#include "src/core/DungeonLevelState.h"
 #include "../event/EventManager.h"
 #include "../core/gameStateManager.h"
 #include "src/combat/CombatState.h"
@@ -145,6 +146,16 @@ private:
     void setupControls();
     void handleFalling(); // New method to handle falling through a pit
     QSet<QPair<int, int>> m_bodyPositions;
+
+    // v6.3.0 slice 6.3b: Abyss (post-victory) endgame mega-dungeon. A
+    // separate registry so Abyss floors 1-10 never collide with the main
+    // dungeon's 1-15. The Abyss registry is not serialized with the main
+    // dungeon yet (Abyss floors regenerate on save/load — 6.3c).
+    bool m_inAbyss = false;
+    int m_abyssFloor = 1;
+    bool m_abyssRequested = false;   // set by the victory "Enter the Abyss"
+    DungeonLevelRegistry m_abyssRegistry;
+    void startAbyssRun();
 
 public:
     PartyInfoDialog *m_charSheet = nullptr; // Track the window here

@@ -82,9 +82,10 @@ public:
     QVariantMap toMap() const;
     void loadFromMap(const QVariantMap& map);
 
-private:
+public:
     DungeonLevelRegistry() = default;
 
+private:
     QMap<int, LevelSnapshot> m_levels;
 };
 
