@@ -109,7 +109,9 @@ void DungeonDialog::scaleGeometry() {
 
 void DungeonDialog::showEvent(QShowEvent *event) {
     QDialog::showEvent(event);
-    scaleGeometry();
+    // Defer fullscreen until after the window has mapped so setting the window
+    // state during the show can't hide the dialog.
+    QTimer::singleShot(0, this, [this]() { scaleGeometry(); });
 }
 
 void DungeonDialog::populateRandomTreasures(int level, QRandomGenerator& rng)
@@ -772,11 +774,8 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     setWindowTitle("Dungeon: Depth of Dejenol");
     setMinimumSize(900, 640);
     resize(1280, 800);
-    // Fullscreen like the main menu / city
-    if (QScreen *scr = QGuiApplication::primaryScreen()) {
-        setGeometry(scr->availableGeometry());
-        setWindowState(Qt::WindowFullScreen);
-    }
+    // Fullscreen is applied on show (deferred) so setting the window state
+    // before/while showing a QDialog can't suppress the initial display.
     // Load gameStateManager data
 
     // Retrieve Constitution to calculate a simple placeholder for maximum HP
