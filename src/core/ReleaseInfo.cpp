@@ -11,7 +11,7 @@ QString ReleaseInfo::versionString() {
 }
 
 QString ReleaseInfo::releaseDate() {
-    return "2026-10-11";
+    return "2026-12-11";
 }
 
 QStringList ReleaseInfo::releaseNotes() {
@@ -67,6 +67,7 @@ QString ReleaseInfo::banner() {
 
 QList<QPair<QString, QString>> ReleaseInfo::versionHistory() {
     return {
+        {"7.0.0", "2026-12-11 — Content Completeness & Scope: content target pinned (401/370/49/20/15+10) with coverage guard, endgame/NG+ balance tuned, and a verified start→finish playthrough (7.0a–7.0c)"},
         {"6.1.0", "2026-11-02 — Skill & Ability System Overhaul: skill database, Character skill-point management, CharacterSheetDialog allocation UI, SkillBookDialog, companion skills, quest rewards, combat skill checks, spell slots, crafting skills (all 11 slices 6.1a-6.1k)"},
         {"6.0.0", "2026-10-12 — Spell & Balance Fix: mana +5/level, XP curve 30*n^1.2, Thunderclap/Storm spells, instant kill fix, monster XP fix"},
         {"5.9.0", "2026-10-12 — Dead Code Removal: removed 17 standalone prototype files from src/"},

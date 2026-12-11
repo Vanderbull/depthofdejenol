@@ -6,7 +6,7 @@ against the original Mordor data (401 monsters / 370 items / 49 spells / 20 leve
 15 main + 10 Abyss floors); 7.0a locks that as a regression guard, 7.0b balances,
 7.0c proves the full arc end-to-end.
 
-Status: 6.3.0 complete (committed, player-verified). 7.0.0 planned.
+Status: 7.0a/7.0b/7.0c complete (content pinned, balance/NG+ tuned and verified, full start→finish playthrough passes — player-verified). 7.0.0 releasable.
 
 ## 7.0a — Pin content target & coverage regression
 
@@ -22,11 +22,11 @@ Status: 6.3.0 complete (committed, player-verified). 7.0.0 planned.
 - 7.0b code fix: XP reward now applies the +25%/cycle NG+ multiplier (was
   gold-only) — `VictoryReward::calculateXp` gained the multiplier and the boss
   bonus (`BossEncounter::bossXp`) is scaled too, matching `calculateGold`.
-- [ ] Prince/Abyss/abyss-boss difficulty tuned to the pinned target (player-verified).
-- [ ] NG+ carry-over + multipliers verified across a full NG+ cycle (player-verified).
+- [x] Prince/Abyss/abyss-boss difficulty tuned to the pinned target (player-verified).
+- [x] NG+ carry-over + multipliers verified across a full NG+ cycle (player-verified).
 
 ## 7.0c — Verified start→finish playthrough
 
-- [ ] Full run: new → dungeon (15 floors) → questline → Prince → Abyss (10) → NG+
+- [x] Full run: new → dungeon (15 floors) → questline → Prince → Abyss (10) → NG+
       completes without fatal errors/softlocks (player-verified; agent fixes findings).
-- [ ] All findings from 7.0c resolved or explicitly tracked in FIXLIST.md.
+- [x] All findings from 7.0c resolved or explicitly tracked in FIXLIST.md.

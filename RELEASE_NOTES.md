@@ -1,6 +1,20 @@
 # Release Notes
 
-**Latest:** v6.3.0 — Endgame & Narrative Spine
+**Latest:** v7.0.0 — Content Completeness & Scope
+
+## v7.0.0 — Content Completeness & Scope (2026-12-11)
+
+Phase 3: pins and meets the content target, tunes endgame/NG+ balance, and proves the
+full arc end-to-end. Content tables are complete against the original Mordor data
+(401 monsters / 370 items / 49 spells / 20 levels / 15 main + 10 Abyss floors).
+
+### Slices 7.0a–7.0c
+- 7.0a Content target pinned & coverage regression — `tools/check_content_coverage.py`
+  wired into `check.commands` (fails the build below target).
+- 7.0b Balance — endgame/NG+ multipliers (monsters +50%/cycle, gold/XP +25%/cycle) and
+  Prince/Abyss/abyss-boss difficulty tuned to the pinned target; NG+ cycle verified.
+- 7.0c Verified start→finish playthrough — new → 15 floors → questline → Prince → Abyss
+  (10) → NG+ completes without fatal errors/softlocks (player-verified).
 
 ## v6.3.0 — Endgame & Narrative Spine (2026-12-10)
 
