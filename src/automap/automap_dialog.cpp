@@ -7,6 +7,7 @@
 #include <QPainter> 
 #include <QPen>     
 #include <QBrush>   
+#include <QPixmap> 
 #include <QKeyEvent> // REQUIRED for keyPressEvent implementation
 
 MapViewWidget::MapViewWidget(QWidget *parent) : QWidget(parent) {
@@ -69,6 +70,29 @@ void MapViewWidget::paintEvent(QPaintEvent *event) {
             painter.setBrush(QColor("#FF4500"));
             painter.setPen(QPen(QColor("#FFFFFF"), 2));
             painter.drawEllipse(px, py, 8, 8);
+        }
+        // Dead-character corpses (only on explored tiles, per fog of war).
+        static const QPixmap bodyPixmap("resources/images/minimap/body.png");
+        if (!m_map.bodies.isEmpty()) {
+            if (bodyPixmap.isNull()) {
+                painter.setPen(QPen(Qt::black));
+                painter.setBrush(QColor(150, 0, 0));
+                for (const auto& p : m_map.bodies) {
+                    if (p.first < 0 || p.second < 0) continue;
+                    if (!m_map.visited.contains(p)) continue;
+                    if (p.first >= MAP_SIZE || p.second >= MAP_SIZE) continue;
+                    painter.fillRect(QRect(p.first * tileW + 2, p.second * tileH + 2, tileW - 4, tileH - 4), QBrush(QColor(150, 0, 0)));
+                }
+            } else {
+                for (const auto& p : m_map.bodies) {
+                    if (p.first < 0 || p.second < 0) continue;
+                    if (!m_map.visited.contains(p)) continue;
+                    if (p.first >= MAP_SIZE || p.second >= MAP_SIZE) continue;
+                    QPixmap scaled = bodyPixmap.scaled(tileW, tileH,
+                                Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+                    painter.drawPixmap(p.first * tileW, p.second * tileH, scaled);
+                }
+            }
         }
         return;
     }

@@ -22,6 +22,7 @@ struct DungeonMapData {
     QPair<int, int> stairsDown{-1, -1};
     QPair<int, int> exitPos{-1, -1};    // surface exit (stairs up on floor 1)
     QPair<int, int> entrancePos{-1, -1};// surface entrance (stairs down on floor 1)
+    QSet<QPair<int, int>> bodies;      // dead-character corpses on this floor
     int level = 1;
 };
 

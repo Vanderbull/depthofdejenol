@@ -43,6 +43,10 @@
 #include <QKeyEvent>
 #include <QTimer>
 #include <QtDebug>
+#include <QDir>
+#include <QFile>
+#include <QJsonDocument>
+#include <QStringList>
 #include <QRandomGenerator>
 #include <QJsonObject>
 #include <QGraphicsPolygonItem>
@@ -1331,6 +1335,45 @@ void DungeonDialog::on_mapButton_clicked()
     openAutomap();
 }
 
+// Dead-character corpses on a floor, read from the character save files
+// (isAlive==false, not yet in the city, on this level) -> (x, y).
+QSet<QPair<int, int>> DungeonDialog::deadBodyPositionsOnFloor(int level) const
+{
+    QSet<QPair<int, int>> bodies;
+    const QString dir = "data/characters";
+    QDir dirObj(dir);
+    if (!dirObj.exists()) return bodies;
+    const auto files = dirObj.entryList(QStringList{"*.json"}, QDir::Files);
+    for (const auto& fn : files) {
+        QFile f(dir + "/" + fn);
+        if (!f.open(QIODevice::ReadOnly)) continue;
+        const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
+        f.close();
+        if (!doc.isObject()) continue;
+        const QJsonObject obj = doc.object();
+        // isAlive missing/null => alive (not a body); explicit false => dead.
+        const QJsonValue alive = obj.value("isAlive");
+        if (alive.isNull() || alive.toBool()) continue;
+        if (obj.value("inCity").toBool()) continue;                   // already home
+        if (obj.value("DungeonLevel").toInt() != level) continue;     // other floor
+        const int x = obj.value("DungeonX").toInt();
+        const int y = obj.value("DungeonY").toInt();
+        if (x < 0 || y < 0) continue;
+        bodies.insert({x, y});
+    }
+    return bodies;
+}
+
+// Single source of truth for corpses on a floor: dropped bodies (m_bodyPositions)
+// plus dead characters from their save files on this level. Used by both the
+// minimaps and the automap so every map view renders identical things.
+QSet<QPair<int, int>> DungeonDialog::corpsePositionsOnFloor(int level) const
+{
+    QSet<QPair<int, int>> bodies = deadBodyPositionsOnFloor(level);
+    bodies.unite(m_bodyPositions);
+    return bodies;
+}
+
 void DungeonDialog::openAutomap()
 {
     gameStateManager* gsm = gameStateManager::instance();
@@ -1350,6 +1393,9 @@ void DungeonDialog::openAutomap()
     data.exitPos = (z == 1) ? m_stairsUpPosition : QPair<int, int>{-1, -1};
     data.entrancePos = (z == 1) ? m_stairsDownPosition : QPair<int, int>{-1, -1};
     data.level = z;
+    // Same corpse set the minimaps use (single source of truth), so every
+    // map view shows identical things.
+    data.bodies = corpsePositionsOnFloor(z);
     dlg->setMapData(data);
     dlg->updatePlayerPosition(x, y, facing);
     dlg->setAttribute(Qt::WA_DeleteOnClose);

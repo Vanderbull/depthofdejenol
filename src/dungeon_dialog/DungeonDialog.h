@@ -367,7 +367,14 @@ public:
         Up,
         Down
     };
-    void drawMinimap(); 
+    // Dead-character corpses on a floor, read from the character save files
+    // (isAlive==false, not yet in the city, on this level) -> (x, y).
+    QSet<QPair<int, int>> deadBodyPositionsOnFloor(int level) const;
+    // Single source of truth for corpses on a floor: dropped bodies + dead
+    // characters from their save files. Shared by minimaps and the automap so
+    // every map view renders identical things.
+    QSet<QPair<int, int>> corpsePositionsOnFloor(int level) const;
+    void drawMinimap();
     void handleMovement(int actionIndex);
     void handleSurfaceExit();
     void transitionLevel(StairDirection direction);

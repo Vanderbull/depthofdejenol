@@ -377,8 +377,11 @@ void DungeonDialog::drawMinimap()
     QString bodyPath = "resources/images/minimap/body.png";
     QPixmap bodyPixmap(bodyPath);
     QPixmap scaledBody = bodyPixmap.scaled(TILE_SIZE, TILE_SIZE, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    // Corpses: single source of truth (dropped bodies + file dead chars on
+    // this floor), shared with the automap so all map views match.
+    const QSet<QPair<int, int>> bodies = corpsePositionsOnFloor(gsm->getGameValue("DungeonLevel").toInt());
     // ... (Inside the drawing loop after other special tiles) ...
-    for (const auto& pos : m_bodyPositions) {
+    for (const auto& pos : bodies) {
         if (revealAll || m_visitedTiles.contains(pos)) {
             if (!bodyPixmap.isNull()) {
                 QGraphicsPixmapItem* bodyTile = scene->addPixmap(scaledBody);
