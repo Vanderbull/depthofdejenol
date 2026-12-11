@@ -228,6 +228,14 @@ void DungeonDialog::drawMinimap()
             }
         }
     }
+    // 7.7b. Draw Quicksand Tiles (Only if visited)
+    for (const auto& pos : m_quicksandPositions) {
+        if (revealAll || m_visitedTiles.contains(pos)) {
+            // No dedicated icon; sandy brown tile with a darker edge.
+            QRect qr(pos.first * TILE_SIZE, pos.second * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+            scene->addRect(qr, QPen(QColor(96, 74, 42)), QBrush(QColor(150, 118, 66)));
+        }
+    }
     // 7.8. Draw Teleporter Tiles (Only if visited)
     for (const auto& pos : m_teleporterPositions) {
         if (revealAll || m_visitedTiles.contains(pos)) {

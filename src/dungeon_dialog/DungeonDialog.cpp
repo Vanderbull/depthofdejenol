@@ -449,6 +449,14 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
     DungeonHandlers::handleExtinguisher(this, newX, newY);
     DungeonHandlers::handleEncounters(this, newX, newY);
     DungeonHandlers::handlePit(this, newX, newY); // Added pit check
+    // Quicksand: entry damage when stepping onto it + progressive drowning each
+    // turn while standing in it (currentX/currentY = the tile we're leaving).
+    DungeonHandlers::handleQuicksand(this, newX, newY);
+    if (m_quicksandPositions.contains(qMakePair(currentX, currentY))) {
+        int sinkDmg = QRandomGenerator::global()->bounded(2, 7);
+        updatePartyMemberHealth(0, sinkDmg);
+        logMessage(QString("<font color='orange'>You keep sinking in the quicksand and take %1 damage!</font>").arg(sinkDmg));
+    }
     // v6.2.0 slice 6.2c: stepping on a rune-lever activates it (skill-gated).
     if (m_puzzleLeverPositions.contains(qMakePair(newX, newY))
         && !m_solvedPuzzles.contains(qMakePair(newX, newY)))
@@ -643,6 +651,7 @@ void DungeonDialog::generateSpecialTiles(int tileCount, QRandomGenerator& rng)
     //m_treasurePositions.clear();
     m_trapPositions.clear();
     m_waterPositions.clear();
+    m_quicksandPositions.clear();
     m_teleporterPositions.clear();
     m_hiddenDoorPositions.clear();
     gameStateManager* gsm = gameStateManager::instance();
@@ -724,6 +733,10 @@ int currentLevel = gsm->getGameValue("DungeonLevel").toInt();
                 int idx = rng.bounded(5);
                 m_trapPositions.insert(pos, trapTypes[idx]);
             }
+        }
+        else if (roll < 90) { // 5% Quicksand
+            pos = getAnyFloorTile();
+            if (pos.first != -1) m_quicksandPositions.insert(pos);
         }
     }
     if (currentLevel == 1) {
@@ -1478,6 +1491,7 @@ void DungeonDialog::on_teleportButton_clicked()
     DungeonHandlers::handleTreasure(this, newX, newY);
     DungeonHandlers::handleTrap(this, newX, newY);
     DungeonHandlers::handleEncounters(this, newX, newY);
+    DungeonHandlers::handleQuicksand(this, newX, newY);
     // Emit the signal defined in the header
     emit teleporterUsed();
 }
@@ -3236,6 +3250,12 @@ void DungeonDialog::renderWireframeView() {
             drawWater(d, xL, xR, yB, nxL, nxR, nyB);
         }
 
+        // 2b. Draw Quicksand on top of the floor
+        bool hasQuicksand = m_quicksandPositions.contains({tx, ty});
+        if (hasQuicksand) {
+            drawQuicksand(d, xL, xR, yB, nxL, nxR, nyB);
+        }
+
         // 1. Check if this tile is a Spinner (Rotator)
         bool hasSpinner = m_rotatorPositions.contains({tx, ty});
 
@@ -3456,6 +3476,26 @@ void DungeonDialog::drawWater(int d, int xL, int xR, int yB, int nxL, int nxR, i
         int rippleWidth = (rxR - rxL) * 0.6;
         int rippleStart = rxL + (rxR - rxL) * 0.2;
         
+        m_dungeonScene->addLine(rippleStart, ry, rippleStart + rippleWidth, ry, ripplePen);
+    }
+}
+void DungeonDialog::drawQuicksand(int d, int xL, int xR, int yB, int nxL, int nxR, int nyB) {
+    // Sandy floor polygon (semi-transparent so the underlying floor shows through)
+    QPolygon sandPoly;
+    sandPoly << QPoint(xL, yB) << QPoint(xR, yB) << QPoint(nxR, nyB) << QPoint(nxL, nyB);
+    int alpha = qMax(0, 170 - (d * 40));
+    QColor sandColor(150, 118, 66, alpha); // dry sandy brown
+    m_dungeonScene->addPolygon(sandPoly, QPen(Qt::NoPen), QBrush(sandColor));
+    // "Sunken" shimmer lines (darker tan) suggesting a soft, sinking surface
+    QPen ripplePen(QColor(96, 74, 42, qMax(0, 130 - (d * 40))));
+    ripplePen.setWidth(1);
+    for (int i = 1; i <= 3; ++i) {
+        double ratio = i / 4.0;
+        int ry = yB + (nyB - yB) * ratio;
+        int rxL = xL + (nxL - xL) * ratio;
+        int rxR = xR + (nxR - xR) * ratio;
+        int rippleWidth = (rxR - rxL) * 0.55;
+        int rippleStart = rxL + (rxR - rxL) * 0.22;
         m_dungeonScene->addLine(rippleStart, ry, rippleStart + rippleWidth, ry, ripplePen);
     }
 }

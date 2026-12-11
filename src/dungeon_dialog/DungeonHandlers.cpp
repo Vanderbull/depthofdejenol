@@ -22,6 +22,22 @@ void DungeonHandlers::handlePit(DungeonDialog* dialog, int x, int y)
     }
 }
 
+void DungeonHandlers::handleQuicksand(DungeonDialog* dialog, int x, int y)
+{
+    QPair<int, int> pos = {x, y};
+    if (dialog->m_quicksandPositions.contains(pos)) {
+        // Drowning: the character sinks and takes damage. updatePartyMemberHealth
+        // routes any death through DeathRecovery (morgue body + journal) exactly
+        // like pit/chute/starvation, so a fatal quicksand tile kills cleanly.
+        int damage = QRandomGenerator::global()->bounded(6, 18);
+        dialog->updatePartyMemberHealth(0, damage);
+        dialog->logMessage(QString(
+            "<font color='red'>You sink into the quicksand and are drowning! "
+            "You take %1 damage.</font>").arg(damage));
+        dialog->drawMinimap();
+    }
+}
+
 void DungeonHandlers::handleWater(DungeonDialog* dialog, int x, int y) 
 {
     QPair<int, int> pos = {x, y};    
