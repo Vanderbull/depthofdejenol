@@ -49,7 +49,7 @@ void JournalDialog::setupUi() {
     auto *btnLayout = new QHBoxLayout;
     m_addNoteBtn = new QPushButton(tr("Add Note"));
     m_clearBtn = new QPushButton(tr("Clear All"));
-    m_exitBtn = new QPushButton(tr("Close"));
+    m_exitBtn = new QPushButton(tr("Exit"));
     btnLayout->addWidget(m_addNoteBtn);
     btnLayout->addWidget(m_clearBtn);
     btnLayout->addStretch();

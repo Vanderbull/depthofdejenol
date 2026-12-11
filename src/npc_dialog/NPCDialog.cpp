@@ -161,7 +161,7 @@ void NPCDialog::setupUi() {
     auto *btnLayout = new QHBoxLayout;
     m_talkBtn = new QPushButton(tr("Talk"));
     m_hintBtn = new QPushButton(tr("Hints"));
-    m_exitBtn = new QPushButton(tr("Close"));
+    m_exitBtn = new QPushButton(tr("Exit"));
     btnLayout->addWidget(m_talkBtn);
     btnLayout->addWidget(m_hintBtn);
     btnLayout->addStretch();

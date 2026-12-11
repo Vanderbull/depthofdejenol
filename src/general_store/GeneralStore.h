@@ -60,6 +60,7 @@ private:
     QPushButton *m_identifyButton = nullptr;
     QPushButton *m_uncurseButton = nullptr;
     QPushButton *m_combineButton = nullptr;
+    QPushButton *m_exitButton = nullptr;
 
     QList<QVariantMap> m_availableShopItems;
     QTimer *m_frameTimer = nullptr;

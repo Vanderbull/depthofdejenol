@@ -242,7 +242,7 @@ void BestiaryDialog::setupUi() {
     m_countLabel = new QLabel;
     footer->addWidget(m_countLabel);
     footer->addStretch(1);
-    m_exitBtn = new QPushButton(tr("Close"));
+    m_exitBtn = new QPushButton(tr("Exit"));
     footer->addWidget(m_exitBtn);
     mainLayout->addLayout(footer);
 

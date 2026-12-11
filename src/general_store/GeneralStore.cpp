@@ -115,6 +115,12 @@ void GeneralStore::setupUi()
     buttonLayout->addWidget(m_identifyButton);
     buttonLayout->addWidget(m_uncurseButton);
     buttonLayout->addWidget(m_combineButton);
+
+    // Exit button, pinned to the lower-right corner of the action row
+    m_exitButton = new QPushButton("Exit", this);
+    buttonLayout->addStretch();
+    buttonLayout->addWidget(m_exitButton);
+    connect(m_exitButton, &QPushButton::clicked, this, &QDialog::reject);
     mainLayout->addLayout(buttonLayout);
 
     // --- Signal Connections ---

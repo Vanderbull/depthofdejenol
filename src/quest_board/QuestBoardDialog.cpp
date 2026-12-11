@@ -193,7 +193,7 @@ void QuestBoardDialog::setupUi() {
     m_acceptBtn = new QPushButton(tr("Accept Quest"));
     m_turnInBtn = new QPushButton(tr("Turn In"));
     m_turnInBtn->setEnabled(false);
-    m_exitBtn = new QPushButton(tr("Close"));
+    m_exitBtn = new QPushButton(tr("Exit"));
     btnLayout->addWidget(m_acceptBtn);
     btnLayout->addWidget(m_turnInBtn);
     btnLayout->addStretch();

@@ -88,7 +88,7 @@ void LibraryDialog::setupUI()
     addItemButton->setCursor(Qt::PointingHandCursor);
     buttonLayout->addWidget(addItemButton);
     // Initialize member variable closeButton
-    closeButton = new QPushButton("Close Library", this);
+    closeButton = new QPushButton("Exit", this);
     // FIX: Renamed local variable to avoid shadowing the member variable 'closeButton'
     //QString closeButtonStyle = "QPushButton { background-color: #3e2723; color: #FFFFFF; border: 2px solid #5D4037; border-radius: 8px; padding: 10px; }"
     //                      "QPushButton:hover { background-color: #5d4037; }";
