@@ -206,6 +206,76 @@ QMap<QString, int> gameStateManager::getConfinementStock() const
     return m_confinementStock;
 }
 
+QMap<QString, int> gameStateManager::getOwnedCompanions() const
+{
+    QMap<QString, int> result;
+    const QVariantMap raw = m_gameStateData.value("OwnedCompanions").toMap();
+    for (auto it = raw.begin(); it != raw.end(); ++it)
+        result.insert(it.key(), it.value().toInt());
+    return result;
+}
+
+void gameStateManager::addOwnedCompanion(const QString& name, int count)
+{
+    if (name.isEmpty() || count <= 0)
+        return;
+    QVariantMap raw = m_gameStateData.value("OwnedCompanions").toMap();
+    raw[name] = raw.value(name, 0).toInt() + count;
+    setGameValue("OwnedCompanions", QVariant::fromValue(raw));
+}
+
+bool gameStateManager::removeOwnedCompanion(const QString& name, int count)
+{
+    if (name.isEmpty() || count <= 0)
+        return false;
+    QVariantMap raw = m_gameStateData.value("OwnedCompanions").toMap();
+    const int current = raw.value(name, 0).toInt();
+    if (current <= 0)
+        return false;
+    const int remaining = current - count;
+    if (remaining > 0)
+        raw[name] = remaining;
+    else
+        raw.remove(name);
+    setGameValue("OwnedCompanions", QVariant::fromValue(raw));
+    return true;
+}
+
+int gameStateManager::ownedCompanionCount(const QString& name) const
+{
+    return m_gameStateData.value("OwnedCompanions").toMap().value(name, 0).toInt();
+}
+
+void gameStateManager::clearOwnedCompanions()
+{
+    m_gameStateData.remove("OwnedCompanions");
+}
+
+QMap<QString, QString> gameStateManager::getSpellBuffers(const QString& characterName) const
+{
+    QMap<QString, QString> result;
+    QVariantMap root = m_gameStateData.value("SpellBuffers").toMap();
+    QVariantMap perChar = root.value(characterName).toMap();
+    for (auto it = perChar.begin(); it != perChar.end(); ++it)
+        result.insert(it.key(), it.value().toString());
+    return result;
+}
+
+void gameStateManager::setSpellBuffers(const QString& characterName, const QMap<QString, QString>& bufferMap)
+{
+    QVariantMap root = m_gameStateData.value("SpellBuffers").toMap();
+    QVariantMap slotVars;
+    for (auto it = bufferMap.begin(); it != bufferMap.end(); ++it)
+        slotVars.insert(it.key(), it.value());
+    root[characterName] = QVariant::fromValue(slotVars);
+    setGameValue("SpellBuffers", QVariant::fromValue(root));
+}
+
+void gameStateManager::clearSpellBuffers()
+{
+    m_gameStateData.remove("SpellBuffers");
+}
+
 gameStateManager::gameStateManager(QObject *parent)
     : QObject(parent)
 {

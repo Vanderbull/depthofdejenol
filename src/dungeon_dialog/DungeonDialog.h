@@ -40,6 +40,8 @@ class QPushButton;
 class QListWidget;
 class QTimer;
 class QShowEvent;
+class SpellCastingDialog;
+struct SpellResult;
 
 // Define MAP_SIZE here to resolve initialization errors in the class definition
 const int MAP_SIZE = 30; 
@@ -108,6 +110,7 @@ private slots:
     void on_pickupButton_clicked();
     void on_dropButton_clicked();
     void on_spellButton_clicked();
+    void on_spellBuffersButton_clicked();
     void on_takeButton_clicked();
     void on_openButton_clicked();
     void on_exitButton_clicked();
@@ -152,8 +155,15 @@ public:
 private:
     void awardBattleLoot();
     void setupControls();
+    // --- Spell hotkey buffers ---
+    void castSpellBuffer(int slot);
+    void applySpellCastResult(const QString& spellName, const SpellResult& result);
+    bool antimagicBlocksCasting() const;
+    void refreshSpellSlotButtons();
     void handleFalling(); // New method to handle falling through a pit
     QSet<QPair<int, int>> m_bodyPositions;
+    SpellCastingDialog* m_castHelper = nullptr; // hidden helper for quick hotkey casts
+    QPushButton* m_spellSlotButtons[9]{}; // visible F1-F9 quick-cast buttons
 
     // v6.3.0 slice 6.3b: Abyss (post-victory) endgame mega-dungeon. A
     // separate registry so Abyss floors 1-10 never collide with the main

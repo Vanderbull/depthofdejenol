@@ -29,15 +29,15 @@ struct FloorTheme {
     QString bossName;
 };
 
-// Static table of the 15 floors.
+// Static table of the 16 floors.
 class DungeonThemes {
 public:
-    // Theme for a floor. Levels outside 1..15 clamp into range.
+    // Theme for a floor. Levels outside 1..16 clamp into range.
     static FloorTheme forLevel(int level);
 
-    static const int MAX_DEPTH = 15;
+    static const int MAX_DEPTH = 16;
 
-    // Is this a boss floor (5, 10, 15)?
+    // Is this a boss floor (5, 10, 16)?
     static bool isBossFloor(int level);
 
     // Boss name for a floor, or empty when it is not a boss floor.

@@ -31,7 +31,12 @@ private slots:
     void showCompanionInfo();
     void searchCompanion();
     void updateBuyFieldsFromList();
-    void addGhostHoundOnExit();
+
+    // Companion data helpers (monster table lookup + pricing + owned counts).
+    QVariantMap findMonster(const QString& name) const;
+    int monsterBuyCost(const QString& name) const;
+    int monsterSellValue(const QString& name) const;
+    QString monsterStatsText(const QString& name) const;
 
 private:
     // Initialization Helpers

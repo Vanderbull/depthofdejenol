@@ -595,8 +595,10 @@ void GameMenu::startNewGame() {
     // a fresh start never inherits stale floors or items.
     DungeonLevelRegistry::instance().clear();
 
-    // Start with an empty party.
+    // Start with an empty party and no carried companions.
     gameStateManager::instance()->getPartyMembers().clear();
+    gameStateManager::instance()->clearOwnedCompanions();
+    gameStateManager::instance()->clearSpellBuffers();
 
     // A new game requires at least one character. Open the character creation
     // dialog — if the user cancels, no game is started.

@@ -8,6 +8,7 @@
 #include <QFontDatabase>
 #include <QSpacerItem>
 #include <QRegularExpressionMatch>
+#include <QVariantMap>
 
 ConfinementAndHoldingDialog::ConfinementAndHoldingDialog(QWidget *parent)
     : QDialog(parent)
@@ -33,9 +34,9 @@ void ConfinementAndHoldingDialog::initializeGameState()
 {
     gameStateManager* gsm = gameStateManager::instance();
     
-    // Move pending dungeon exits into persistent stock
+    // A dungeon exit yields a ghost hound — the player now owns it.
     if (gsm->getGameValue("GhostHoundPending").toBool()) {
-        gsm->incrementStock("Ghost hound");
+        gsm->addOwnedCompanion(QStringLiteral("Ghost hound"), 1);
         gsm->setGameValue("GhostHoundPending", false);
     }
 }
@@ -44,11 +45,30 @@ void ConfinementAndHoldingDialog::populateStockList()
 {
     gameStateManager* gsm = gameStateManager::instance();
     buyCreatureListWidget->clear();
-    
-    QMap<QString, int> currentStock = gsm->getConfinementStock();
-    for (auto it = currentStock.begin(); it != currentStock.end(); ++it) {
-        buyCreatureListWidget->addItem(it.key());
+
+    // The shop is a catalog of EVERY monster in the game (MDATA5), each with a
+    // market price and the player's current owned count.
+    const QList<QVariantMap> monsters = gsm->getMonsterData();
+    auto addEntry = [this, gsm](const QString& name) {
+        const int cost = monsterBuyCost(name);
+        const int owned = gsm->ownedCompanionCount(name);
+        QListWidgetItem* item = new QListWidgetItem(
+            QStringLiteral("%1   %2   (owned %3)").arg(name, QString::number(cost)).arg(owned));
+        buyCreatureListWidget->addItem(item);
+        item->setData(Qt::UserRole, name);
+        item->setData(Qt::UserRole + 1, cost);
+    };
+
+    for (const QVariantMap& m : monsters)
+        addEntry(m.value("name").toString());
+
+    // The ghost hound is a special dungeon-exit companion; ensure it is offered.
+    bool ghostFound = false;
+    for (const QVariantMap& m : monsters) {
+        if (m.value("name").toString() == QLatin1String("Ghost hound")) { ghostFound = true; break; }
     }
+    if (!ghostFound)
+        addEntry(QStringLiteral("Ghost hound"));
 }
 
 void ConfinementAndHoldingDialog::connectSignalsAndSlots()
@@ -209,52 +229,154 @@ QWidget* ConfinementAndHoldingDialog::createRightColumn()
 
 void ConfinementAndHoldingDialog::bindCompanion()
 {
-    QMessageBox::information(this, "Bind Companion", "Binding companion: " + bindCompLineEdit->text());
-    qDebug() << "Bind Companion: " << bindCompLineEdit->text() << ", Cost: " << bindCostLineEdit->text();
+    const QString name = bindCompLineEdit->text().trimmed();
+    if (name.isEmpty())
+        return;
+
+    gameStateManager* gsm = gameStateManager::instance();
+    // Bind cost: use the entered cost if set, otherwise the market price.
+    bool costOk = false;
+    int cost = bindCostLineEdit->text().trimmed().toInt(&costOk);
+    if (!costOk || cost <= 0)
+        cost = monsterBuyCost(name);
+
+    if (!gsm->spendPartyGold(cost)) {
+        QMessageBox::warning(this, "Not enough gold",
+            QStringLiteral("Binding %1 costs %2 gold.").arg(name).arg(cost));
+        return;
+    }
+
+    gsm->addOwnedCompanion(name, 1);
+    populateStockList(); // refresh owned counts
+    bindCompLineEdit->clear();
+    bindCostLineEdit->clear();
+    qDebug() << "Bound companion:" << name << "cost" << cost;
+    QMessageBox::information(this, "Companion bound",
+        QStringLiteral("Bound %1 for %2 gold.\nOwned: %3")
+            .arg(name).arg(cost).arg(gsm->ownedCompanionCount(name)));
 }
 
 void ConfinementAndHoldingDialog::identifyCompanion()
 {
-    QMessageBox::information(this, "Identify Companion", "Identifying companion: " + identifyCompLineEdit->text());
-    qDebug() << "Identify Companion: " << identifyCompLineEdit->text();
-    identifyValueLineEdit->setText("Identified Value: 100g 50e 20n");
+    const QString name = identifyCompLineEdit->text().trimmed();
+    if (name.isEmpty())
+        return;
+
+    const QVariantMap m = findMonster(name);
+    if (m.isEmpty()) {
+        QMessageBox::warning(this, "Unknown companion",
+            QStringLiteral("No monster named '%1' is known.").arg(name));
+        return;
+    }
+
+    const int value = monsterBuyCost(name);
+    identifyValueLineEdit->setText(QStringLiteral("Value: %1 g (sell %2 g)")
+                                      .arg(value).arg(monsterSellValue(name)));
+    QMessageBox::information(this, "Identified",
+        QStringLiteral("%1\n\n%2\n\nMarket value: %3 gold (sells for %4).")
+            .arg(name, monsterStatsText(name)).arg(value).arg(monsterSellValue(name)));
+    qDebug() << "Identified:" << name << "value" << value;
 }
 
 void ConfinementAndHoldingDialog::identifyCompanionGNE()
 {
-    QMessageBox::information(this, "Identify G N E", "Calculating G N E for: " + identifyCompLineEdit->text());
+    const QString name = identifyCompLineEdit->text().trimmed();
+    if (name.isEmpty())
+        return;
+
+    const int value = monsterBuyCost(name);
+    identifyValueLineEdit->setText(QStringLiteral("G N E value: %1 g").arg(value));
+    QMessageBox::information(this, "G N E",
+        QStringLiteral("%1\nGold value (G N E): %2 gold.").arg(name).arg(value));
 }
 
 void ConfinementAndHoldingDialog::sellCompanion()
 {
-    QMessageBox::information(this, "Sell Companion", "Selling companion: " + identifyCompLineEdit->text());
-    qDebug() << "Sell Companion: " << identifyCompLineEdit->text();
+    const QString name = identifyCompLineEdit->text().trimmed();
+    if (name.isEmpty())
+        return;
+
+    gameStateManager* gsm = gameStateManager::instance();
+    const int owned = gsm->ownedCompanionCount(name);
+    if (owned <= 0) {
+        QMessageBox::warning(this, "Not owned",
+            QStringLiteral("You do not own a %1.").arg(name));
+        return;
+    }
+
+    const int value = monsterSellValue(name);
+    gsm->addGold(value, -1);
+    gsm->removeOwnedCompanion(name, 1);
+    populateStockList(); // refresh owned counts
+    identifyCompLineEdit->clear();
+    identifyValueLineEdit->clear();
+    qDebug() << "Sold companion:" << name << "for" << value;
+    QMessageBox::information(this, "Companion sold",
+        QStringLiteral("Sold %1 for %2 gold.\nRemaining owned: %3")
+            .arg(name).arg(value).arg(gsm->ownedCompanionCount(name)));
 }
 
 void ConfinementAndHoldingDialog::realignCompanionID()
 {
-    QMessageBox::information(this, "Realign ID", "Attempting to realign ID for: " + identifyCompLineEdit->text() + " at cost: " + identifyIdCostLineEdit->text());
+    const QString name = identifyCompLineEdit->text().trimmed();
+    if (name.isEmpty())
+        return;
+
+    bool ok = false;
+    const int idCost = identifyIdCostLineEdit->text().trimmed().toInt(&ok);
+    if (!ok || idCost < 0)
+        return; // invalid ID cost
+
+    gameStateManager* gsm = gameStateManager::instance();
+    if (idCost > 0 && !gsm->spendPartyGold(idCost)) {
+        QMessageBox::warning(this, "Not enough gold",
+            QStringLiteral("Realigning %1 costs %2 gold.").arg(name).arg(idCost));
+        return;
+    }
+
+    const int value = monsterBuyCost(name);
+    identifyValueLineEdit->setText(QStringLiteral("Reidentified: %1 g").arg(value));
+    QMessageBox::information(this, "ID Realigned",
+        QStringLiteral("%1 reidentified at %2 gold.\nMarket value: %3 gold.")
+            .arg(name).arg(idCost).arg(value));
+    qDebug() << "Realigned ID:" << name << "cost" << idCost;
 }
 
 void ConfinementAndHoldingDialog::buyCompanion()
 {
-    QString selectedCreature = buyCompanionLineEdit->text().trimmed();
-    if (selectedCreature.isEmpty()) {
+    const QString name = buyCompanionLineEdit->text().trimmed();
+    if (name.isEmpty())
+        return;
+
+    gameStateManager* gsm = gameStateManager::instance();
+    const int cost = monsterBuyCost(name);
+    if (!gsm->spendPartyGold(cost)) {
+        QMessageBox::warning(this, "Not enough gold",
+            QStringLiteral("You need %1 gold to buy %2.").arg(cost).arg(name));
         return;
     }
-    
-    gameStateManager::instance()->decrementStock(selectedCreature);
-    qDebug() << "Successfully bought companion: " + selectedCreature;
-    
-    delete buyCreatureListWidget->currentItem();
+
+    gsm->addOwnedCompanion(name, 1);
+    populateStockList(); // refresh owned counts
     buyCompanionLineEdit->clear();
     buyCostLineEdit->clear();
+    qDebug() << "Bought companion:" << name << "cost" << cost;
+    QMessageBox::information(this, "Companion acquired",
+        QStringLiteral("Bought %1 for %2 gold.\nOwned: %3")
+            .arg(name).arg(cost).arg(gsm->ownedCompanionCount(name)));
 }
 
 void ConfinementAndHoldingDialog::showCompanionInfo()
 {
-    QMessageBox::information(this, "Companion Info", "Showing info for companion: " + buyCompanionLineEdit->text());
-    qDebug() << "Show Companion Info: " << buyCompanionLineEdit->text();
+    const QString name = buyCompanionLineEdit->text().trimmed();
+    if (name.isEmpty())
+        return;
+
+    const int value = monsterBuyCost(name);
+    QMessageBox::information(this, "Companion Info",
+        QStringLiteral("%1\n\n%2\n\nBuy: %3 gold | Sell: %4 gold | Owned: %5")
+            .arg(name, monsterStatsText(name)).arg(value).arg(monsterSellValue(name))
+            .arg(gameStateManager::instance()->ownedCompanionCount(name)));
 }
 
 void ConfinementAndHoldingDialog::searchCompanion()
@@ -279,38 +401,83 @@ void ConfinementAndHoldingDialog::updateBuyFieldsFromList()
         buyInfoButton->setEnabled(false);
         return;
     }
-    
-    QListWidgetItem *selectedItem = selectedItems.first();
-    QString fullText = selectedItem->text().trimmed();
-    
-    QRegularExpression rx("^(.+?)\\s+(\\d+)\\s+");
-    QRegularExpressionMatch match = rx.match(fullText);
-    QString companionName;
-    QString companionCost;
-    
-    if (match.hasMatch()) {
-        companionName = match.captured(1).trimmed();
-        companionCost = match.captured(2);
-    } else {
-        QStringList parts = fullText.split(' ', Qt::SkipEmptyParts);
-        if (parts.size() >= 2) {
-            companionName = parts.first();
-            companionCost = parts.at(1);
+
+    QListWidgetItem* selectedItem = selectedItems.first();
+    const QString companionName = selectedItem->data(Qt::UserRole).toString().trimmed();
+    bool costOk = false;
+    const int companionCost = selectedItem->data(Qt::UserRole + 1).toInt(&costOk);
+
+    if (companionName.isEmpty()) {
+        // Fallback for items without data (should not occur with the catalog).
+        const QString fullText = selectedItem->text().trimmed();
+        QRegularExpression rx("^(.+?)\\s+(\\d+)\\s+");
+        const QRegularExpressionMatch match = rx.match(fullText);
+        if (match.hasMatch()) {
+            buyCompanionLineEdit->setText(match.captured(1).trimmed());
+            buyCostLineEdit->setText(match.captured(2));
         } else {
-            companionName = fullText;
-            companionCost = "";
+            buyCompanionLineEdit->setText(fullText);
+            buyCostLineEdit->clear();
         }
+    } else {
+        buyCompanionLineEdit->setText(companionName);
+        buyCostLineEdit->setText(costOk ? QString::number(companionCost)
+                                        : QString::number(monsterBuyCost(companionName)));
     }
-    
-    buyCompanionLineEdit->setText(companionName);
-    buyCostLineEdit->setText(companionCost);
-    qDebug() << "Selected: " << companionName << ", Cost: " << companionCost;
+    qDebug() << "Selected: " << buyCompanionLineEdit->text() << ", Cost: " << buyCostLineEdit->text();
     buyButton->setEnabled(true);
     buyInfoButton->setEnabled(true);
 }
 
-void ConfinementAndHoldingDialog::addGhostHoundOnExit()
+QVariantMap ConfinementAndHoldingDialog::findMonster(const QString& name) const
 {
-    buyCreatureListWidget->addItem("Ghost hound 75000     0  2  0");
-    qDebug() << "Character exited dungeon: Ghost Hound added to Confinement stock.";
+    const QString want = name.trimmed();
+    if (want.isEmpty())
+        return QVariantMap();
+
+    const QList<QVariantMap> monsters = gameStateManager::instance()->getMonsterData();
+    for (const QVariantMap& m : monsters) {
+        if (m.value("name").toString() == want)
+            return m;
+    }
+    const QString wantLower = want.toLower();
+    for (const QVariantMap& m : monsters) {
+        if (m.value("name").toString().toLower() == wantLower)
+            return m;
+    }
+    return QVariantMap();
+}
+
+int ConfinementAndHoldingDialog::monsterBuyCost(const QString& name) const
+{
+    const QVariantMap m = findMonster(name);
+    if (!m.isEmpty()) {
+        // MDATA5 goldFactor is the kill-gold factor; price a companion off it.
+        const int goldFactor = m.value("goldFactor").toInt();
+        return qMax(1, goldFactor) * 10;
+    }
+    // Special companion not present in MDATA5 (e.g. the dungeon-exit ghost hound).
+    if (name == QLatin1String("Ghost hound"))
+        return 75000;
+    return 1000;
+}
+
+int ConfinementAndHoldingDialog::monsterSellValue(const QString& name) const
+{
+    // Shop margin: sell at half the buy price.
+    return monsterBuyCost(name) / 2;
+}
+
+QString ConfinementAndHoldingDialog::monsterStatsText(const QString& name) const
+{
+    const QVariantMap m = findMonster(name);
+    if (m.isEmpty())
+        return QStringLiteral("%1 (special companion — no MDATA5 stats)").arg(name);
+    return QStringLiteral("%1\nLevel: %2\nHits: %3\nAtk: %4\nDef: %5\nGold factor: %6")
+        .arg(name)
+        .arg(m.value("levelFound", m.value("level", 0)).toInt())
+        .arg(m.value("hits", 0).toInt())
+        .arg(m.value("att", 0).toInt())
+        .arg(m.value("def", 0).toInt())
+        .arg(m.value("goldFactor", 0).toInt());
 }

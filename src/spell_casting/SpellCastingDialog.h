@@ -36,6 +36,11 @@ public:
     SpellResult getLastSpellResult() const { return m_lastResult; }
     bool wasSpellCast() const { return m_spellWasCast; }
 
+    // Cast a specific spell by name without UI (no message box/close).
+    // Returns false if unknown, not a combat spell while in combat, or unaffordable.
+    bool castPreparedSpell(const QString& spellName, SpellResult& out);
+    void setCastInCombat(bool inCombat) { m_inCombat = inCombat; }
+
 signals:
     void spellCast(const QString& spellName, const SpellResult& result);
     void damageDealt(int damage);
@@ -54,7 +59,12 @@ private:
     void populateSpellList(const QString& category);
     void updateSpellDetails(const QJsonObject& spell);
     void updateManaDisplay();
-    
+
+    // Find a spell's JSON + category by name (exact, then case-insensitive).
+    bool findSpellJson(const QString& name, QJsonObject& spell, QString& category) const;
+    // Route a spell JSON to the right effect handler (no mana spend).
+    void computeSpellResult(const QJsonObject& spell, const QString& category, SpellResult& out);
+
     // Spell effect implementations
     SpellResult castDamageSpell(const QJsonObject& spell);
 public:
