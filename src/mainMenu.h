@@ -103,6 +103,9 @@ private:
     // True when the dungeon was the most recent zone left to the menu, so
     // ESC-return prefers the dungeon over the city (dungeon->menu->back).
     bool m_dungeonLast = false;
+    // True when the menu is showing as a pause from a live game (ESC/exit to
+    // menu mid-game): Continue is hidden then; ESC returns to the last window.
+    bool m_pausedFromGame = false;
 };
 
 #endif // MAINMENU_H

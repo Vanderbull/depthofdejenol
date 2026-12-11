@@ -210,6 +210,13 @@ void GameMenu::resizeEvent(QResizeEvent *event) {
 }
 
 void GameMenu::refreshContinueState() {
+    // Paused from a live game: Continue is hidden (ESC resumes the live session;
+    // Load Game/New Game cover alternatives). Only a cold menu offers Continue.
+    if (m_pausedFromGame) {
+        m_continueButton->setVisible(false);
+        return;
+    }
+
     QString autosavePath = "data/saves/autosave.json";
     QFile autosaveFile(autosavePath);
 
@@ -440,6 +447,7 @@ void GameMenu::onDungeonExitToMenu() {
     this->show(); this->activateWindow(); this->setFocus();
     if (m_dungeon) m_lastWindow = m_dungeon;
     m_dungeonLast = true;
+    m_pausedFromGame = true;
     refreshContinueState();
 }
 
@@ -450,6 +458,7 @@ void GameMenu::onDungeonExitToGameOver() {
     theCity *c = m_city; m_city = nullptr;
     if (c) { c->disconnect(this); c->deleteLater(); }
     m_lastWindow = nullptr;
+    m_pausedFromGame = false;   // session ended: menu is not a pause anymore
     this->show(); this->activateWindow(); this->setFocus();
     refreshContinueState();
     startNewGame();
@@ -463,6 +472,7 @@ void GameMenu::onCityExitToMenu() {
     this->show(); this->activateWindow(); this->setFocus();
     if (m_city) m_lastWindow = m_city;
     m_dungeonLast = false;
+    m_pausedFromGame = true;
     refreshContinueState();
 }
 
