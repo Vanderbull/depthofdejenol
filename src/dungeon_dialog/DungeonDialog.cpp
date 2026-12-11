@@ -17,6 +17,7 @@
 #include "src/core/SoundEffects.h"
 #include "../event/EventManager.h"
 #include "src/spell_casting/SpellCastingDialog.h"
+#include "src/spell_casting/SpellBuffersDialog.h"
 #include "src/quest_board/QuestBoardDialog.h"
 #include "src/quest_chain_dialog/QuestChainDialog.h"
 #include "src/core/QuestChainDriver.h"
@@ -67,6 +68,7 @@ void DungeonDialog::setupControls() {
         {"Fight",   &DungeonDialog::on_fightButton_clicked},
         {"Eat",     &DungeonDialog::on_eatButton_clicked},
         {"Spell",   &DungeonDialog::on_spellButton_clicked},
+        {"Spell Buffers", &DungeonDialog::on_spellBuffersButton_clicked},
         {"Rest",    &DungeonDialog::on_restButton_clicked},
         {"Talk",    &DungeonDialog::on_talkButton_clicked},
         {"Search",  &DungeonDialog::on_searchButton_clicked},
@@ -842,7 +844,7 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     actionLayout->setSpacing(4);
     actionLayout->setContentsMargins(0, 0, 0, 0);
 
-    QStringList actions = {"Fight", "Spell", "Rest", "Eat", "Talk", "Search", "Pickup", "Drop", "Open", "Map", "Chest", "Teleport", "Exit", "Stairs Up", "Stairs Down"};
+    QStringList actions = {"Fight", "Spell", "Spell Buffers", "Rest", "Eat", "Talk", "Search", "Pickup", "Drop", "Open", "Map", "Chest", "Teleport", "Exit", "Stairs Up", "Stairs Down"};
     int row = 0, col = 0;
     for (const QString& name : actions) {
         if (m_controls.contains(name)) {
@@ -991,6 +993,21 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
 //    actionLayout->addWidget(m_exitButton, 3, 2);
 
     rightPanelLayout->addLayout(actionLayout);
+
+    // 4b. Spell hotkey slots (F1-F9): visible + clickable quick-cast.
+    QGroupBox* spellSlotBox = new QGroupBox("Spell Slots (F1-F9)", this);
+    QGridLayout* spellSlotGrid = new QGridLayout(spellSlotBox);
+    spellSlotGrid->setSpacing(3);
+    for (int i = 0; i < 9; ++i) {
+        m_spellSlotButtons[i] = new QPushButton(spellSlotBox);
+        m_spellSlotButtons[i]->setMinimumSize(100, 24);
+        m_spellSlotButtons[i]->setFocusPolicy(Qt::NoFocus); // keep keyboard focus on the dialog
+        connect(m_spellSlotButtons[i], &QPushButton::clicked, this, [this, i] { castSpellBuffer(i); });
+        spellSlotGrid->addWidget(m_spellSlotButtons[i], i / 3, i % 3);
+    }
+    rightPanelLayout->addWidget(spellSlotBox);
+    refreshSpellSlotButtons();
+
     // 5. Directional Buttons (Movement)
     QGroupBox *moveBox = new QGroupBox("Movement");
     QGridLayout *moveLayout = new QGridLayout(moveBox);
@@ -1504,12 +1521,12 @@ bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
     // Add monsters
     if (isBoss) {
         // Abyss boss floors (5/10) use the Abyssal boss builder; the main
-        // dungeon floor 15 is the Prince (full final-boss stats); other
+        // dungeon floor 16 is the Prince (full final-boss stats); other
         // main-dungeon bosses use the standard floor-boss tier.
         QVariantMap bossData;
         if (m_inAbyss) {
             bossData = BossEncounter::buildAbyssBoss(level);
-        } else if (level == 15 && monsterName == Endgame::finalBossName()) {
+        } else if (level == 16 && monsterName == Endgame::finalBossName()) {
             bossData = Endgame::buildFinalBoss();
         } else {
             bossData = BossEncounter::buildBoss(level);
@@ -2654,6 +2671,18 @@ void DungeonDialog::keyPressEvent(QKeyEvent *event)
             event->accept();
             emit exitedDungeonToMainMenu();
             break;
+        case Qt::Key_B:
+            on_spellBuffersButton_clicked();
+            break;
+        case Qt::Key_F1: castSpellBuffer(0); break;
+        case Qt::Key_F2: castSpellBuffer(1); break;
+        case Qt::Key_F3: castSpellBuffer(2); break;
+        case Qt::Key_F4: castSpellBuffer(3); break;
+        case Qt::Key_F5: castSpellBuffer(4); break;
+        case Qt::Key_F6: castSpellBuffer(5); break;
+        case Qt::Key_F7: castSpellBuffer(6); break;
+        case Qt::Key_F8: castSpellBuffer(7); break;
+        case Qt::Key_F9: castSpellBuffer(8); break;
         default:
             QDialog::keyPressEvent(event);
             break;
@@ -3451,18 +3480,11 @@ void DungeonDialog::togglePartyInfo() {
 
 void DungeonDialog::on_spellButton_clicked() 
 { 
-    logMessage("You try to cast some sort of spell but fail."); 
-    // Check if in antimagic zone
-    gameStateManager* gsm = gameStateManager::instance();
-    int x = gsm->getGameValue("DungeonX").toInt();
-    int y = gsm->getGameValue("DungeonY").toInt();
-    QPair<int, int> pos = {x, y};
-    
-    if (m_antimagicPositions.contains(pos)) {
+    if (antimagicBlocksCasting()) {
         logMessage("<font color='purple'>An antimagic field prevents you from casting spells here!</font>");
         return;
     }
-    
+
     // Open the spell casting dialog
     SpellCastingDialog* spellDialog = new SpellCastingDialog(this, m_inCombat);
     spellDialog->setAttribute(Qt::WA_DeleteOnClose);
@@ -3470,49 +3492,115 @@ void DungeonDialog::on_spellButton_clicked()
     // Connect spell effects to dungeon actions
     connect(spellDialog, &SpellCastingDialog::spellCast, this,
             [this](const QString& spellName, const SpellResult& result) {
-
-    logMessage(QString("<font color='cyan'>%1</font>").arg(result.message));
-
-        // Handle damage to current monster if in combat (turn-based).
-        // Route through CombatActions so death bookkeeping and the defensive
-        // stance are respected, instead of poking participant HP directly.
-        if (result.damageDealt > 0 && m_inCombat && m_combatState && m_combatActions) {
-            // Cast at the monster the player selected (falls back to the first
-            // living one), not always the first in the participant list.
-            int targetIdx = selectedMonsterIndex();
-            if (targetIdx < 0) targetIdx = selectFirstLivingMonster();
-            if (targetIdx >= 0) {
-                QString dmgResult;
-                // Route through the school-aware path so fire splashes, cold
-                // slows, lightning chains and mind stuns actually happen.
-                m_combatActions->applySpellDamageBySchool(targetIdx, spellName,
-                                                          result.damageDealt, dmgResult);
-                logMessage(QString("<font color='yellow'>%1</font>").arg(dmgResult));
-
-                if (!m_combatState->participant(targetIdx).isAlive) {
-                    // Remove from map
-                    QPair<int, int> pos = getCurrentPosition();
-                    m_monsterPositions.remove(pos);
-                    renderWireframeView();
-                    drawMinimap();
-                }
-
-                // Check combat end
-                QStringList deaths = m_deathHandler->processDeaths();
-                for (const QString& d : deaths) logMessage(d);
-                syncCombatToGameState();
-                updateCombatUI();
-                advanceCombat();
-            }
-        }
-
-        // Handle teleport spell
-        if (result.effectApplied == "Teleport") {
-            on_teleportButton_clicked();
-        }
-    });
+                applySpellCastResult(spellName, result);
+            });
 
     spellDialog->exec();
+}
+
+// Apply a resolved cast result: combat damage (school-aware) and/or teleport.
+void DungeonDialog::applySpellCastResult(const QString& spellName, const SpellResult& result)
+{
+    logMessage(QString("<font color='cyan'>%1</font>").arg(result.message));
+
+    // Handle damage to current monster if in combat (turn-based).
+    if (result.damageDealt > 0 && m_inCombat && m_combatState && m_combatActions) {
+        int targetIdx = selectedMonsterIndex();
+        if (targetIdx < 0) targetIdx = selectFirstLivingMonster();
+        if (targetIdx >= 0) {
+            QString dmgResult;
+            m_combatActions->applySpellDamageBySchool(targetIdx, spellName, result.damageDealt, dmgResult);
+            logMessage(QString("<font color='yellow'>%1</font>").arg(dmgResult));
+
+            if (!m_combatState->participant(targetIdx).isAlive) {
+                QPair<int, int> pos = getCurrentPosition();
+                m_monsterPositions.remove(pos);
+                renderWireframeView();
+                drawMinimap();
+            }
+
+            QStringList deaths = m_deathHandler->processDeaths();
+            for (const QString& d : deaths) logMessage(d);
+            syncCombatToGameState();
+            updateCombatUI();
+            advanceCombat();
+        }
+    }
+
+    // Handle teleport spell
+    if (result.effectApplied == "Teleport") {
+        on_teleportButton_clicked();
+    }
+}
+
+// Quick-cast the spell bound to a hotkey slot (0-8 == F1-F9).
+void DungeonDialog::castSpellBuffer(int slot)
+{
+    gameStateManager* gsm = gameStateManager::instance();
+    const QString charName = gsm->getGameValue("CurrentCharacterName").toString();
+    if (charName.isEmpty()) {
+        logMessage("No current character for spell buffers.");
+        return;
+    }
+    const QMap<QString, QString> buffers = gsm->getSpellBuffers(charName);
+    const QString key = QString::number(slot + 1);
+    if (!buffers.contains(key)) {
+        logMessage(QString("No spell assigned to F%1. Open Spell Buffers (B) to assign one.").arg(slot + 1));
+        return;
+    }
+    if (antimagicBlocksCasting()) {
+        logMessage("<font color='purple'>An antimagic field prevents you from casting spells here!</font>");
+        return;
+    }
+
+    if (!m_castHelper)
+        m_castHelper = new SpellCastingDialog(this, m_inCombat);
+    m_castHelper->setCastInCombat(m_inCombat);
+
+    SpellResult result;
+    if (!m_castHelper->castPreparedSpell(buffers.value(key), result)) {
+        logMessage(QString("<font color='red'>Cannot cast %1 (unknown, non-combat in combat, or not enough mana).</font>").arg(buffers.value(key)));
+        return;
+    }
+    logMessage(QString("<font color='cyan'>%1</font>").arg(result.message));
+    applySpellCastResult(buffers.value(key), result);
+}
+
+bool DungeonDialog::antimagicBlocksCasting() const
+{
+    gameStateManager* gsm = gameStateManager::instance();
+    const QPair<int, int> pos = { gsm->getGameValue("DungeonX").toInt(), gsm->getGameValue("DungeonY").toInt() };
+    return m_antimagicPositions.contains(pos);
+}
+
+// Refresh the F1-F9 slot button labels from the current character's buffers.
+void DungeonDialog::refreshSpellSlotButtons()
+{
+    const QString charName = gameStateManager::instance()->getGameValue("CurrentCharacterName").toString();
+    const QMap<QString, QString> buffers = gameStateManager::instance()->getSpellBuffers(charName);
+    for (int i = 0; i < 9; ++i) {
+        const QString key = QString::number(i + 1);
+        const QString spell = buffers.value(key);
+        if (!m_spellSlotButtons[i])
+            continue;
+        m_spellSlotButtons[i]->setText(QString("F%1: %2").arg(i + 1).arg(spell.isEmpty() ? "(empty)" : spell));
+        m_spellSlotButtons[i]->setToolTip(spell.isEmpty()
+            ? QString("No spell assigned to F%1. Press B or open Spell Buffers to assign one.").arg(i + 1)
+            : QString("F%1: %2 — quick-cast (works in dungeon/combat)").arg(i + 1).arg(spell));
+    }
+}
+
+void DungeonDialog::on_spellBuffersButton_clicked()
+{
+    const QString charName = gameStateManager::instance()->getGameValue("CurrentCharacterName").toString();
+    if (charName.isEmpty()) {
+        QMessageBox::information(this, "Spell Buffers", "No current character.");
+        return;
+    }
+    auto* dlg = new SpellBuffersDialog(this, charName);
+    dlg->setAttribute(Qt::WA_DeleteOnClose);
+    dlg->exec();
+    refreshSpellSlotButtons(); // refresh after editing (assign/clear)
 }
 
 void DungeonDialog::awardBattleLoot() {

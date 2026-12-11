@@ -226,6 +226,9 @@ HEADERS += \
 HEADERS += src/spell_casting/SpellCastingDialog.h
 SOURCES += src/spell_casting/SpellCastingDialog.cpp
 
+HEADERS += src/spell_casting/SpellBuffersDialog.h
+SOURCES += src/spell_casting/SpellBuffersDialog.cpp
+
 HEADERS += src/fontManager.h
 #--------------------------------------------------
 # Post-Link Operations

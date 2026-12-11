@@ -50,7 +50,7 @@ QList<QuestStep> QuestChain::steps() {
 
     QuestStep s5 = make(5, "prince_of_devils", "The Prince of Devils",
                         "Destroy the Prince and close the gate forever.");
-    s5.bossFloor = 15;
+    s5.bossFloor = 16;
     s5.rewardGold = 50000;
     s5.rewardXp = 250000;
     steps.append(s5);

@@ -306,24 +306,12 @@ void SpellCastingDialog::onCastClicked()
     }
 
     // 4. Determine Spell Metadata
-    QString spellName = m_selectedSpell.value("name").toString();
-    QString category = m_categoryCombo->currentText();
+    const QString spellName = m_selectedSpell.value("name").toString();
+    const QString category = m_categoryCombo->currentText();
     SpellResult result;
 
-    // 5. Route to the appropriate effect logic
-    if (category == "Heal") {
-        result = castHealingSpell(m_selectedSpell);
-    } 
-    else if (category == "Fire" || category == "Cold" || category == "Electrical" || 
-             category == "Mind" || category == "Magical" || category == "Damage") {
-        result = castDamageSpell(m_selectedSpell);
-    } 
-    else if (category == "Element" || category == "Resistant" || category == "Protection") {
-        result = castBuffSpell(m_selectedSpell);
-    } 
-    else {
-        result = castUtilitySpell(m_selectedSpell);
-    }
+    // 5. Route to the appropriate effect logic (shared with hotkey casting)
+    computeSpellResult(m_selectedSpell, category, result);
 
     // 6. Store result and set the cast flag
     m_lastResult = result;
@@ -528,6 +516,60 @@ SpellResult SpellCastingDialog::castUtilitySpell(const QJsonObject& spell)
     }
     
     return result;
+}
+
+// Find a spell's JSON object and its category by name across all categories.
+bool SpellCastingDialog::findSpellJson(const QString& name, QJsonObject& spell, QString& category) const
+{
+    for (auto it = m_spellsData.constBegin(); it != m_spellsData.constEnd(); ++it) {
+        const QString cat = it.key();
+        for (const QJsonValue& v : it.value().toArray()) {
+            const QJsonObject s = v.toObject();
+            if (s.value("name").toString() == name) { spell = s; category = cat; return true; }
+        }
+    }
+    for (auto it = m_spellsData.constBegin(); it != m_spellsData.constEnd(); ++it) {
+        const QString cat = it.key();
+        for (const QJsonValue& v : it.value().toArray()) {
+            const QJsonObject s = v.toObject();
+            if (s.value("name").toString().compare(name, Qt::CaseInsensitive) == 0) { spell = s; category = cat; return true; }
+        }
+    }
+    return false;
+}
+
+// Route a spell JSON to the right effect handler (no mana spend).
+void SpellCastingDialog::computeSpellResult(const QJsonObject& spell, const QString& category, SpellResult& out)
+{
+    if (category == "Heal")
+        out = castHealingSpell(spell);
+    else if (category == "Fire" || category == "Cold" || category == "Electrical" ||
+             category == "Mind" || category == "Magical" || category == "Damage")
+        out = castDamageSpell(spell);
+    else if (category == "Element" || category == "Resistant" || category == "Protection")
+        out = castBuffSpell(spell);
+    else
+        out = castUtilitySpell(spell);
+}
+
+// Cast a specific spell by name without UI (no message box/close).
+// Returns false if unknown, not a combat spell while in combat, or unaffordable.
+bool SpellCastingDialog::castPreparedSpell(const QString& spellName, SpellResult& out)
+{
+    QJsonObject spell;
+    QString category;
+    if (!findSpellJson(spellName, spell, category))
+        return false;
+    if (m_inCombat && !spell.value("is_combat_spell").toBool())
+        return false; // non-combat spell cannot be cast in combat
+
+    gameStateManager* gsm = gameStateManager::instance();
+    const int manaCost = spell.value("mana").toInt();
+    if (!gsm->spendMana(manaCost))
+        return false; // not enough mana
+
+    computeSpellResult(spell, category, out);
+    return true;
 }
 
 int SpellCastingDialog::calculateSpellDamage(const QString& damageRange, int intelligence)

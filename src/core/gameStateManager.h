@@ -306,6 +306,18 @@ public:
     void incrementStock(const QString& name);
     void decrementStock(const QString& name);
     QMap<QString, int> getConfinementStock() const;
+
+    // Owned monster companions (bought or bound), persisted via the game state.
+    QMap<QString, int> getOwnedCompanions() const;
+    void addOwnedCompanion(const QString& name, int count = 1);
+    bool removeOwnedCompanion(const QString& name, int count = 1);
+    int ownedCompanionCount(const QString& name) const;
+    void clearOwnedCompanions();
+
+    // Per-character spell hotkey buffers (slot "1".."9" -> spell name), persisted.
+    QMap<QString, QString> getSpellBuffers(const QString& characterName) const;
+    void setSpellBuffers(const QString& characterName, const QMap<QString, QString>& slots);
+    void clearSpellBuffers();
     void setBankInventory(const QList<HeldItem>& items);
     QList<HeldItem> getBankInventory() const;
     void setCharacterInventory(int characterIndex, const QList<HeldItem>& items);

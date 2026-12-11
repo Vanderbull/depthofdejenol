@@ -41,9 +41,10 @@ QList<AchievementSystem::Achievement> AchievementSystem::all() {
     add("floor_5", "Delver", "Reach dungeon floor 5", 250);
     add("floor_10", "Deep Delver", "Reach dungeon floor 10", 500);
     add("floor_15", "Abyss Walker", "Reach dungeon floor 15", 1000);
+    add("floor_16", "Deepest Delver", "Reach dungeon floor 16", 1500);
     add("boss_5", "Grotto Vanquisher", "Defeat the floor 5 boss", 500);
     add("boss_10", "Bone Breaker", "Defeat the floor 10 boss", 1000);
-    add("boss_15", "Devil's Bane", "Defeat the Prince of Devils", 5000);
+    add("boss_16", "Devil's Bane", "Defeat the Prince of Devils", 5000);
     add("ng_plus_1", "New Game", "Complete your first NG+ run", 1000);
     add("ng_plus_3", "Veteran", "Reach NG+ level 3", 3000);
     add("gold_10000", "Treasurer", "Earn 10,000 gold", 500);
@@ -100,8 +101,6 @@ bool AchievementSystem::unlock(const QString& id) {
 int AchievementSystem::checkAndUnlock() {
     gameStateManager* gsm = gameStateManager::instance();
     int count = 0;
-
-    // Combat / progression
     int deepestFloor = gsm->getGameValue("DeepestFloor").toInt();
     int ngPlus = gsm->getNgPlusLevel();
     int gold = gsm->getPartyGold();
@@ -124,13 +123,14 @@ int AchievementSystem::checkAndUnlock() {
     if (deepestFloor >= 5) { if (unlock("floor_5")) count++; }
     if (deepestFloor >= 10) { if (unlock("floor_10")) count++; }
     if (deepestFloor >= 15) { if (unlock("floor_15")) count++; }
+    if (deepestFloor >= 16) { if (unlock("floor_16")) count++; }
 
     // Boss milestones (based on quest chain / defeated bosses)
     // We check the DungeonLevelRegistry for defeated bosses
     // For simplicity, use deepestFloor as proxy
     if (deepestFloor >= 5) { if (unlock("boss_5")) count++; }
     if (deepestFloor >= 10) { if (unlock("boss_10")) count++; }
-    if (deepestFloor >= 15) { if (unlock("boss_15")) count++; }
+    if (deepestFloor >= 16) { if (unlock("boss_16")) count++; }
 
     // NG+ milestones
     if (ngPlus >= 1) { if (unlock("ng_plus_1")) count++; }
