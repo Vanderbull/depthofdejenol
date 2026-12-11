@@ -3,6 +3,7 @@
 #include "DungeonDialog.h"
 #include "DungeonHandlers.h"
 #include "../core/gameStateManager.h"
+#include "../core/audioManager.h"
 #include "src/items/ItemDatabase.h"
 #include "character.h"
 #include "src/core/DungeonThemes.h"
@@ -112,6 +113,11 @@ void DungeonDialog::showEvent(QShowEvent *event) {
     // Re-apply fullscreen on show (the window is a Qt::Window now, so this is
     // immediate and matches the main menu / city).
     scaleGeometry();
+    // Dungeon ambience through the single shared music player (one song at a
+    // time; respects the Music Vol slider and No Music). The successor window's
+    // show (city/menu) switches the track, so no hide-stop is needed here: the
+    // dungeon->city path shows the city before closing this dungeon.
+    audioManager::instance()->playMusic("qrc:/resources/audio/ogg/dungeonsc.ogg");
 }
 
 void DungeonDialog::populateRandomTreasures(int level, QRandomGenerator& rng)
