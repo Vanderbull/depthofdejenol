@@ -198,6 +198,11 @@ void theCity::setupUi()
     dungeonButton = new QToolButton(this);
     confinementButton = new QToolButton(this);
     seerButton = new QToolButton(this);
+    templeButton = new QToolButton(this);
+    templeButton->setText("Temple");
+    templeButton->setToolTip("Temple");
+    gridLayout->addWidget(templeButton, 4, 1);
+    connect(templeButton, &QToolButton::clicked, this, &theCity::on_templeButton_clicked);
     bankButton = new QToolButton(this);
     tavernButton = new QToolButton(this);
     libraryButton = new QToolButton(this);
@@ -253,7 +258,6 @@ void theCity::setupUi()
     connect(guildsButton,         &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(dungeonButton,        &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(confinementButton,    &QToolButton::clicked, this, &theCity::handleLocationClick);
-    connect(seerButton,           &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(bankButton,           &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(tavernButton,         &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(libraryButton,        &QToolButton::clicked, this, &theCity::handleLocationClick);
@@ -476,6 +480,26 @@ void theCity::on_seerButton_clicked() {
     s->show();
 }
 
+void theCity::on_templeButton_clicked() {
+    // Alignment gate: evil barred from holy places.
+    QString alignmentName = gameStateManager::instance()->getGameValue("CurrentCharacterAlignment").toString();
+    auto alignment = AlignmentSystem::alignmentFromName(alignmentName);
+    if (!AlignmentSystem::canEnterLocation(alignment, "Temple")) {
+        QStringList barred = AlignmentSystem::barredLocations(alignment);
+        QMessageBox::warning(this, "Barred by Alignment",
+            QString("Your %1 alignment bars you from the Temple.\n\nBarred locations: %2")
+                .arg(alignmentName, barred.join(", ")));
+        return;
+    }
+    processLocation(GameConstants::CityLocation::Temple);
+    TempleDialog *temple = new TempleDialog(this);
+    temple->setAttribute(Qt::WA_DeleteOnClose);
+    connect(temple, &QDialog::finished, this, [this]() {
+        processLocation(GameConstants::CityLocation::Street);
+    });
+    temple->exec();
+}
+
 void theCity::on_bankButton_clicked() {
     gameStateManager::instance()->enterLocation(GameConstants::CityLocation::Bank);
     processLocation(GameConstants::CityLocation::Bank);
@@ -693,10 +717,6 @@ void theCity::handleLocationClick() {
     else if (binder == bankButton) {
         processLocation(GameConstants::CityLocation::Bank);
         subDialog = new BankDialog(this);
-    }
-    else if (binder == seerButton) {
-        processLocation(GameConstants::CityLocation::Temple);
-        subDialog = new SeerDialog(this);
     }
     else if (binder == morgueButton) {
         processLocation(GameConstants::CityLocation::None);

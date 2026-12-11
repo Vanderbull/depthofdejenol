@@ -25,13 +25,18 @@ private slots:
 private:
     QLineEdit *searchLineEdit;
     QLabel *welcomeLabel;
+    QLabel *goldLabel;
     QPushButton *characterButton;
     QPushButton *monsterButton;
     QPushButton *itemButton;
     QPushButton *exitButton;
     QVBoxLayout *mainLayout;
     QHBoxLayout *buttonLayout;
-    bool checkAndDeductSeerCost(const QString& serviceName);
+    bool paySeer(int cost);
+    void refreshGoldLabel();
+    QString divineCharacter(const QString& term) const;
+    QString divineMonster(const QString& term) const;
+    QString divineItem(const QString& term) const;
 };
 
 #endif // SEERDIALOG_H

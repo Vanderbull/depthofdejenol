@@ -57,6 +57,7 @@ private slots:
     void on_dungeonButton_clicked();
     void on_confinementButton_clicked();
     void on_seerButton_clicked();
+    void on_templeButton_clicked();
     void on_bankButton_clicked();
     void on_tavernButton_clicked();
     void on_libraryButton_clicked();
@@ -94,6 +95,7 @@ private:
     QToolButton *dungeonButton;
     QToolButton *confinementButton;
     QToolButton *seerButton;
+    QToolButton *templeButton;
     QToolButton *bankButton;
     QToolButton *tavernButton;
     QToolButton *libraryButton;

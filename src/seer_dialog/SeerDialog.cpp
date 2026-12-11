@@ -1,7 +1,6 @@
 #include "SeerDialog.h"
 #include "core/CityDialogSize.h"
 #include <QMessageBox>
-#include <QRandomGenerator>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -20,24 +19,126 @@ void loadStyleSheet(QWidget* widget, const QString& sheetName)
     }
 }
 
-// In SeerDialog.cpp, update the implementation:
-bool SeerDialog::checkAndDeductSeerCost(const QString& serviceName)
+// Charge `cost` from the party gold if affordable. Returns false (with a
+// warning) when the party cannot pay. The caller looks the target up FIRST so
+// a missing name never costs gold.
+bool SeerDialog::paySeer(int cost)
 {
-    static constexpr qulonglong SEER_COST = 50; // Cost for Seer services
-
     gameStateManager* gsm = gameStateManager::instance();
-    int partyGold = gsm->getPartyGold();
-
-    if (partyGold >= SEER_COST) {
-        gsm->spendPartyGold(SEER_COST);
-        return true;
-    } else {
+    if (gsm->getPartyGold() < cost) {
         QMessageBox::warning(this, "Seer",
-            QString("You don't have enough gold to ask about %1! You need %2 gold.")
-                .arg(serviceName)
-                .arg(SEER_COST));
+            QString("You need %1 gold for this divination.").arg(cost));
         return false;
     }
+    gsm->spendPartyGold(cost);
+    return true;
+}
+
+// Refresh the live party-gold readout shown in the dialog.
+void SeerDialog::refreshGoldLabel()
+{
+    if (!goldLabel) return;
+    goldLabel->setText(QString("Party Gold: %1").arg(gameStateManager::instance()->getPartyGold()));
+}
+
+// --- Diviners: look up a REAL named target in the game data and reveal its
+// actual location/status. Returns an empty string when the name matches nothing.
+// All three use the search field (targeted) and replace the old random/hardcoded
+// behaviour.
+
+// Character: scan data/characters/*.json for a matching Name.
+QString SeerDialog::divineCharacter(const QString& term) const
+{
+    QDir charDir("data/characters/");
+    const auto files = charDir.entryList(QStringList() << "*.json", QDir::Files);
+    for (int pass = 0; pass < 2; ++pass) {
+        for (const auto& fn : files) {
+            QFile file(charDir.absoluteFilePath(fn));
+            if (!file.open(QIODevice::ReadOnly)) continue;
+            const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+            file.close();
+            if (!doc.isObject()) continue;
+            const QVariantMap c = doc.toVariant().toMap();
+            const QString name = c.value("Name").toString();
+            const bool exact = name.compare(term, Qt::CaseInsensitive) == 0;
+            const bool substr = name.contains(term, Qt::CaseInsensitive);
+            if ((pass == 0 && !exact) || (pass == 1 && !substr)) continue;
+
+            const QString level = QString::number(c.value("Level").toInt());
+            const QVariantMap guilds = c.value("GuildLevels").toMap();
+            QStringList guildList;
+            for (auto it = guilds.constBegin(); it != guilds.constEnd(); ++it)
+                if (it.value().toInt() > 0) guildList << it.key();
+            const QString guild = guildList.isEmpty() ? "None" : guildList.join(", ");
+            const bool alive = c.value("isAlive", true).toBool();
+            const QString status = alive ? "Living" : "Deceased (ghost)";
+            const int dx = c.value("DungeonX", 0).toInt();
+            const int dy = c.value("DungeonY", 0).toInt();
+            const int dlevel = c.value("DungeonLevel", 0).toInt();
+            const bool inCity = c.value("inCity", false).toBool();
+            QString loc;
+            if (inCity) loc = "the city gates";
+            else if (dlevel > 0) loc = QString("Floor %1, [%2, %3]").arg(dlevel).arg(dx).arg(dy);
+            else loc = "unknown";
+
+            return QString(
+                "<b>%1</b><br/>"
+                "Status: %2<br/>"
+                "Level: %3 &nbsp; Guilds: %4<br/>"
+                "Location: %5")
+                .arg(name, status, level, guild, loc);
+        }
+    }
+    return {};
+}
+
+// Monster: look the name up in the monster data; reveal the floor it is found
+// on (levelFound). No hardcoded placeholders.
+QString SeerDialog::divineMonster(const QString& term) const
+{
+    const auto monsters = gameStateManager::instance()->getMonsterData();
+    for (int pass = 0; pass < 2; ++pass) {
+        for (const auto& m : monsters) {
+            const QString name = m.value("name").toString();
+            const bool exact = name.compare(term, Qt::CaseInsensitive) == 0;
+            const bool substr = name.contains(term, Qt::CaseInsensitive);
+            if ((pass == 0 && !exact) || (pass == 1 && !substr)) continue;
+            const int floor = m.value("levelFound", m.value("level", 0)).toInt();
+            const int mlevel = m.value("level", floor).toInt();
+            return QString("The Seer finds <b>%1</b> on <b>Floor %2</b> (encounter level %3).")
+                .arg(name).arg(floor).arg(mlevel);
+        }
+    }
+    return {};
+}
+
+// Item: placed items carry an exact tile; otherwise check whether it is a known
+// item (exists / obtainable).
+QString SeerDialog::divineItem(const QString& term) const
+{
+    gameStateManager* gsm = gameStateManager::instance();
+    // 1. Placed items — exact location.
+    for (int pass = 0; pass < 2; ++pass) {
+        for (const auto& pi : gsm->getPlacedItems()) {
+            const bool exact = pi.itemName.compare(term, Qt::CaseInsensitive) == 0;
+            const bool substr = pi.itemName.contains(term, Qt::CaseInsensitive);
+            if ((pass == 0 && !exact) || (pass == 1 && !substr)) continue;
+            return QString("The Seer pins <b>%1</b> to <b>Floor %2, Tile [%3, %4]</b>.")
+                .arg(pi.itemName).arg(pi.level).arg(pi.x).arg(pi.y);
+        }
+    }
+    // 2. Catalog — exists / obtainable.
+    for (int pass = 0; pass < 2; ++pass) {
+        for (const auto& item : gsm->itemData()) {
+            const QString name = item.value("name").toString();
+            const bool exact = name.compare(term, Qt::CaseInsensitive) == 0;
+            const bool substr = name.contains(term, Qt::CaseInsensitive);
+            if ((pass == 0 && !exact) || (pass == 1 && !substr)) continue;
+            return QString("<b>%1</b> exists in the world — available at the General Store and in dungeon treasure.")
+                .arg(name);
+        }
+    }
+    return {};
 }
 
 SeerDialog::SeerDialog(QWidget *parent)
@@ -61,7 +162,7 @@ SeerDialog::SeerDialog(QWidget *parent)
     setWindowTitle("The Seer");
     applyCityDialogSize(this);
     // --- Widgets ---
-    welcomeLabel = new QLabel("Welcome to the City Seer!", this);
+    welcomeLabel = new QLabel("Welcome to the City Seer! Enter a name, then choose a target.", this);
     welcomeLabel->setObjectName("welcomeLabel"); // Assign ID for CSS targeting
     welcomeLabel->setAlignment(Qt::AlignCenter);
     characterButton = new QPushButton("Character", this);
@@ -70,8 +171,13 @@ SeerDialog::SeerDialog(QWidget *parent)
     exitButton = new QPushButton("Exit", this);
     // Define and initialize the search field
     searchLineEdit = new QLineEdit(this);
-    searchLineEdit->setPlaceholderText("Enter item name to search for...");
+    searchLineEdit->setPlaceholderText("Enter the name to divine...");
     searchLineEdit->setObjectName("searchField");
+    // Live party-gold readout (refreshed before/after each divination)
+    goldLabel = new QLabel(this);
+    goldLabel->setObjectName("goldLabel");
+    goldLabel->setAlignment(Qt::AlignRight);
+    refreshGoldLabel();
     // --- Layouts ---
     buttonLayout = new QHBoxLayout();
     buttonLayout->addWidget(characterButton);
@@ -80,6 +186,7 @@ SeerDialog::SeerDialog(QWidget *parent)
     mainLayout = new QVBoxLayout(this);
     mainLayout->addWidget(welcomeLabel);
     mainLayout->addWidget(searchLineEdit);
+    mainLayout->addWidget(goldLabel, 0, Qt::AlignRight);
     mainLayout->addLayout(buttonLayout);
     mainLayout->addStretch(); // Pushes buttons to the top
     mainLayout->addWidget(exitButton, 0, Qt::AlignRight); // Align exit button to the bottom right
@@ -94,153 +201,41 @@ SeerDialog::SeerDialog(QWidget *parent)
 
 void SeerDialog::on_characterButton_clicked()
 {
-    if (!checkAndDeductSeerCost("monsters")) {
-        return;
-    }
-    // 1. Access the character save directory
-    QDir charDir("data/characters/");
-    QStringList files = charDir.entryList(QStringList() << "*.json", QDir::Files);
-
-    if (files.isEmpty()) {
-        QMessageBox::information(this, "The Seer", "The archives are empty. No souls reside in this realm yet.");
-        return;
-    }
-    // 2. Determine success (60% chance)
-    int randomChance = QRandomGenerator::global()->bounded(100);
-    if (randomChance < 60) {
-        // 3. Pick a random character file
-        int randomIndex = QRandomGenerator::global()->bounded(files.size());
-        QFile file(charDir.absoluteFilePath(files.at(randomIndex)));
-        QString name, level, guild, dX, dY, dLevel;
-        bool isAlive = true; // Default to true
-        // 4. Parse the save
-        if (file.open(QIODevice::ReadOnly)) {
-            QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
-            file.close();
-            if (doc.isNull() || !doc.isObject()) return;
-            QVariantMap c = doc.toVariant().toMap();
-            name   = c.value("Name").toString();
-            level  = QString::number(c.value("Level").toInt());
-            // A character can belong to several guilds; show them all.
-            QStringList guildNames;
-            const QVariantMap guilds = c.value("GuildLevels").toMap();
-            for (auto it = guilds.constBegin(); it != guilds.constEnd(); ++it) {
-                if (it.value().toInt() > 0) guildNames << it.key();
-            }
-            guild  = guildNames.isEmpty() ? QString("None") : guildNames.join(", ");
-            dX     = QString::number(c.value("DungeonX").toInt());
-            dY     = QString::number(c.value("DungeonY").toInt());
-            dLevel = QString::number(c.value("DungeonLevel").toInt());
-            isAlive = c.value("isAlive", true).toBool();
-        }
-        // 5. Build the vision description based on status
-        QString statusText = isAlive ? "<b style='color:green;'>Living</b>" : "<b style='color:red;'>Deceased (Ghost)</b>";
-        QString intro = isAlive ? "The mists part! You see a vision of a fellow explorer:" 
-                                : "The mists turn cold... You see the spirit of a fallen adventurer:";
-
-        if (!name.isEmpty()) {
-            QString message = QString(
-                "%1\n\n"
-                "**Name:** %2\n"
-                "**Status:** %3\n"
-                "**Rank:** Level %4 %5\n"
-                "**Location:** Floor %6, Position [%7, %8]"
-            ).arg(intro, name, statusText, level, guild, dLevel, dX, dY);
-
-            QMessageBox::information(this, "Seer Insight", message);
-        } else {
-            QMessageBox::warning(this, "Seer Insight", "The vision is too clouded to discern a name.");
-        }
-    } else {
-        QMessageBox::information(this, "Seer Option", "The mists remain thick. No notable characters appear in the glass.");
-    }
+    refreshGoldLabel();
+    const QString term = searchLineEdit->text().trimmed();
+    if (term.isEmpty()) { QMessageBox::warning(this, "The Seer", "Enter a character name to divine."); return; }
+    const QString info = divineCharacter(term);
+    if (info.isEmpty()) { QMessageBox::information(this, "The Seer", QString("The Seer finds no character named '%1'.").arg(term)); return; }
+    if (!paySeer(50)) return;
+    refreshGoldLabel();
+    QMessageBox::information(this, "Seer Insight", info);
 }
 
 void SeerDialog::on_monsterButton_clicked()
 {
-    if (!checkAndDeductSeerCost("monsters")) {
-        return;
-    }
-    // Implementation from the previous step (40% chance)
-    int randomChance = QRandomGenerator::global()->bounded(100);
-    int successThreshold = 40; // 40% chance of success
-    if (randomChance < successThreshold) {
-        // Success: The monster is found.
-        QString monsterName = "Gargoyle";
-        QString location = "Old Watchtower (x=15, y=42)";
-        QString message = QString("Success! You found a **%1**.\nIt's located at the **%2**.").arg(monsterName, location);
-
-        QMessageBox::information(this, "Seer Option - Monster Found!", message);
-    } else {
-        // Failure: The monster is not found this time.
-        QMessageBox::information(this, "Seer Option - Search Failed", "The city's shadows are thick. You couldn't locate a monster this time.");
-    }
+    refreshGoldLabel();
+    const QString term = searchLineEdit->text().trimmed();
+    if (term.isEmpty()) { QMessageBox::warning(this, "The Seer", "Enter a monster name to divine."); return; }
+    const QString info = divineMonster(term);
+    if (info.isEmpty()) { QMessageBox::information(this, "The Seer", QString("The Seer finds no monster named '%1'.").arg(term)); return; }
+    if (!paySeer(50)) return;
+    refreshGoldLabel();
+    QMessageBox::information(this, "Seer Insight", info);
 }
 
 void SeerDialog::on_itemButton_clicked()
 {
-    if (!checkAndDeductSeerCost("items")) {
-        return;
-    }
-
-    gameStateManager* gsm = gameStateManager::instance();
-    QString searchTerm = searchLineEdit->text().trimmed();
-    if (searchTerm.isEmpty()) {
-        QMessageBox::warning(this, "Input Required", "Please enter the name of the item you seek.");
-        return;
-    }
-    // 1. Calculate Costs First
-    int playerDepth = gsm->getGameValue("DungeonLevel").toInt();
-    if (playerDepth < 1) playerDepth = 1;
-    qulonglong totalCost = 500 + (static_cast<qulonglong>(playerDepth) * 150);
-    int partyGold = gsm->getPartyGold();
-    // 2. Gold Validation
-    if (partyGold < static_cast<int>(totalCost)) {
-        QMessageBox::warning(this, "Insufficient Gold", 
-            QString("The Seer demands %1 gold to attempt a vision. You only have %2.")
-            .arg(totalCost).arg(partyGold));
-        return;
-    }
-    // 3. MANDATORY DEDUCTION: The Seer takes the gold for the effort
-    gsm->spendPartyGold(static_cast<int>(totalCost));
-    // 4. Search for the item in the physical world (m_placedItems)
-    const QList<gameStateManager::PlacedItem> placedItems = gsm->getPlacedItems();
-    gameStateManager::PlacedItem foundItem;
-    bool itemExists = false;
-    for (const gameStateManager::PlacedItem& item : placedItems) {
-        if (item.itemName.contains(searchTerm, Qt::CaseInsensitive)) {
-            foundItem = item;
-            itemExists = true;
-            break; 
-        }
-    }
-    // 5. Item Not Found Result (Gold is already gone)
-    if (!itemExists) {
-        QMessageBox::information(this, "Seer Vision", 
-            QString("The Seer peers into the world and finds nothing. Your %1 gold is spent.").arg(totalCost));
-        return;
-    }
-    // 6. Rolling for Vision Quality (Success vs. Vague)
-    int roll = QRandomGenerator::global()->bounded(100);
-    int fullSuccessThreshold = 40;   
-    int vagueThreshold = 75;         
-    if (roll < fullSuccessThreshold) {
-        // Full Success: Level and exact Tile
-        QMessageBox::information(this, "Vision Success", 
-            QString("**Item:** %1\n**Location:** Floor %2, Tile [%3, %4]")
-            .arg(foundItem.itemName).arg(foundItem.level).arg(foundItem.x).arg(foundItem.y));
-    } 
-    else if (roll < vagueThreshold) {
-        // Vague Result: Level (Z) only
-        QMessageBox::warning(this, "Vague Vision", 
-            QString("The Seer senses the %1, but the vision is blurred.\n\n"
-                    "**Result:** It is somewhere on **Floor %2**.")
-            .arg(foundItem.itemName).arg(foundItem.level));
-    } 
-    else {
-        // Total Failure
-        QMessageBox::critical(this, "Vision Failed", "The mists refuse to part. You learned nothing.");
-    }
+    refreshGoldLabel();
+    const QString term = searchLineEdit->text().trimmed();
+    if (term.isEmpty()) { QMessageBox::warning(this, "The Seer", "Enter an item name to divine."); return; }
+    const QString info = divineItem(term);
+    if (info.isEmpty()) { QMessageBox::information(this, "The Seer", QString("The Seer finds no item named '%1'.").arg(term)); return; }
+    int depth = gameStateManager::instance()->getGameValue("DungeonLevel").toInt();
+    if (depth < 1) depth = 1;
+    const int cost = 500 + depth * 150;
+    if (!paySeer(cost)) return;
+    refreshGoldLabel();
+    QMessageBox::information(this, "Seer Insight", info);
 }
 
 void SeerDialog::on_exitButton_clicked()
