@@ -1,4 +1,4 @@
-#ifndef GAMEMENU_H
-#define GAMEMENU_H
+#ifndef BLACKLANDS_H
+#define BLACKLANDS_H
 
-#endif // GAMEMENU_H
+#endif // BLACKLANDS_H

@@ -38,9 +38,9 @@ namespace GameConstants {
     static constexpr int FONT_CHAR_HEIGHT = 42;
     
     // --- Add these for the Registry ---
-    const QString CAT_RACES = "Races";
-    const QString CAT_GUILDS = "Guilds";
-    const QString CAT_MASTERS = "GuildMasters";
+    inline const QString CAT_RACES = "Races";
+    inline const QString CAT_GUILDS = "Guilds";
+    inline const QString CAT_MASTERS = "GuildMasters";
 
     // --- Race Stat Types ---
     struct RaceStat 
@@ -108,12 +108,12 @@ namespace GameConstants {
     const int SKILL_POINTS_PER_LEVEL = 3; // skill points awarded per level-up
 
     // Character Options
-    const QStringList STAT_NAMES = {"Strength", "Intelligence", "Wisdom", "Constitution", "Charisma", "Dexterity"};
-    const QStringList ALIGNMENT_NAMES = {"Good", "Neutral", "Evil"};
-    const QStringList SEX_OPTIONS = {"Male", "Female"};
+    inline const QStringList STAT_NAMES = {"Strength", "Intelligence", "Wisdom", "Constitution", "Charisma", "Dexterity"};
+    inline const QStringList ALIGNMENT_NAMES = {"Good", "Neutral", "Evil"};
+    inline const QStringList SEX_OPTIONS = {"Male", "Female"};
     
     // Guild Data
-    const QStringList GUILD_NAMES = {
+    inline const QStringList GUILD_NAMES = {
         "Nomad", "Paladin", "Warrior", "Villain", "Seeker", 
         "Thief", "Scavenger", "Mage", "Sorcerer", "Wizard", "Healer", "Ninja"
     };
@@ -125,9 +125,9 @@ namespace GameConstants {
         };
     }
     // Library Dialog
-    const QString CATEGORY_MAGIC = "Magic Books";
-    const QString CATEGORY_MONSTERS = "Creatures";
-    const QString CATEGORY_ITEMS = "Items";
+    inline const QString CATEGORY_MAGIC = "Magic Books";
+    inline const QString CATEGORY_MONSTERS = "Creatures";
+    inline const QString CATEGORY_ITEMS = "Items";
 
 }
 Q_DECLARE_OPERATORS_FOR_FLAGS(GameConstants::EntityStatuses)
