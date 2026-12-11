@@ -1,4 +1,5 @@
 #include "CharacterSheetDialog.h"
+#include "core/CityDialogSize.h"
 #include "src/core/game_resources.h"
 #include "gameStateManager.h"
 #include "character.h"
@@ -25,7 +26,7 @@ CharacterSheetDialog::~CharacterSheetDialog() = default;
 
 void CharacterSheetDialog::setupUi() {
     setWindowTitle(tr("Character Sheet"));
-    setMinimumSize(500, 600);
+    applyCityDialogSize(this);
 
     auto *mainLayout = new QVBoxLayout(this);
 

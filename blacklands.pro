@@ -50,6 +50,7 @@ SOURCES += \
     src/hall_of_records/hallofrecordsdialog.cpp \
     src/create_character/createcharacterdialog.cpp \
     src/character_dialog/CharacterDialog.cpp \
+    src/character_dialog/CharacterSheetDialog.cpp \
     src/library_dialog/library_dialog.cpp \
     src/fontManager.cpp \
     src/automap/automap_dialog.cpp \
@@ -190,6 +191,7 @@ HEADERS += \
     src/hall_of_records/hallofrecordsdialog.h \
     src/create_character/createcharacterdialog.h \
     src/character_dialog/CharacterDialog.h \
+    src/character_dialog/CharacterSheetDialog.h \
     src/library_dialog/library_dialog.h \
     src/automap/automap_dialog.h \
     src/game_controller/game_controller.h \
