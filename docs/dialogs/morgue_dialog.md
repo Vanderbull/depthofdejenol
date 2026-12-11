@@ -1,63 +1,107 @@
 # `MorgueDialog`
 
-`src/morgue_dialog/MorgueDialog.cpp` (201 lines) — the morgue. Three services over dead
-character save files in `data/characters/`: Hire Rescuers (pay to move a body to the city
-gates), Grab Body (move the body + revive/load the character), and Raise Character
-(resurrect the active body-in-city character for a fee). Costs scale with level/depth via `GoldSinks`.
+`src/morgue_dialog/MorgueDialog.cpp` — the morgue. Services over dead character
+save files in `data/characters/`: **Hire Rescuers** and **Grab Body** (both fetch
+a body from the dungeon to the city gates, still dead — a coordinate-based NPC
+rescuer dispatch), and **Raise Character** (resurrect an in-city body and add it
+to the party). Costs scale with level/depth via `GoldSinks`.
 
 ## Purpose
-Recover and resurrect the dead: hire rescuers to bring a body home, grab/revive it into play,
-or raise a body that is already in the city.
+
+Recover the dead (fetch a body + gear home via an NPC rescuer dispatched to its
+recorded coordinates) and resurrect them into the party (Raise). Fetch never
+revives; Raise is the only action that revives and adds to the party.
 
 ## State
-- Widgets: welcome label, a 2×2 button grid (Hire Rescuers / Grab Body / Raise Character), Exit.
-- No long-lived state; each action re-scans `data/characters/*.json` via `fetchDeadCharacterData()`.
+
+- Widgets: welcome label, a button grid (Hire Rescuers / Grab Body / Raise
+  Character), Exit.
+- No long-lived state; each action re-scans `data/characters/*.json` via
+  `fetchDeadCharacterData()`.
 
 ## Data sources
-- Dead characters: `data/characters/*.json` parsed for `inCity`, `DungeonLevel`, `isAlive`.
-- Gold: `gsm->getPC()[0].gold` (for the rescue fee check), `gsm->getPartyGold()` (for raising).
-- Rates: `GoldSinks::rescueCost(level)`, `GoldSinks::resurrectionCost(level, bodyInDungeon)` (inverted here: `!bodyInCity`).
-- File ops: `moveBodyToCityInFile` (set inCity/isAlive/level/position, fix HP), `updateCharacterFile` (alias), `gsm->loadCharacterFromFile(name)`, `gsm->updateCharacterGold(0, cost, false)`, `gsm->isActiveCharacterInCity()`.
+
+- Dead characters: `data/characters/*.json` parsed for `inCity`, `DungeonLevel`,
+  `DungeonX`, `DungeonY`, `isAlive`.
+- Gold: `gsm->getPartyGold()` (for both the rescue fee and the raise fee).
+- Rates: `GoldSinks::rescueCost(level)` (fetch), `GoldSinks::resurrectionCost(
+  level, bodyInDungeon)` via `raiseCost(level, bodyInCity)`.
+- File ops: `moveBodyToCityInFile` (set inCity/isAlive false/position, HP 0 —
+  keeps the body DEAD), `gsm->resurrectCharacterToParty(name)` (raise: revive +
+  append to party, preserving living members).
 
 ## UI layout
-Min width 450. "Morgue Services" label; 2×2 grid (Hire Rescuers, Grab Body, Raise Character spanning 2);
-Exit (right).
+
+Min width 450. "Morgue Services" label; button grid (Hire Rescuers, Grab Body,
+Raise Character spanning 2); Exit (right).
 
 ## Method table
+
 | Method | Responsibility |
 |---|---|
 | ctor | `setupUi`. |
-| `setupUi` | Build the label/grid/buttons; wire the 3 actions to `onActionClicked` and Exit to `close`. |
-| `fetchDeadCharacterData()` | Scan `data/characters/*.json`; for each, read `inCity`, `DungeonLevel`, `isAlive`; collect those with `isAlive == false` as `DeadCharacterInfo{fileName, inCity, dungeonLevel}`. |
-| `moveBodyToCityInFile(fileName)` | Load the file; set `inCity=true`, `isAlive=true`, `DungeonLevel=0`, `DungeonX=17`, `DungeonY=12`; ensure `MaxHP>0` (else 10) and `HP>0` (else MaxHP); write indented JSON back. |
+| `setupUi` | Build the label/grid/buttons; wire Hire/Grab/Raise to `onActionClicked` and Exit to `close`. |
+| `fetchDeadCharacterData()` | Scan `data/characters/*.json`; read `inCity`, `DungeonLevel`, `DungeonX`, `DungeonY`, `isAlive`; collect those with `isAlive == false` as `DeadCharacterInfo{fileName, inCity, dungeonLevel, dungeonX, dungeonY}`. |
+| `moveBodyToCityInFile(fileName)` | Load the file; set `inCity=true`, `isAlive=false`, `HP=0`, `DungeonLevel=0`, `DungeonX=17`, `DungeonY=12`; write indented JSON back. Body stays dead (fetch is recovery, not resurrection). |
 | `updateCharacterFile(fileName)` | Alias of `moveBodyToCityInFile`. |
 | `calculateRescueCost(level)` | `GoldSinks::rescueCost(level)`. |
 | `raiseCost(characterLevel, bodyInCity)` | `GoldSinks::resurrectionCost(level, !bodyInCity)`. |
-| `onActionClicked()` | `sender()` button → action; gather the dead list (if empty → "No dead heroes"); prompt-select; then: **Hire** — cost = rescueCost(level) + 500 if not in city; check `getPC()[0].gold`; confirm; `updateCharacterGold(0, cost, false)`; move body to city; confirm. **Grab Body** — move body to city, then `loadCharacterFromFile(nameWithoutExt)`; confirm. **Raise** — require the selected file equals the active character's (`active + ".json"`) and that the character is in city; fee = `raiseCost(level, true)`; check party gold; confirm; spend; `updateCharacterFile` + `loadCharacterFromFile`; confirm. |
+| `onActionClicked()` | `sender()` button → action; gather the dead list (empty → "No dead heroes"); prompt-select; then: **Hire/Grab (fetch)** — build the body's location string (`Floor L at (X, Y)` or `the city gates`); cost = rescueCost(depth) + 500 if not in city; check party gold; confirm *"Hire an NPC rescuer and dispatch to <loc> to retrieve <name> and gear?"*; spend; `moveBodyToCityInFile`; confirm *"NPC rescuer retrieved <name> and gear from <loc>; body at the city gates (still dead)."* **Raise** — require the body `inCity` and the player in town; fee = raiseCost(level, true) (in-city); check party gold; confirm; spend; `resurrectCharacterToParty(nameWithoutExt)`; confirm. |
 
 ## Data flow
-- Read: character files (dead scan) → select.
-- Hire: check PC gold → `updateCharacterGold(0, cost, false)` → rewrite the file (inCity/revive/position).
-- Grab: rewrite file → `loadCharacterFromFile`.
-- Raise: require active + in-city → spend party gold → rewrite file → `loadCharacterFromFile`.
 
-## Signals / slots
-Three buttons → `onActionClicked` (dispatches on `sender()->text()`); Exit → close.
+- Read: character files (dead scan, incl. coords) → select.
+- Fetch: check party gold → confirm (coordinate dispatch shown) → spend →
+  rewrite file (inCity, still dead, moved to gates). Gear is retained in the
+  file, so the fetch recovers body + gear.
+- Raise: require in-city + in town → spend → `resurrectCharacterToParty`
+  (revive + append, preserving living members).
+
+## Coordinate-based rescuer dispatch (fetch)
+
+1. The body's location is read from its file: `DungeonLevel`/`DungeonX`/
+   `DungeonY` (the death marker — `setDead` leaves them as the recovery point),
+   or the city gates if already in town (`inCity`).
+2. The confirm dialog shows the exact target, e.g. *"Hire an NPC rescuer and
+   dispatch to Floor 7 at (12, 4) to retrieve <name> and gear?"*, plus cost.
+3. Cost = `GoldSinks::rescueCost(depth)` (depth-based) + a flat 500 dungeon
+   retrieval surcharge when the body is still in the dungeon.
+4. On confirm the gold is spent and the body is moved to the city gates
+   (`inCity=true`, `isAlive=false`, `HP=0`, coords reset to the gates). The body
+   stays dead.
+
+## Gear recovery
+
+A dead character's `Inventory` and `Equipped` are retained in the body file
+(`setDead` does not clear them), so fetching the body also recovers its gear.
+The body is raised separately via **Raise Character**, which revives it and
+appends it to the party (living members preserved).
 
 ## Error handling / edge cases
+
 - No dead characters → info and return.
-- Hire: needs PC gold (`getPC()[0].gold`); +500 if the body is still in the dungeon; a failed file rewrite is not explicitly checked after the gold deduction in the Hire path (it checks the move return but still reports success wording only on true — the gold is already spent).
-- Grab: a failed rewrite shows a critical error.
-- Raise: requires the selected hero to be the active character and in city, else a specific warning; checks party gold before charging; on success reloads.
-- `moveBodyToCityInFile` fixes zero HP/MaxHP so a revived character doesn't load as dead.
-- File name handling strips `.json` before `loadCharacterFromFile`.
+- Fetch: insufficient party gold → funds warning, no charge; a failed file
+  rewrite is not explicitly checked after the gold deduction (gold already
+  spent) — the success message only shows on true.
+- Raise: requires the body fetched (`inCity`) and the player in town, else a
+  specific warning; checks party gold before charging; on success revives and
+  appends.
+- Bodies already in the city are retrieved from the city gates (no dungeon
+  surcharge).
+- File name handling strips `.json` before `resurrectCharacterToParty`.
 
 ## Integration
+
 - Reads/writes the same `data/characters/*.json` the Create/Load/Seer flows use.
-- Delegates cost math to `GoldSinks` (rescue + resurrection, in-city vs dungeon rates).
-- Uses `gsm->loadCharacterFromFile` / `updateCharacterGold` / `isActiveCharacterInCity`.
+- Delegates cost math to `GoldSinks` (rescue + resurrection, in-city vs dungeon).
+- Raise reuses `gsm->resurrectCharacterToParty` (append, not replace — preserves
+  living members).
 
 ## Verification
-- `make` + `make check`.
-- Manual: with a dead character file, Hire (moves to city, cost +500 if in dungeon), Grab (revives and loads), Raise (requires active+in-city, charges the in-city rate, reloads).
-- Regression: Hire/Grab must not leave a zero-HP file; Raise must refuse a non-active or out-of-city body.
+
+- `make` (compile). Functional (fetch/raise) is verified by player playtest.
+- Manual: with a dead character file carrying dungeon coords, Hire/Grab dispatches
+  the rescuer to `Floor L (X,Y)`, charges depth cost + 500, moves the body to the
+  city gates still dead with gear intact; Raise (in city, in town) revives and
+  appends to the party. Regression: fetch must leave the body dead; Raise must
+  refuse an out-of-city body and must not drop living party members.

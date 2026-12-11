@@ -13,6 +13,8 @@ struct DeadCharacterInfo {
     QString fileName;
     bool inCity;
     int dungeonLevel;
+    int dungeonX = 0;
+    int dungeonY = 0;
 };
 
 class MorgueDialog : public QDialog

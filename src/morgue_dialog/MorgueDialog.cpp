@@ -66,6 +66,8 @@ QList<DeadCharacterInfo> MorgueDialog::fetchDeadCharacterData() const
         DeadCharacterInfo info = {fileName, false, 0};
         info.inCity = c.value("inCity", false).toBool();
         info.dungeonLevel = c.value("DungeonLevel").toInt();
+        info.dungeonX = c.value("DungeonX", 0).toInt();
+        info.dungeonY = c.value("DungeonY", 0).toInt();
 
         if (!c.value("isAlive", true).toBool()) deadList.append(info);
     }
@@ -135,19 +137,34 @@ void MorgueDialog::onActionClicked()
     for (const auto& info : deadChars) if (info.fileName == selected) { currentInfo = info; break; }
 
     if (action == tr("Hire Rescuers") || action == tr("Grab Body")) {
-        // Fetch the body from the dungeon to the city gates (still dead).
+        // Coordinate-based rescuer dispatch: hire an NPC rescuer and send them
+        // to the body's recorded dungeon coordinates to retrieve the body and
+        // its gear. Cost scales with body depth (GoldSinks); the coords are the
+        // retrieval target and are shown to the player.
+        QString nameOnly = selected;
+        if (nameOnly.endsWith(".json")) nameOnly.chop(5);
+        const QString location = currentInfo.inCity
+            ? tr("the city gates")
+            : tr("Floor %1 at (%2, %3)").arg(currentInfo.dungeonLevel)
+                                          .arg(currentInfo.dungeonX)
+                                          .arg(currentInfo.dungeonY);
         int cost = calculateRescueCost(currentInfo.dungeonLevel);
         if (!currentInfo.inCity) cost += 500;
         if (gsm->getPartyGold() < cost) {
             QMessageBox::warning(this, tr("Funds"), tr("Rescue requires %1 gold.").arg(cost));
             return;
         }
-        if (QMessageBox::Yes == QMessageBox::question(this, tr("Hire"),
-                tr("Pay %1 to fetch %2 from the dungeon?").arg(cost).arg(selected))) {
+        const QString prompt = currentInfo.inCity
+            ? tr("Retrieve %1 and gear from %2? Cost %3 gold.")
+                  .arg(nameOnly).arg(location).arg(cost)
+            : tr("Hire an NPC rescuer and dispatch to %1 to retrieve %2 and gear? Cost %3 gold.")
+                  .arg(location).arg(nameOnly).arg(cost);
+        if (QMessageBox::Yes == QMessageBox::question(this, tr("Hire"), prompt)) {
             gsm->spendPartyGold(cost);
             if (moveBodyToCityInFile(selected)) {
                 QMessageBox::information(this, tr("Success"),
-                    tr("%1's body is now at the city gates (still dead).").arg(selected));
+                    tr("NPC rescuer retrieved %1 and gear from %2; body is at the city gates (still dead).")
+                        .arg(nameOnly).arg(location));
             }
         }
     }
