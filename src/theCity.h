@@ -75,11 +75,10 @@ private slots:
     void handleChatReceived(QString from, QString message);
 
 private:
-    QMediaPlayer *m_cityPlayer;
-    QAudioOutput *m_cityAudioOutput;
     void playCityAudio();
     void stopCityAudio();
-    bool m_cityAudioPlaying = false; // Prevent restarting city ambience on every location click
+    void showEvent(QShowEvent *event) override;
+    void hideEvent(QHideEvent *event) override;
     // Scaling members
     float m_scaleFactor;
     void setupScaleFactor();

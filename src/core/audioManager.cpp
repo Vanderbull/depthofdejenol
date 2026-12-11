@@ -16,10 +16,35 @@ audioManager::audioManager(QObject* parent) : QObject(parent) {
 }
 
 void audioManager::playMusic(const QString& trackName) {
-    // trackName example: "qrc:/assets/music/main_theme.mp3"
+    // "No Music" checked: never start a track.
+    if (m_musicMuted) {
+        stopMusic();
+        return;
+    }
+    // Single-song guard: if this exact track is already playing, do nothing
+    // (prevents restarting ambience on every location click / show).
+    if (m_currentMusicTrack == trackName
+        && m_musicPlayer->playbackState() != QMediaPlayer::StoppedState) {
+        return;
+    }
+    m_currentMusicTrack = trackName;
     m_musicPlayer->setSource(QUrl(trackName));
     m_musicPlayer->setLoops(QMediaPlayer::Infinite);
     m_musicPlayer->play();
+}
+
+void audioManager::stopMusic() {
+    m_currentMusicTrack.clear();
+    if (m_musicPlayer->playbackState() != QMediaPlayer::StoppedState) {
+        m_musicPlayer->stop();
+    }
+}
+
+void audioManager::setMusicMuted(bool muted) {
+    m_musicMuted = muted;
+    if (muted) {
+        stopMusic();
+    }
 }
 
 void audioManager::playSound(const QString& effectName) {
@@ -48,10 +73,8 @@ void audioManager::setSfxVolume(float volume) {
     }
 }
 void audioManager::stopAllAudio() {
-    // 1. Stop the Background Music
-    if (m_musicPlayer->playbackState() != QMediaPlayer::StoppedState) {
-        m_musicPlayer->stop();
-    }
+    // 1. Stop the Background Music (single shared player)
+    stopMusic();
 
     // 2. Stop all cached Sound Effects
     for (QSoundEffect* effect : m_sfxCache.values()) {

@@ -72,14 +72,8 @@ void theCity::processLocation(GameConstants::CityLocation location) {
 theCity::theCity(QWidget *parent) :
     QDialog(parent)
 {
-    // City audio player
-    m_cityPlayer = new QMediaPlayer(this);
-    m_cityAudioOutput = new QAudioOutput(this);
-    m_cityPlayer->setAudioOutput(m_cityAudioOutput);
-    m_cityAudioOutput->setVolume(0.3); // 30% city ambience volume
-
-    // Start city ambience as soon as the city dialog is entered (no click needed)
-    playCityAudio();
+    // City ambience is routed through the single shared music player in the
+    // audioManager (starts on show, stops on hide) — no per-window QMediaPlayer.
 
     // Enable minimize/maximize window controls
     setWindowFlags(Qt::Window | Qt::WindowTitleHint | Qt::WindowSystemMenuHint |
@@ -762,23 +756,25 @@ void theCity::handleLocationClick() {
 }
 
 void theCity::stopCityAudio() {
-    if (!m_cityPlayer) return;
-    m_cityPlayer->stop();
-    m_cityPlayer->disconnect();
-    m_cityAudioPlaying = false;
-    // Ensure no music/sound from the master mux overlaps the newly-entered area
+    // Stop all audio so nothing overlaps the newly-entered area.
     audioManager::instance()->stopAllAudio();
 }
 
+void theCity::showEvent(QShowEvent *event) {
+    QDialog::showEvent(event);
+    // Resume ambience when shown (single shared player; one song at a time).
+    playCityAudio();
+}
+
+void theCity::hideEvent(QHideEvent *event) {
+    QDialog::hideEvent(event);
+    // Stop the ambience when hidden (music only; SFX are one-shot).
+    audioManager::instance()->stopMusic();
+}
+
 void theCity::playCityAudio() {
-    const QString cityTrack = "qrc:/resources/audio/ogg/city.ogg";
-    if (!m_cityAudioPlaying) {
-        m_cityPlayer->setSource(QUrl(cityTrack));
-        m_cityPlayer->setLoops(QMediaPlayer::Infinite);
-        m_cityPlayer->play();
-        m_cityAudioPlaying = true;
-        qDebug() << "City ambience audio started";
-    }
+    // Single shared music player (one song at a time); respects "No Music".
+    audioManager::instance()->playMusic("qrc:/resources/audio/ogg/city.ogg");
 }
 
 theCity::~theCity() {

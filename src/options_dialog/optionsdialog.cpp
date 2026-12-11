@@ -36,11 +36,16 @@ void saveMusicVolume(float volume)
 
 void OptionsDialog::onNoMusicToggled(bool checked)
 {
+    auto *am = audioManager::instance();
     if (checked) {
-        audioManager::instance()->stopAllAudio();
+        // Mute music only (leave SFX to their own slider/checkbox). The single
+        // shared player stops and the menu/city ambience won't restart while muted.
+        am->setMusicMuted(true);
+        am->stopMusic();
         qDebug() << "Music muted. Sound FX slider remains at current level.";
     } else {
-        audioManager::instance()->playMusic("resources/waves/main.wav");
+        am->setMusicMuted(false);
+        am->playMusic("qrc:/resources/audio/ogg/themesc.ogg");
         qDebug() << "Music restored";
     }
 }

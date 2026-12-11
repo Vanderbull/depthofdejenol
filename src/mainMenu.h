@@ -75,9 +75,6 @@ private:
     void scaleFonts();
     void scaleGeometry();
 
-    QMediaPlayer *m_menuPlayer = nullptr;
-    QAudioOutput *m_menuAudioOutput = nullptr;
-    bool m_menuAudioPlaying = false;
     void playMenuAudio();
     void stopMenuAudio();
 

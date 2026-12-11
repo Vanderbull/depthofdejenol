@@ -21,6 +21,9 @@ public:
     void setSfxVolume(float volume);
     float getSfxVolume() const { return m_sfxVolume; }
     void stopAllAudio();
+    void stopMusic();          // Stop background music only (leaves SFX running)
+    void setMusicMuted(bool muted); // "No Music" checkbox state
+    bool isMusicMuted() const { return m_musicMuted; }
 
 private:
     explicit audioManager(QObject* parent = nullptr);
@@ -32,6 +35,8 @@ private:
     QMap<QString, QSoundEffect*> m_sfxCache;
 
     float m_sfxVolume = 0.0f; // 0.0 = muted by default
+    QString m_currentMusicTrack; // Track currently loaded on m_musicPlayer (single-song guard)
+    bool m_musicMuted = false;   // "No Music" checkbox: suppress all music playback
 signals:
     void musicVolumeChanged(float volume);
 };

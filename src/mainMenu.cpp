@@ -66,20 +66,6 @@ GameMenu::GameMenu(QWidget *parent)
     loadBackgroundImage();
     // 4. Initial State
     refreshContinueState();
-    // Menu audio player (mirrors theCity's QMediaPlayer setup)
-    m_menuPlayer = new QMediaPlayer(this);
-    m_menuAudioOutput = new QAudioOutput(this);
-    m_menuPlayer->setAudioOutput(m_menuAudioOutput);
-    if (m_menuAudioOutput) {
-    m_menuAudioOutput->setVolume(audioManager::instance()->getMusicVolume());
-    }
-
-    connect(audioManager::instance(), &audioManager::musicVolumeChanged, this, [this](float vol) {
-    if (m_menuAudioOutput) {
-        m_menuAudioOutput->setVolume(vol);
-    }
-    });
-    //m_menuAudioOutput->setVolume(0.3);
     playMenuAudio();
     scaleGeometry();
     EventManager::instance()->update("GAME_START");
@@ -621,23 +607,13 @@ void GameMenu::onEventTriggered(const GameEvent& event) {
 }
 
 void GameMenu::playMenuAudio() {
-    if (!m_menuPlayer) return;
-    const QString menuTrack = "qrc:/resources/audio/ogg/themesc.ogg";
-    if (m_menuPlayer->source().isEmpty()) {
-        m_menuPlayer->setSource(QUrl(menuTrack));
-    }
-    m_menuPlayer->setLoops(QMediaPlayer::Infinite);
-    if (m_menuAudioOutput) {
-        m_menuAudioOutput->setVolume(audioManager::instance()->getMusicVolume());
-    }
-    m_menuPlayer->play();
-    m_menuAudioPlaying = true;
+    // Route through the single shared music player (enforces one song at a time).
+    audioManager::instance()->playMusic("qrc:/resources/audio/ogg/themesc.ogg");
 }
 
 void GameMenu::stopMenuAudio() {
-    m_menuAudioPlaying = false;
-    if (!m_menuPlayer) return;
-    m_menuPlayer->stop();
+    // Stop music only; SFX are handled separately (noSoundFx / SFX slider).
+    audioManager::instance()->stopMusic();
 }
 
 void GameMenu::closeEvent(QCloseEvent *event) {
