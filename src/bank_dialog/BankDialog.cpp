@@ -1,4 +1,5 @@
 #include "BankDialog.h"
+#include "core/CityDialogSize.h"
 #include "TradeDialog.h"
 #include "src/items/ItemDatabase.h"
 #include <QGridLayout>
@@ -52,7 +53,7 @@ BankDialog::BankDialog(QWidget *parent) :
 void BankDialog::setupUi()
 {
     setWindowTitle("Bank Deposit/Withdrawal");
-    setMinimumSize(700, 520);
+    applyCityDialogSize(this);
 
     QGridLayout *mainLayout = new QGridLayout(this);
 

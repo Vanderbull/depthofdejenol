@@ -1,4 +1,5 @@
 #include "GuildsDialog.h"
+#include "core/CityDialogSize.h"
 #include "src/core/GoldSinks.h"
 #include "src/library_dialog/library_dialog.h"
 #include "src/spell_casting/SpellBook.h"
@@ -14,7 +15,7 @@ GuildsDialog::GuildsDialog(QWidget *parent)
     : QDialog(parent)
 {
     setWindowTitle("Guilds");
-    setFixedSize(820, 720);
+    applyCityDialogSize(this);
     // --- Left Side Widgets ---
     welcomeLabel = new QLabel("<b><font color='blue' size='4'>Welcome to the Sorcerer's guild!</font></b>");
     welcomeLabel->setAlignment(Qt::AlignCenter);

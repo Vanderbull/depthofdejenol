@@ -1,4 +1,5 @@
 #include "ConfinementDialog.h"
+#include "core/CityDialogSize.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QGroupBox>
@@ -21,7 +22,7 @@ ConfinementAndHoldingDialog::ConfinementAndHoldingDialog(QWidget *parent)
 void ConfinementAndHoldingDialog::applyThemeAndWindowSettings()
 {
     setWindowTitle("Confinement & Holding");
-    resize(850, 650);
+    applyCityDialogSize(this);
 
     QFont fixedFont = QFontDatabase::systemFont(QFontDatabase::FixedFont);
     fixedFont.setPointSize(10);

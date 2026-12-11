@@ -1,4 +1,5 @@
 #include "JournalDialog.h"
+#include "core/CityDialogSize.h"
 #include "gameStateManager.h"
 #include <QtWidgets>
 #include <QMessageBox>
@@ -18,7 +19,7 @@ JournalDialog::~JournalDialog() = default;
 
 void JournalDialog::setupUi() {
     setWindowTitle(tr("Journal"));
-    setMinimumSize(500, 400);
+    applyCityDialogSize(this);
 
     auto *mainLayout = new QVBoxLayout(this);
 

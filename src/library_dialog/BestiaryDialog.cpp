@@ -1,4 +1,5 @@
 #include "BestiaryDialog.h"
+#include "core/CityDialogSize.h"
 #include "gameStateManager.h"
 #include "character.h"
 #include <QtWidgets>
@@ -194,7 +195,7 @@ QString BestiaryDialog::imagePath(const QVariantMap& entry) {
 
 void BestiaryDialog::setupUi() {
     setWindowTitle(tr("Bestiary"));
-    setMinimumSize(820, 560);
+    applyCityDialogSize(this);
 
     auto *mainLayout = new QVBoxLayout(this);
 

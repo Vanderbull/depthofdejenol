@@ -1,4 +1,5 @@
 #include "TavernDialog.h"
+#include "core/CityDialogSize.h"
 #include "gameStateManager.h"
 #include "src/core/GoldSinks.h"
 #include "character.h"
@@ -21,7 +22,7 @@ TavernDialog::~TavernDialog() = default;
 
 void TavernDialog::setupUi() {
     setWindowTitle(tr("The Tavern"));
-    setMinimumSize(400, 350);
+    applyCityDialogSize(this);
 
     auto *mainLayout = new QVBoxLayout(this);
 

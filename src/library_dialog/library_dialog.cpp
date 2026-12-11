@@ -1,4 +1,5 @@
 #include "library_dialog.h"
+#include "core/CityDialogSize.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QListWidgetItem>
@@ -33,7 +34,7 @@ LibraryDialog::LibraryDialog(QWidget *parent) : QDialog(parent)
 // Sets up the main UI layout
 void LibraryDialog::setupUI() 
 {
-    setFixedSize(650, 500);
+    applyCityDialogSize(this);
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
     // --- Header ---
     headerLabel = new QLabel("Mordor: The Library of Knowledge", this);

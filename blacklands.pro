@@ -340,6 +340,8 @@ check.target = check
 check.depends = first
 check.commands = python3 $$quote($$PWD/tools/check_orphaned_systems.py) && python3 $$quote($$PWD/tools/check_no_arena_symbols.py) && python3 $$quote($$PWD/tools/check_content_coverage.py)
 
+HEADERS += src/core/CityDialogSize.h
+
 # Include QRC resource file
 RESOURCES += resources.qrc
 QMAKE_RESOURCE_FLAGS += --root /

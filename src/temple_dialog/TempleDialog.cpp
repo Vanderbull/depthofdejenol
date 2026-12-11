@@ -1,4 +1,5 @@
 #include "TempleDialog.h"
+#include "core/CityDialogSize.h"
 #include "gameStateManager.h"
 #include "src/core/DeathRecovery.h"
 #include "src/core/SoundEffects.h"
@@ -14,7 +15,7 @@ TempleDialog::TempleDialog(QWidget *parent)
     : QDialog(parent)
 {
     setWindowTitle("Temple - 'Pray you will win'");
-    setMinimumSize(400, 300);
+    applyCityDialogSize(this);
     setupUi();
     refreshStatus();
 }

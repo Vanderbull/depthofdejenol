@@ -411,7 +411,7 @@ void theCity::on_generalStoreButton_clicked() {
     GeneralStore *store = new GeneralStore(nullptr);
     store->setAttribute(Qt::WA_DeleteOnClose);
 
-    store->setWindowFlags(Qt::Dialog | Qt::WindowStaysOnTopHint);
+    store->setWindowFlags(Qt::Window | Qt::WindowStaysOnTopHint);
 
     // When the store closes, reset the title to "The City"
     connect(store, &QDialog::finished, this, [this](){

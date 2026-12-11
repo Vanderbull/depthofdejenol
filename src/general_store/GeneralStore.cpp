@@ -1,4 +1,5 @@
 #include "GeneralStore.h"
+#include "core/CityDialogSize.h"
 #include "src/core/game_resources.h"
 #include "src/core/GoldSinks.h"
 #include "src/items/ItemDatabase.h"
@@ -33,7 +34,7 @@ GeneralStore::GeneralStore(QWidget *parent)
     : QDialog(parent)
 {
     setWindowTitle("General Store");
-    resize(850, 580);
+    applyCityDialogSize(this);
     setupUi();
     setupStyling();
     loadItemsFromCsv("src/general_store/items.csv");

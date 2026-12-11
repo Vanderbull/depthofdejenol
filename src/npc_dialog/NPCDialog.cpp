@@ -1,4 +1,5 @@
 #include "NPCDialog.h"
+#include "core/CityDialogSize.h"
 #include <QtWidgets>
 #include <QMessageBox>
 
@@ -134,7 +135,7 @@ NPCDialog::~NPCDialog() = default;
 
 void NPCDialog::setupUi() {
     setWindowTitle(tr("NPCs"));
-    setMinimumSize(500, 400);
+    applyCityDialogSize(this);
 
     auto *mainLayout = new QVBoxLayout(this);
 

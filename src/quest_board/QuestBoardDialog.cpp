@@ -1,4 +1,5 @@
 #include "QuestBoardDialog.h"
+#include "core/CityDialogSize.h"
 #include "gameStateManager.h"
 #include "character.h"
 #include "src/journal_dialog/JournalDialog.h"
@@ -169,7 +170,7 @@ QuestBoardDialog::~QuestBoardDialog() = default;
 
 void QuestBoardDialog::setupUi() {
     setWindowTitle(tr("Quest Board"));
-    setMinimumSize(500, 400);
+    applyCityDialogSize(this);
 
     auto *mainLayout = new QVBoxLayout(this);
 

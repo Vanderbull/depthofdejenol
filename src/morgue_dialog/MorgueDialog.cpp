@@ -1,4 +1,5 @@
 #include "MorgueDialog.h"
+#include "core/CityDialogSize.h"
 #include "src/core/GoldSinks.h"
 #include "gameStateManager.h"
 #include "src/core/DeathRecovery.h"
@@ -13,6 +14,7 @@
 MorgueDialog::MorgueDialog(QWidget *parent) : QDialog(parent)
 {
     setupUi();
+    applyCityDialogSize(this);
 }
 
 MorgueDialog::~MorgueDialog() = default;

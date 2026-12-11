@@ -1,4 +1,5 @@
 #include "SeerDialog.h"
+#include "core/CityDialogSize.h"
 #include <QMessageBox>
 #include <QRandomGenerator>
 #include <QFile>
@@ -58,8 +59,7 @@ SeerDialog::SeerDialog(QWidget *parent)
         qDebug() << "Style file not found at:" << qssPath;
     }
     setWindowTitle("The Seer");
-    resize(700,400);
-    setMinimumSize(400,300);
+    applyCityDialogSize(this);
     // --- Widgets ---
     welcomeLabel = new QLabel("Welcome to the City Seer!", this);
     welcomeLabel->setObjectName("welcomeLabel"); // Assign ID for CSS targeting

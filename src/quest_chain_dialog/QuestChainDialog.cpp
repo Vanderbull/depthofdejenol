@@ -1,4 +1,5 @@
 #include "QuestChainDialog.h"
+#include "core/CityDialogSize.h"
 #include "src/core/QuestChain.h"
 #include "gameStateManager.h"
 #include "src/core/DungeonLevelState.h"
@@ -15,7 +16,7 @@ QuestChainDialog::~QuestChainDialog() = default;
 
 void QuestChainDialog::setupUi() {
     setWindowTitle(tr("Main Quest"));
-    setMinimumSize(600, 450);
+    applyCityDialogSize(this);
 
     auto *mainLayout = new QVBoxLayout(this);
 

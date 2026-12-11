@@ -1,4 +1,5 @@
 #include "inventorydialog.h"
+#include "core/CityDialogSize.h"
 #include "src/items/ItemDatabase.h"
 #include <QHBoxLayout>
 #include <QVBoxLayout>
@@ -9,7 +10,7 @@
 InventoryDialog::InventoryDialog(QWidget *parent) : QDialog(parent)
 {
     setWindowTitle("Inventory");
-    setFixedSize(700, 500);
+    applyCityDialogSize(this);
     initializeItemData();
     setupUi();
     loadInventoryData();
