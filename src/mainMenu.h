@@ -100,6 +100,9 @@ private:
     DungeonDialog *m_dungeon = nullptr;
     // Last non-menu window to return to on ESC (null if none).
     QWidget *m_lastWindow = nullptr;
+    // True when the dungeon was the most recent zone left to the menu, so
+    // ESC-return prefers the dungeon over the city (dungeon->menu->back).
+    bool m_dungeonLast = false;
 };
 
 #endif // MAINMENU_H

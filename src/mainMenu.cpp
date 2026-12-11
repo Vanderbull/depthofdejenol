@@ -389,6 +389,7 @@ void GameMenu::enterCity() {
     hide();
     m_city->show(); m_city->raise(); m_city->activateWindow(); m_city->setFocus();
     m_lastWindow = m_city;
+    m_dungeonLast = false;
     refreshContinueState();
 }
 
@@ -421,6 +422,7 @@ void GameMenu::onDungeonExitToCity() {
     if (m_city) {
         m_city->showFromOverlay();
         m_lastWindow = m_city;
+        m_dungeonLast = false;
     } else {
         enterCity();
     }
@@ -437,6 +439,7 @@ void GameMenu::onDungeonExitToMenu() {
     if (m_city) m_city->hide();
     this->show(); this->activateWindow(); this->setFocus();
     if (m_dungeon) m_lastWindow = m_dungeon;
+    m_dungeonLast = true;
     refreshContinueState();
 }
 
@@ -459,11 +462,14 @@ void GameMenu::onCityExitToMenu() {
     if (m_city) m_city->hide();
     this->show(); this->activateWindow(); this->setFocus();
     if (m_city) m_lastWindow = m_city;
+    m_dungeonLast = false;
     refreshContinueState();
 }
 
 void GameMenu::showLastWindow() {
-    QWidget *w = m_lastWindow;
+    // Prefer the dungeon when the player most recently left it, so
+    // dungeon->menu->back returns to the dungeon and never the city.
+    QWidget *w = (m_dungeonLast && m_dungeon) ? m_dungeon : m_lastWindow;
     if (!w) return;
     // Hide every OTHER zone window first so a stale city/dungeon can never
     // sit on top of the one we're returning to.
