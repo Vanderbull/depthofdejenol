@@ -16,6 +16,7 @@ TradeDialog::TradeDialog(QStandardItemModel *playerModel, QStandardItemModel *ba
     if (!playerItemModel || !bankItemModel) {
         return; 
     }
+    setStyleSheet("QDialog { background-color: #1a1a1a; }");
     gameStateManager* gsm = gameStateManager::instance();
     // 1. Fetch Active Character Inventory
     int activeIdx = gsm->getGameValue("ActiveCharacterIndex").toInt();
@@ -49,7 +50,7 @@ void TradeDialog::setupUi()
     QVBoxLayout *mainVLayout = new QVBoxLayout(this);
     QLabel *titleLabel = new QLabel("Transfer Items Between Inventory and Bank", this);
     titleLabel->setAlignment(Qt::AlignCenter);
-    titleLabel->setStyleSheet("font-size: 14pt; font-weight: bold; color: #007bff;");
+    titleLabel->setStyleSheet("font-size: 14pt; font-weight: bold; color: #4a86c8;");
     mainVLayout->addWidget(titleLabel);
     QHBoxLayout *centralHLayout = new QHBoxLayout();
     // Player Column

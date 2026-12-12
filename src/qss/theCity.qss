@@ -1,144 +1,86 @@
 /*
- * theCity.qss - Stylesheet for the City dialog
- * The Depths of Dejenol: Black Lands
+ * theCity.qss - City window local styling (Black Lands).
+ *
+ * Base colors (window/base/button/text/highlight) come from the app-wide
+ * QPalette (src/ui/Theme.cpp) and the Fusion QProxyStyle
+ * (src/ui/BlackLandsStyle.cpp). This sheet keeps only object-specific accents,
+ * geometry, and local tweaks - it is not a base sheet.
  */
 QDialog#theCity {
-    background-color: #1a1a2e;
-    color: #e0e0e0;
-    border: 2px solid #4a4a6a;
+    border: 2px solid #3c3c42;
 }
 
 QLabel#titleLabel {
-    color: #f0c040;
+    color: #d4af37;
     font-size: 18pt;
     font-weight: bold;
     padding: 10px;
-    background-color: #16213e;
-    border-bottom: 1px solid #4a4a6a;
+    border-bottom: 1px solid #3c3c42;
 }
 
 QToolButton {
-    background-color: #2a2a4a;
-    color: #d0d0e0;
-    border: 1px solid #5a5a7a;
+    border: 1px solid #3c3c42;
     border-radius: 4px;
     padding: 8px 16px;
     font-size: 11pt;
     min-width: 100px;
 }
 
-QToolButton:hover {
-    background-color: #3a3a5a;
-    border-color: #7a7a9a;
-    color: #ffffff;
-}
+QToolButton:hover { border-color: #5a5a7a; }
+QToolButton:pressed { border-color: #5a5a7a; }
 
-QToolButton:pressed {
-    background-color: #1a1a3a;
-    border-color: #9a9aba;
-}
+QToolButton#generalStoreButton { background-color: #274a27; border-color: #4a7a4a; }
+QToolButton#generalStoreButton:hover { background-color: #335a33; }
 
-QToolButton#generalStoreButton {
-    background-color: #2a4a2a;
-    border-color: #4a7a4a;
-}
-QToolButton#generalStoreButton:hover {
-    background-color: #3a5a3a;
-}
+QToolButton#morgueButton { background-color: #4a2727; border-color: #7a4a4a; }
+QToolButton#morgueButton:hover { background-color: #5a3333; }
 
-QToolButton#morgueButton {
-    background-color: #4a2a2a;
-    border-color: #7a4a4a;
-}
-QToolButton#morgueButton:hover {
-    background-color: #5a3a3a;
-}
+QToolButton#guildsButton { background-color: #272a4a; border-color: #4a4a7a; }
+QToolButton#guildsButton:hover { background-color: #33335a; }
 
-QToolButton#guildsButton {
-    background-color: #2a2a4a;
-    border-color: #4a4a7a;
-}
-QToolButton#guildsButton:hover {
-    background-color: #3a3a5a;
-}
+QToolButton#dungeonButton { background-color: #4a3a27; border-color: #7a5a3a; }
+QToolButton#dungeonButton:hover { background-color: #5a4a33; }
 
-QToolButton#dungeonButton {
-    background-color: #4a3a1a;
-    border-color: #7a5a3a;
-}
-QToolButton#dungeonButton:hover {
-    background-color: #5a4a2a;
-}
+QToolButton#confinementButton { background-color: #3a274a; border-color: #6a3a6a; }
+QToolButton#confinementButton:hover { background-color: #4a335a; }
 
-QToolButton#confinementButton {
-    background-color: #3a2a3a;
-    border-color: #6a3a6a;
-}
-QToolButton#confinementButton:hover {
-    background-color: #4a3a4a;
-}
+QToolButton#seerButton { background-color: #273a4a; border-color: #4a6a8a; }
+QToolButton#seerButton:hover { background-color: #334a5a; }
 
-QToolButton#seerButton {
-    background-color: #2a3a4a;
-    border-color: #4a6a8a;
-}
-QToolButton#seerButton:hover {
-    background-color: #3a4a5a;
-}
+QToolButton#bankButton { background-color: #274a3a; border-color: #4a6a4a; }
+QToolButton#bankButton:hover { background-color: #335a4a; }
 
-QToolButton#bankButton {
-    background-color: #2a3a2a;
-    border-color: #4a6a4a;
-}
-QToolButton#bankButton:hover {
-    background-color: #3a4a3a;
-}
+QToolButton#exitButton { background-color: #4a2727; border-color: #7a3a3a; color: #ff6060; }
+QToolButton#exitButton:hover { background-color: #5a3333; color: #ff8080; }
 
-QToolButton#exitButton {
-    background-color: #4a2a2a;
-    border-color: #7a3a3a;
-    color: #ff6060;
-}
-QToolButton#exitButton:hover {
-    background-color: #5a3a3a;
-    color: #ff8080;
-}
-
-/* Multiplayer section */
 QListWidget#playerList {
-    background-color: #1a1a2e;
-    color: #c0c0d0;
-    border: 1px solid #4a4a6a;
+    border: 1px solid #3c3c42;
     border-radius: 4px;
-    selection-background-color: #4a4a7a;
+    selection-background-color: #3b6ea5;
 }
 
 QTextEdit#chatDisplay {
-    background-color: #0e0e1e;
+    background-color: #0e0e0e;
     color: #b0b0c0;
-    border: 1px solid #3a3a5a;
+    border: 1px solid #2a2a3e;
     border-radius: 4px;
     font-family: "Courier New", monospace;
     font-size: 9pt;
 }
 
 QLineEdit#chatInput {
-    background-color: #2a2a3e;
-    color: #e0e0f0;
-    border: 1px solid #5a5a7a;
+    border: 1px solid #3c3c42;
     border-radius: 4px;
     padding: 4px 8px;
 }
 
 QPushButton#sendButton {
-    background-color: #3a5a3a;
+    background-color: #274a3a;
     color: #ffffff;
-    border: 1px solid #5a7a5a;
+    border: 1px solid #3a5a3a;
     border-radius: 4px;
     padding: 4px 12px;
     font-size: 9pt;
 }
 
-QPushButton#sendButton:hover {
-    background-color: #4a6a4a;
-}
+QPushButton#sendButton:hover { background-color: #335a4a; }

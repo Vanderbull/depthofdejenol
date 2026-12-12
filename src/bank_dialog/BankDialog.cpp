@@ -29,6 +29,7 @@ int BankDialog::getFreeSlots()
 BankDialog::BankDialog(QWidget *parent) :
     QDialog(parent)
 {
+    setStyleSheet("QDialog { background-color: #1a1a1a; }");
     itemModel = new QStandardItemModel(this);
     playerItemModel = new QStandardItemModel(this);
 
@@ -60,12 +61,12 @@ void BankDialog::setupUi()
     // Row 0: Title
     QLabel *titleLabel = new QLabel("Welcome to the Bank!", this);
     titleLabel->setAlignment(Qt::AlignCenter);
-    titleLabel->setStyleSheet("font-size: 16pt; font-weight: bold; color: #4CAF50;");
+    titleLabel->setStyleSheet("font-size: 16pt; font-weight: bold; color: #d4af37;");
     mainLayout->addWidget(titleLabel, 0, 0, 1, 5);
 
     // Row 1: Status
     statusLabel = new QLabel(this);
-    statusLabel->setStyleSheet("font-weight: bold; color: darkblue;");
+    statusLabel->setStyleSheet("font-weight: bold;");
     mainLayout->addWidget(statusLabel, 1, 0, 1, 5);
 
     // Row 2-4: Deposit/Withdraw Gold (left)
@@ -91,7 +92,7 @@ void BankDialog::setupUi()
 
     // --- NEW: Item Transfer Section (rows 2-9, cols 2-3) ---
     QLabel *itemTransferLabel = new QLabel("Item Transfer:", this);
-    itemTransferLabel->setStyleSheet("font-weight: bold; color: darkblue; font-size: 12pt;");
+    itemTransferLabel->setStyleSheet("font-weight: bold; font-size: 12pt;");
     mainLayout->addWidget(itemTransferLabel, 2, 2, 1, 2);
 
     // Player inventory list (left side of transfer)

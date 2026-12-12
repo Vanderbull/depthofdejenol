@@ -26,14 +26,14 @@ HelpLessonDialog::HelpLessonDialog(QWidget *parent)
     mainLayout->addWidget(contentArea);
     // In Qt 5/6, prefer QPalette/Q_PROPERTY styles over global stylesheets for simple properties.
     // However, keeping the stylesheet for the requested look-and-feel.
-    setStyleSheet("QDialog { background-color: #f0f0f0; }");
+    setStyleSheet("QDialog { background-color: #1a1a1a; }");
 }
 
 QToolBar* HelpLessonDialog::createToolBar()
 {
     QToolBar *toolbar = new QToolBar(this);
     // Keep stylesheet for custom look
-    toolbar->setStyleSheet("QToolBar { background-color: #e5e5e5; border-bottom: 1px solid #c0c0c0; }");
+    toolbar->setStyleSheet("QToolBar { background-color: #27272c; border-bottom: 1px solid #3c3c42; }");
     // Add standard navigation and content actions
     toolbar->addAction(tr("Contents"));
     toolbar->addAction(tr("Search"));
@@ -60,7 +60,7 @@ QWidget* HelpLessonDialog::createContentArea()
     m_textEdit = new QTextBrowser(container); // Use 'container' as parent
     m_textEdit->setReadOnly(true);
     m_textEdit->setFrameShape(QFrame::NoFrame);
-    m_textEdit->document()->setDefaultStyleSheet("a { color: blue; text-decoration: none; }");
+    m_textEdit->document()->setDefaultStyleSheet("a { color: #4a86c8; text-decoration: none; }");
     // Load the HTML content
     m_textEdit->setHtml(createHelpContentHtml());
     // Use the non-deprecated signal signature for anchorClicked
@@ -78,7 +78,7 @@ QString HelpLessonDialog::createHelpContentHtml()
     // for minor memory optimization. Using R"() for multi-line string literal.
     QString html = QStringLiteral(R"(
         <html>
-        <body style='font-family: sans-serif; background-color: #f0f0f0; margin: 0; padding: 0;'>
+        <body style='font-family: sans-serif; background-color: #121212; color: #e6e3dc; margin: 0; padding: 0;'>
             
             <div style='padding: 10px;'>
             <p style='margin-bottom: 20px;'></p> 

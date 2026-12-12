@@ -154,12 +154,11 @@ void GameMenu::setupConnections() {
 }
 
 void GameMenu::loadStyleSheet() {
-    QString qssPath = QFileInfo(__FILE__).absolutePath() + "/qss/MainMenu.qss";
-    QFile styleFile(qssPath);
+    QFile styleFile(":/src/qss/MainMenu.qss");
     if (styleFile.open(QFile::ReadOnly | QFile::Text)) {
         setStyleSheet(QTextStream(&styleFile).readAll());
     } else {
-        qDebug() << "Style file not found at:" << qssPath;
+        qDebug() << "Style file not found at :/src/qss/MainMenu.qss";
     }
 }
 

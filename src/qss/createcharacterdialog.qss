@@ -1,106 +1,95 @@
-/* General Background */
+/*
+ * createcharacterdialog.qss - Create Character dialog local styling (Black Lands).
+ *
+ * Base colors (window/base/button/text) come from the app-wide QPalette
+ * (src/ui/Theme.cpp) and the Fusion QProxyStyle (src/ui/BlackLandsStyle.cpp).
+ * This sheet keeps the broad #000000 fallback, the dialog's accent buttons,
+ * the distinct input color (#2e2e34, lighter than the app-wide Base #1a1a1a),
+ * the spin arrows, and geometry/local tweaks - it is not a base sheet.
+ */
 QWidget {
-    background-color: #f0f0f0; 
+    background-color: #000000;
 }
 
-/* Labels */
 QLabel {
-    color: #333333; 
-    font-size: 14pt; 
-    font-weight: normal; 
+    font-size: 14pt;
+    font-weight: normal;
 }
 
-/* Push Buttons - Restoring your Blue Theme */
 QPushButton {
-    background-color: #4A90E2; 
-    color: white; 
-    border-radius: 4px; 
-    padding: 5px; 
-    font-size: 14pt; 
-    font-weight: bold; 
-    min-width: 200px; 
-    max-width: 200px; 
-    min-height: 40px; 
+    background-color: #4a86c8;
+    color: #ffffff;
+    border: 1px solid #3c3c42;
+    border-radius: 4px;
+    padding: 5px;
+    font-size: 14pt;
+    font-weight: bold;
+    min-width: 200px;
+    max-width: 200px;
+    min-height: 40px;
 }
 
 QPushButton:hover {
-    background-color: #357ABD; 
+    background-color: #3b6ea5;
 }
 
-/* Text Windows & SpinBoxes */
-QLineEdit, QSpinBox {
-    background-color: white; 
-    border: 2px solid #bdc3c7; 
-    border-radius: 4px; 
-    padding: 5px; 
-    font-size: 12pt; 
-    color: #333333; 
+QLineEdit, QSpinBox, QComboBox {
+    background-color: #2e2e34;
+    border: 1px solid #3c3c42;
+    border-radius: 4px;
+    padding: 5px;
+    font-size: 12pt;
 }
 
-QLineEdit:hover, QSpinBox:hover, QLineEdit:focus, QSpinBox:focus {
-    border: 2px solid #4A90E2; 
-    color: #333333; 
+QLineEdit:hover, QSpinBox:hover, QLineEdit:focus, QSpinBox:focus,
+QComboBox:hover, QComboBox:focus {
+    border: 1px solid #4a86c8;
+    color: #ffffff;
 }
 
-/* --- QSpinBox Buttons & Arrows --- */
 QSpinBox::up-button, QSpinBox::down-button {
-    background-color: #eeeeee; 
-    border-left: 1px solid #bdc3c7; 
-    width: 20px; 
+    background-color: #27272c;
+    border-left: 1px solid #3c3c42;
+    width: 20px;
 }
 
 QSpinBox::up-arrow {
-    image: none; 
-    width: 0px; 
-    height: 0px; 
-    border-left: 5px solid transparent; 
-    border-right: 5px solid transparent; 
-    border-bottom: 5px solid #333333; /* Up Triangle Icon */ 
+    image: none;
+    width: 0px;
+    height: 0px;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-bottom: 5px solid #e6e3dc;
 }
 
 QSpinBox::down-arrow {
-    image: none; 
-    width: 0px; 
-    height: 0px; 
-    border-left: 5px solid transparent; 
-    border-right: 5px solid transparent; 
-    border-top: 5px solid #333333; /* Down Triangle Icon */ 
-}
-
-/* --- QComboBox (Dropdowns) --- */
-QComboBox {
-    background-color: white; 
-    border: 2px solid #bdc3c7; 
-    border-radius: 4px; 
-    padding: 5px; 
-    font-size: 12pt; 
-    color: #333333; 
-    min-width: 150px; 
+    image: none;
+    width: 0px;
+    height: 0px;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 5px solid #e6e3dc;
 }
 
 QComboBox::drop-down {
-    subcontrol-origin: padding; 
-    subcontrol-position: top right; 
-    width: 30px; 
-    border-left: 1px solid #bdc3c7; 
+    subcontrol-origin: padding;
+    subcontrol-position: top right;
+    width: 30px;
+    border-left: 1px solid #3c3c42;
 }
 
-/* FIX: This adds the arrow icon back while keeping your custom theme */
 QComboBox::down-arrow {
-    image: none; 
-    width: 0px; 
-    height: 0px; 
-    border-left: 6px solid transparent; 
-    border-right: 6px solid transparent; 
-    border-top: 6px solid #333333; /* Visible Down Arrow Icon */ 
+    image: none;
+    width: 0px;
+    height: 0px;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-top: 6px solid #e6e3dc;
 }
 
-/* Dropdown List Items */
 QComboBox QAbstractItemView {
-    background-color: white; 
-    border: 2px solid #4A90E2; 
-    selection-background-color: #4A90E2; 
-    selection-color: white; 
-    color: #333333; 
-    outline: none; 
+    border: 1px solid #3c3c42;
+    selection-background-color: #4a86c8;
+    selection-color: #ffffff;
+    outline: none;
 }

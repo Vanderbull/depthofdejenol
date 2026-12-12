@@ -1104,7 +1104,7 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     QVBoxLayout* combatLayout = new QVBoxLayout(m_combatGroup);
 
     m_combatMonsterHpLabel = new QLabel("Monster: -", m_combatGroup);
-    m_combatMonsterHpLabel->setStyleSheet("font-weight: bold; color: red;");
+    m_combatMonsterHpLabel->setStyleSheet("font-weight: bold; color: #ff6b6b;");
     combatLayout->addWidget(m_combatMonsterHpLabel);
 
     // v3.0.0 slice 3.1: pick the target. One row per living monster; group

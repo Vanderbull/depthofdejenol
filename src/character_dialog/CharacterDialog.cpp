@@ -28,13 +28,13 @@ CharacterDialog::CharacterDialog(QWidget *parent)
     setFixedSize(360, 580);
     // Retro UI Styling
     setStyleSheet(
-        "QDialog { background-color: #C0C0C0; }"
-        "QLabel { font-size: 10pt; color: black; }"
-        "QGroupBox { font-weight: bold; border: 2px groove #808080; margin-top: 10px; padding-top: 5px; }"
-        "QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; padding: 0 3px; }"
-        "QTabWidget::pane { border: 1px solid #808080; }"
-        "QTabBar::tab { background: #D0D0D0; border: 1px solid #808080; padding: 5px; min-width: 50px; }"
-        "QTabBar::tab:selected { background: #C0C0C0; border-bottom-color: #C0C0C0; }"
+        "QDialog { background-color: #1a1a1a; color: #e6e3dc; }"
+        "QLabel { font-size: 10pt; color: #e6e3dc; }"
+        "QGroupBox { font-weight: bold; border: 2px groove #3c3c42; margin-top: 10px; padding-top: 5px; }"
+        "QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; padding: 0 3px; color: #d4af37; }"
+        "QTabWidget::pane { border: 1px solid #3c3c42; }"
+        "QTabBar::tab { background: #2a2a2a; border: 1px solid #3c3c42; padding: 5px; min-width: 50px; color: #e6e3dc; }"
+        "QTabBar::tab:selected { background: #3b6ea5; border-bottom-color: #3b6ea5; color: #ffffff; }"
     );
     setupUi();
 }
@@ -76,7 +76,7 @@ void CharacterDialog::setupUi()
     // Identity Header (Class and Level)
     QFrame *headerFrame = new QFrame();
     headerFrame->setFrameStyle(QFrame::Panel | QFrame::Sunken);
-    headerFrame->setStyleSheet("background-color: #D0D0D0;");
+    headerFrame->setStyleSheet("background-color: #2a2a2a;");
     QVBoxLayout *headerLayout = new QVBoxLayout(headerFrame);
     headerLayout->addWidget(new QLabel(QString("<b>%1 %2</b>")
         .arg(GSM->getGameValue("CurrentCharacterSex").toString())

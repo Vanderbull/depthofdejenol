@@ -118,10 +118,7 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
       guildData(guildData)
 {
     setWindowTitle("Create Character");
-    QFileInfo fileInfo(__FILE__);
-    QString dir = fileInfo.absolutePath();
-    QString qssPath = QDir(dir).filePath("../qss/createcharacterdialog.qss");
-    QFile styleFile(qssPath);
+    QFile styleFile(":/src/qss/createcharacterdialog.qss");
     if (styleFile.open(QFile::ReadOnly | QFile::Text)) {
         QTextStream ts(&styleFile);
         this->setStyleSheet(ts.readAll());
@@ -172,7 +169,7 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
     statsTitle->setStyleSheet("font-size: 14pt; font-weight: bold;");
     statsLayout->addWidget(statsTitle, 0, 0, 1, 4, Qt::AlignCenter);
     this->statPointsLeftLabel = new QLabel(QString("%1 Stat Points Left").arg(this->statPoints));
-    this->statPointsLeftLabel->setStyleSheet("color: red; font-weight: bold; padding-top: 5px;");
+    this->statPointsLeftLabel->setStyleSheet("color: #ff6b6b; font-weight: bold; padding-top: 5px;");
     statsLayout->addWidget(this->statPointsLeftLabel, 7, 0, 1, 4, Qt::AlignCenter);
     const RaceStats& initialRace = raceData.at(0);
 
@@ -197,7 +194,7 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
         statsLayout->addWidget(rangeLabel, i + 1, 2);
         QLabel *currentValueLabel = new QLabel(QString::number(spinBox->value()));
         currentValueLabel->setAlignment(Qt::AlignCenter);
-        currentValueLabel->setStyleSheet("color: blue; font-weight: bold;");
+        currentValueLabel->setStyleSheet("color: #4a86c8; font-weight: bold;");
         statsLayout->addWidget(currentValueLabel, i + 1, 3);
         statSpinBoxes.insert(statName, spinBox);
         statRangeLabels.insert(statName, rangeLabel);
@@ -245,7 +242,7 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
     guildLayout->addWidget(guildsListWidget);
     updateRaceStats(0);
     QLabel *selectedGuildLabel = new QLabel("Select a Guild");
-    selectedGuildLabel->setStyleSheet("font-weight: bold; padding: 10px; background-color: #e0f7fa; border-radius: 5px; color: #333;");
+    selectedGuildLabel->setStyleSheet("font-weight: bold; padding: 10px; background-color: #2e2e34; border-radius: 5px; color: #e6e3dc;");
     guildLayout->addWidget(selectedGuildLabel);
     connect(guildsListWidget, &QListWidget::currentItemChanged,
                      selectedGuildLabel, [selectedGuildLabel](QListWidgetItem *current) {

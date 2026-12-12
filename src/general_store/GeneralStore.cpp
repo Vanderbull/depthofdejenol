@@ -58,7 +58,7 @@ void GeneralStore::setupUi()
     m_charInfoLabel->setStyleSheet("font-weight: bold; font-size: 14px;");
 
     m_goldLabel = new QLabel("Gold: 0 GP", this);
-    m_goldLabel->setStyleSheet("font-weight: bold; font-size: 14px; color: #000000;");
+    m_goldLabel->setStyleSheet("font-weight: bold; font-size: 14px;");
 
     topHeaderLayout->addWidget(m_charInfoLabel);
     topHeaderLayout->addStretch();

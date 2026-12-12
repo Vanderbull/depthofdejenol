@@ -269,7 +269,7 @@ void AutomapDialog::setupUI() {
     
     mainLayout->addLayout(buttonLayout);
     // Set dialog background style
-    setStyleSheet("QDialog { background-color: #212121; }");
+    setStyleSheet("QDialog { background-color: #000000; }");
     // --- Connections ---
     connect(closeButton, &QPushButton::clicked, this, &AutomapDialog::onCloseClicked);
     connect(clearButton, &QPushButton::clicked, this, &AutomapDialog::onClearMapClicked);

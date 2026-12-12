@@ -23,6 +23,8 @@
 #include <QObject>
 #include <QWidget>
 
+#include "src/ui/Theme.h"
+#include "src/ui/BlackLandsStyle.h"
 #include "src/loadingscreen/LoadingScreen.h"
 #include "src/storyDialog.h"
 #include "src/dungeon_dialog/DungeonDialog.h"
@@ -41,6 +43,11 @@ int main(int argc, char *argv[]) {
     qputenv("QT_QPA_PLATFORM", qPrintable(platform));
     QApplication a(argc, argv);
 
+    // Global theme: palette-driven base + QStyle tweaks. QSS is reserved for
+    // isolated local widget tweaks, not the global base.
+    QApplication::setStyle(new BlackLandsStyle());
+    Theme::applyDarkPalette(&a);
+
     // Layout probe: build the real DungeonDialog through the normal xcb path,
     // show it, and dump the on-screen geometry of every action button. Used to
     // verify the button grid against what the user actually sees.
@@ -55,7 +62,7 @@ int main(int argc, char *argv[]) {
         // misses what the player sees.
         QWidget styleHost;
         {
-            QFile qss(QFileInfo(__FILE__).absolutePath() + "/qss/MainMenu.qss");
+            QFile qss(":/src/qss/MainMenu.qss");
             if (qss.open(QFile::ReadOnly | QFile::Text))
                 styleHost.setStyleSheet(QString::fromUtf8(qss.readAll()));
         }

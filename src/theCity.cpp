@@ -398,12 +398,11 @@ void theCity::loadButtonIcons()
 
 void theCity::setupStyling()
 {
-    QFile styleFile("src/qss/theCity.qss");
+    QFile styleFile(":/src/qss/theCity.qss");
     if (styleFile.open(QFile::ReadOnly | QFile::Text)) {
         this->setStyleSheet(QLatin1String(styleFile.readAll()));
         styleFile.close();
     }
-    titleLabel->setStyleSheet("font-size: 20px; color: #CCCCCC; background-color: #444444; padding: 5px; border: 1px solid #777777;");
 }
 
 void theCity::on_generalStoreButton_clicked() {

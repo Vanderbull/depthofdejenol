@@ -347,6 +347,14 @@ check.commands = python3 $$quote($$PWD/tools/check_orphaned_systems.py) && pytho
 
 HEADERS += src/core/CityDialogSize.h
 
+#--------------------------------------------------
+# UI Theme (QPalette + QProxyStyle)
+#--------------------------------------------------
+HEADERS += src/ui/Theme.h \
+           src/ui/BlackLandsStyle.h
+SOURCES += src/ui/Theme.cpp \
+           src/ui/BlackLandsStyle.cpp
+
 # Include QRC resource file
 RESOURCES += resources.qrc
 QMAKE_RESOURCE_FLAGS += --root /

@@ -144,20 +144,14 @@ QString SeerDialog::divineItem(const QString& term) const
 SeerDialog::SeerDialog(QWidget *parent)
     : QDialog(parent)
 {
-    // 1. Get the directory of THIS .cpp file
-    // __FILE__ is a built-in macro that gives the path to SeerDialog.cpp
-    QFileInfo fileInfo(__FILE__);
-    QString dir = fileInfo.absolutePath();
-    // 2. Build the path to the .qss file in the same folder
-    QString qssPath = dir + "/../qss/SeerDialog.qss";
-    // 3. Load and apply the style
-    QFile styleFile(qssPath);
+    // 3. Load and apply the style (embedded resource)
+    QFile styleFile(":/src/qss/SeerDialog.qss");
     if (styleFile.open(QFile::ReadOnly | QFile::Text)) {
         QTextStream ts(&styleFile);
         this->setStyleSheet(ts.readAll());
         styleFile.close();
     } else {
-        qDebug() << "Style file not found at:" << qssPath;
+        qDebug() << "Style file not found at :/src/qss/SeerDialog.qss";
     }
     setWindowTitle("The Seer");
     applyCityDialogSize(this);

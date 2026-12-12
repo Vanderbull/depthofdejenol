@@ -117,6 +117,10 @@
     <file>resources/images/hostile.png</file>
     <file>resources/images/introtitle.png</file>
     <file>resources/images/banner.jpg</file>
+    <file>src/qss/MainMenu.qss</file>
+    <file>src/qss/theCity.qss</file>
+    <file>src/qss/SeerDialog.qss</file>
+    <file>src/qss/createcharacterdialog.qss</file>
     <file>resources/images/journal.png</file>
     <file>resources/images/library.png</file>
     <file>resources/images/mordor_art.png</file>

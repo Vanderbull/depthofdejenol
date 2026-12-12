@@ -1,27 +1,32 @@
+/*
+ * MainMenu.qss - Dark theme for the Black Lands main menu.
+ *
+ * The window background is banner.jpg, painted by GameMenu::resizeEvent through
+ * QPalette::Window. The base rule is transparent so the banner shows through;
+ * panels/labels/buttons are themed to the Black Lands dark palette.
+ */
 QWidget {
-    background-color: #f0f0f0;
+    background-color: transparent;
 }
 
 QLabel {
-    color: #333333;
-    font-size: 14pt; 
+    font-size: 14pt;
     font-weight: normal;
 }
 
-/* Applied Blue styling from SeerDialog QPushButton */
 QPushButton {
-    background-color: #4A90E2;
-    color: white;
+    background-color: #4a86c8;
+    color: #ffffff;
+    border: 1px solid #3c3c42;
     border-radius: 4px;
     padding: 5px;
     font-size: 14pt;
     font-weight: bold;
-
-    min-width: 200px;  /* Ensures buttons don't shrink */
-    max-width: 200px;  /* Ensures buttons don't expand */
-    min-height: 40px;  /* Ensures a consistent vertical thickness */
+    min-width: 200px;
+    max-width: 200px;
+    min-height: 40px;
 }
 
 QPushButton:hover {
-    background-color: #357ABD;
+    background-color: #3b6ea5;
 }

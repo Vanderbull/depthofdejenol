@@ -69,7 +69,7 @@ int blacklandsMain(int argc, char *argv[]) {
         // misses what the player sees.
         QWidget styleHost;
         {
-            QFile qss(QFileInfo(__FILE__).absolutePath() + "/qss/MainMenu.qss");
+            QFile qss(":/src/qss/MainMenu.qss");
             if (qss.open(QFile::ReadOnly | QFile::Text))
                 styleHost.setStyleSheet(QString::fromUtf8(qss.readAll()));
         }
