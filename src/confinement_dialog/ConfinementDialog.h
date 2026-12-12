@@ -22,10 +22,9 @@ public:
 
 private slots:
     // Action Slots
-    void bindCompanion();
-    void identifyCompanion();
+    void renewCompanionBind();
     void identifyCompanionGNE();
-    void realignCompanionID();
+    void idSelectedCompanion();
     void buyCompanion();
     void showCompanionInfo();
     void searchCompanion();
@@ -66,10 +65,7 @@ private:
     // UI Controls - Identify Section
     QLineEdit *identifyCompLineEdit = nullptr;
     QLineEdit *identifyValueLineEdit = nullptr;
-    QLineEdit *identifyIdCostLineEdit = nullptr;
     QPushButton *identifyGneButton = nullptr;
-    QPushButton *identifyInfoButton = nullptr;
-    QPushButton *identifyIdButton = nullptr;
 
     // UI Controls - Buy Section
     QListWidget *buyCreatureListWidget = nullptr;
@@ -89,6 +85,7 @@ private:
     QSpinBox *sellQuantitySpin = nullptr;
     QPushButton *sellSelectedCompanionButton = nullptr;
     QPushButton *companionInfoButton = nullptr;
+    QPushButton *idSelectedCompanionButton = nullptr;
 };
 
 #endif // CONFINEMENTANDHOLDINGDIALOG_H

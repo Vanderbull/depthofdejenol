@@ -83,10 +83,8 @@ void ConfinementAndHoldingDialog::updateGoldLabel()
 void ConfinementAndHoldingDialog::connectSignalsAndSlots()
 {
     // Left Column Connections
-    connect(bindButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::bindCompanion);
-    connect(identifyInfoButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::identifyCompanion); 
-    connect(identifyGneButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::identifyCompanionGNE); 
-    connect(identifyIdButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::realignCompanionID); 
+    connect(bindButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::renewCompanionBind);
+    connect(identifyGneButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::identifyCompanionGNE);
 
     // Right Column Connections
     connect(buyButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::buyCompanion);
@@ -100,6 +98,7 @@ void ConfinementAndHoldingDialog::connectSignalsAndSlots()
     connect(companionsListWidget, &QListWidget::itemSelectionChanged, this, &ConfinementAndHoldingDialog::updateCompanionsSelection);
     connect(sellSelectedCompanionButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::sellSelectedCompanion);
     connect(companionInfoButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::showSelectedCompanionInfo);
+    connect(idSelectedCompanionButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::idSelectedCompanion);
 
     // Exit
     connect(exitButton, &QPushButton::clicked, this, &QDialog::accept);
@@ -159,25 +158,15 @@ QWidget* ConfinementAndHoldingDialog::createLeftColumn()
     // Buttons layout
     QHBoxLayout *identifyButtonsLayout = new QHBoxLayout();
     identifyGneButton = new QPushButton("GNE", identifyGroup);
-    identifyInfoButton = new QPushButton("Info", identifyGroup);
-    identifyIdButton = new QPushButton("ID", identifyGroup);
 
     int buttonWidth = 60;
     identifyGneButton->setFixedWidth(buttonWidth);
-    identifyInfoButton->setFixedWidth(buttonWidth);
-    identifyIdButton->setFixedWidth(buttonWidth);
 
     identifyButtonsLayout->addStretch();
     identifyButtonsLayout->addWidget(identifyGneButton);
-    identifyButtonsLayout->addWidget(identifyInfoButton);
-    identifyButtonsLayout->addWidget(identifyIdButton);
     identifyButtonsLayout->addStretch();
     
     identifyLayout->addLayout(identifyButtonsLayout);
-    identifyLayout->addWidget(new QLabel("ID Cost", identifyGroup));
-    
-    identifyIdCostLineEdit = new QLineEdit(identifyGroup);
-    identifyLayout->addWidget(identifyIdCostLineEdit);
     
     leftColLayout->addWidget(identifyGroup);
 
@@ -200,12 +189,15 @@ QWidget* ConfinementAndHoldingDialog::createLeftColumn()
     sellSelectedCompanionButton->setEnabled(false);
     companionInfoButton = new QPushButton("Info", yourCompanionsGroup);
     companionInfoButton->setEnabled(false);
+    idSelectedCompanionButton = new QPushButton("ID", yourCompanionsGroup);
+    idSelectedCompanionButton->setEnabled(false);
 
     yourCompanionsButtonsLayout->addWidget(new QLabel("Qty:", yourCompanionsGroup));
     yourCompanionsButtonsLayout->addWidget(sellQuantitySpin);
     yourCompanionsButtonsLayout->addStretch();
     yourCompanionsButtonsLayout->addWidget(sellSelectedCompanionButton);
     yourCompanionsButtonsLayout->addWidget(companionInfoButton);
+    yourCompanionsButtonsLayout->addWidget(idSelectedCompanionButton);
     yourCompanionsLayout->addLayout(yourCompanionsButtonsLayout);
 
     leftColLayout->addWidget(yourCompanionsGroup);
@@ -275,55 +267,32 @@ QWidget* ConfinementAndHoldingDialog::createRightColumn()
     return container;
 }
 
-void ConfinementAndHoldingDialog::bindCompanion()
+void ConfinementAndHoldingDialog::renewCompanionBind()
 {
     const QString name = bindCompLineEdit->text().trimmed();
     if (name.isEmpty())
         return;
 
     gameStateManager* gsm = gameStateManager::instance();
-    // Bind cost: use the entered cost if set, otherwise the market price.
+    // Renew cost: use the entered cost if set, otherwise the market price.
     bool costOk = false;
     int cost = bindCostLineEdit->text().trimmed().toInt(&costOk);
     if (!costOk || cost <= 0)
         cost = monsterBuyCost(name);
 
-    if (!gsm->spendPartyGold(cost)) {
+    if (!gsm->renewCompanionBind(name, cost)) {
         QMessageBox::warning(this, "Not enough gold",
-            QStringLiteral("Binding %1 costs %2 gold.").arg(name).arg(cost));
+            QStringLiteral("Renewing bind for %1 costs %2 gold.").arg(name).arg(cost));
         return;
     }
 
-    gsm->addOwnedCompanion(name, 1);
-    populateStockList(); // refresh owned counts
     bindCompLineEdit->clear();
     bindCostLineEdit->clear();
-    qDebug() << "Bound companion:" << name << "cost" << cost;
-    QMessageBox::information(this, "Companion bound",
-        QStringLiteral("Bound %1 for %2 gold.\nOwned: %3")
-            .arg(name).arg(cost).arg(gsm->ownedCompanionCount(name)));
-}
-
-void ConfinementAndHoldingDialog::identifyCompanion()
-{
-    const QString name = identifyCompLineEdit->text().trimmed();
-    if (name.isEmpty())
-        return;
-
-    const QVariantMap m = findMonster(name);
-    if (m.isEmpty()) {
-        QMessageBox::warning(this, "Unknown companion",
-            QStringLiteral("No monster named '%1' is known.").arg(name));
-        return;
-    }
-
-    const int value = monsterBuyCost(name);
-    identifyValueLineEdit->setText(QStringLiteral("Value: %1 g (sell %2 g)")
-                                      .arg(value).arg(monsterSellValue(name)));
-    QMessageBox::information(this, "Identified",
-        QStringLiteral("%1\n\n%2\n\nMarket value: %3 gold (sells for %4).")
-            .arg(name, monsterStatsText(name)).arg(value).arg(monsterSellValue(name)));
-    qDebug() << "Identified:" << name << "value" << value;
+    populateStockList(); // refresh owned counts
+    qDebug() << "Renewed bind:" << name << "cost" << cost;
+    QMessageBox::information(this, "Bind renewed",
+        QStringLiteral("Bind renewed for %1 at %2 gold.\nBind level: 100")
+            .arg(name).arg(cost));
 }
 
 void ConfinementAndHoldingDialog::identifyCompanionGNE()
@@ -422,30 +391,21 @@ void ConfinementAndHoldingDialog::showSelectedCompanionInfo()
             .arg(gameStateManager::instance()->ownedCompanionCount(name)));
 }
 
-void ConfinementAndHoldingDialog::realignCompanionID()
+void ConfinementAndHoldingDialog::idSelectedCompanion()
 {
-    const QString name = identifyCompLineEdit->text().trimmed();
-    if (name.isEmpty())
-        return;
-
-    bool ok = false;
-    const int idCost = identifyIdCostLineEdit->text().trimmed().toInt(&ok);
-    if (!ok || idCost < 0)
-        return; // invalid ID cost
-
-    gameStateManager* gsm = gameStateManager::instance();
-    if (idCost > 0 && !gsm->spendPartyGold(idCost)) {
-        QMessageBox::warning(this, "Not enough gold",
-            QStringLiteral("Realigning %1 costs %2 gold.").arg(name).arg(idCost));
+    const QList<QListWidgetItem*> sel = companionsListWidget->selectedItems();
+    if (sel.isEmpty()) {
+        QMessageBox::warning(this, "Nothing selected",
+            "Select a companion in Your Companions to identify.");
         return;
     }
 
+    const QString name = sel.first()->data(Qt::UserRole).toString();
     const int value = monsterBuyCost(name);
-    identifyValueLineEdit->setText(QStringLiteral("Reidentified: %1 g").arg(value));
-    QMessageBox::information(this, "ID Realigned",
-        QStringLiteral("%1 reidentified at %2 gold.\nMarket value: %3 gold.")
-            .arg(name).arg(idCost).arg(value));
-    qDebug() << "Realigned ID:" << name << "cost" << idCost;
+    QMessageBox::information(this, "ID - Companion",
+        QStringLiteral("%1\n\n%2\n\nBuy: %3 gold | Sell: %4 gold | Owned: %5")
+            .arg(name, monsterStatsText(name)).arg(value).arg(monsterSellValue(name))
+            .arg(gameStateManager::instance()->ownedCompanionCount(name)));
 }
 
 void ConfinementAndHoldingDialog::buyCompanion()

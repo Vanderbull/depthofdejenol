@@ -314,6 +314,9 @@ public:
     int ownedCompanionCount(const QString& name) const;
     void clearOwnedCompanions();
 
+    int getCompanionBindLevel(const QString& name) const;
+    bool renewCompanionBind(const QString& name, int cost);
+
     // Per-character spell hotkey buffers (slot "1".."9" -> spell name), persisted.
     QMap<QString, QString> getSpellBuffers(const QString& characterName) const;
     void setSpellBuffers(const QString& characterName, const QMap<QString, QString>& slots);

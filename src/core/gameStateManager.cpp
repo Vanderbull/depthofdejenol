@@ -251,6 +251,23 @@ void gameStateManager::clearOwnedCompanions()
     m_gameStateData.remove("OwnedCompanions");
 }
 
+int gameStateManager::getCompanionBindLevel(const QString& name) const
+{
+    return m_gameStateData.value("CompanionBindLevels").toMap().value(name, 0).toInt();
+}
+
+bool gameStateManager::renewCompanionBind(const QString& name, int cost)
+{
+    if (name.isEmpty() || cost <= 0)
+        return false;
+    if (!spendPartyGold(cost))
+        return false;
+    QVariantMap raw = m_gameStateData.value("CompanionBindLevels").toMap();
+    raw[name] = 100;
+    setGameValue("CompanionBindLevels", QVariant::fromValue(raw));
+    return true;
+}
+
 QMap<QString, QString> gameStateManager::getSpellBuffers(const QString& characterName) const
 {
     QMap<QString, QString> result;
