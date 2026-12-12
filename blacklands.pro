@@ -343,7 +343,7 @@ VERSION_INT  = \"v$$VERSION_INT\"
 QMAKE_EXTRA_TARGETS += check
 check.target = check
 check.depends = first
-check.commands = python3 $$quote($$PWD/tools/check_orphaned_systems.py) && python3 $$quote($$PWD/tools/check_no_arena_symbols.py) && python3 $$quote($$PWD/tools/check_content_coverage.py)
+check.commands = python3 $$quote($$PWD/tools/check_orphaned_systems.py) && python3 $$quote($$PWD/tools/check_no_arena_symbols.py) && python3 $$quote($$PWD/tools/check_content_coverage.py) && python3 $$quote($$PWD/tools/check_theme.py)
 
 HEADERS += src/core/CityDialogSize.h
 
