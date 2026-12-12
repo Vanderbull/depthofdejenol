@@ -1,4 +1,5 @@
 #include "ConfinementDialog.h"
+#include "../core/gameStateManager.h"
 #include "core/CityDialogSize.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -69,6 +70,14 @@ void ConfinementAndHoldingDialog::populateStockList()
     }
     if (!ghostFound)
         addEntry(QStringLiteral("Ghost hound"));
+
+    populateCompanionsList(); // keep the Your Companions list in sync
+    updateGoldLabel(); // refresh the party-gold header
+}
+
+void ConfinementAndHoldingDialog::updateGoldLabel()
+{
+    goldLabel->setText(QStringLiteral("Party Gold: %1").arg(gameStateManager::instance()->getPartyGold()));
 }
 
 void ConfinementAndHoldingDialog::connectSignalsAndSlots()
@@ -77,7 +86,6 @@ void ConfinementAndHoldingDialog::connectSignalsAndSlots()
     connect(bindButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::bindCompanion);
     connect(identifyInfoButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::identifyCompanion); 
     connect(identifyGneButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::identifyCompanionGNE); 
-    connect(identifySellButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::sellCompanion);
     connect(identifyIdButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::realignCompanionID); 
 
     // Right Column Connections
@@ -88,6 +96,11 @@ void ConfinementAndHoldingDialog::connectSignalsAndSlots()
     connect(searchLineEdit, &QLineEdit::textChanged, this, &ConfinementAndHoldingDialog::searchCompanion); 
     connect(buyCreatureListWidget, &QListWidget::itemSelectionChanged, this, &ConfinementAndHoldingDialog::updateBuyFieldsFromList);
 
+    // Your Companions list selection + sell/info
+    connect(companionsListWidget, &QListWidget::itemSelectionChanged, this, &ConfinementAndHoldingDialog::updateCompanionsSelection);
+    connect(sellSelectedCompanionButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::sellSelectedCompanion);
+    connect(companionInfoButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::showSelectedCompanionInfo);
+
     // Exit
     connect(exitButton, &QPushButton::clicked, this, &QDialog::accept);
 }
@@ -96,6 +109,15 @@ void ConfinementAndHoldingDialog::setupUi()
 {
     QHBoxLayout *mainLayout = new QHBoxLayout(this);
     mainLayout->setSpacing(20);
+
+    goldLabel = new QLabel(this);
+    QFont goldFont = goldLabel->font();
+    goldFont.setBold(true);
+    goldLabel->setFont(goldFont);
+    QHBoxLayout *goldHeaderLayout = new QHBoxLayout();
+    goldHeaderLayout->addWidget(goldLabel);
+    goldHeaderLayout->addStretch();
+    mainLayout->addLayout(goldHeaderLayout);
 
     mainLayout->addWidget(createLeftColumn());
     mainLayout->addWidget(createRightColumn());
@@ -121,8 +143,8 @@ QWidget* ConfinementAndHoldingDialog::createLeftColumn()
     bindLayout->addWidget(bindButton);
     leftColLayout->addWidget(bindGroup);
 
-    // --- Group Box: Identify, Realign & Sell Companions ---
-    QGroupBox *identifyGroup = new QGroupBox("Identify, Realign & Sell Companions", container);
+    // --- Group Box: Identify & Realign Companions ---
+    QGroupBox *identifyGroup = new QGroupBox("Identify & Realign Companions", container);
     QVBoxLayout *identifyLayout = new QVBoxLayout(identifyGroup);
     
     identifyCompLineEdit = new QLineEdit(identifyGroup);
@@ -138,19 +160,16 @@ QWidget* ConfinementAndHoldingDialog::createLeftColumn()
     QHBoxLayout *identifyButtonsLayout = new QHBoxLayout();
     identifyGneButton = new QPushButton("GNE", identifyGroup);
     identifyInfoButton = new QPushButton("Info", identifyGroup);
-    identifySellButton = new QPushButton("Sell", identifyGroup);
     identifyIdButton = new QPushButton("ID", identifyGroup);
 
     int buttonWidth = 60;
     identifyGneButton->setFixedWidth(buttonWidth);
     identifyInfoButton->setFixedWidth(buttonWidth);
-    identifySellButton->setFixedWidth(buttonWidth);
     identifyIdButton->setFixedWidth(buttonWidth);
 
     identifyButtonsLayout->addStretch();
     identifyButtonsLayout->addWidget(identifyGneButton);
     identifyButtonsLayout->addWidget(identifyInfoButton);
-    identifyButtonsLayout->addWidget(identifySellButton);
     identifyButtonsLayout->addWidget(identifyIdButton);
     identifyButtonsLayout->addStretch();
     
@@ -161,6 +180,35 @@ QWidget* ConfinementAndHoldingDialog::createLeftColumn()
     identifyLayout->addWidget(identifyIdCostLineEdit);
     
     leftColLayout->addWidget(identifyGroup);
+
+    // --- Group Box: Your Companions (list of owned companions + sell from list) ---
+    QGroupBox *yourCompanionsGroup = new QGroupBox("Your Companions", container);
+    QVBoxLayout *yourCompanionsLayout = new QVBoxLayout(yourCompanionsGroup);
+
+    companionsListWidget = new QListWidget(yourCompanionsGroup);
+    companionsListWidget->setFont(font());
+    companionsListWidget->setMaximumHeight(160); // keep the dialog compact; list scrolls internally
+    yourCompanionsLayout->addWidget(companionsListWidget);
+
+    QHBoxLayout *yourCompanionsButtonsLayout = new QHBoxLayout();
+    sellQuantitySpin = new QSpinBox(yourCompanionsGroup);
+    sellQuantitySpin->setMinimum(1);
+    sellQuantitySpin->setMaximum(9999);
+    sellQuantitySpin->setValue(1);
+    sellQuantitySpin->setToolTip("How many of the selected companion to sell.");
+    sellSelectedCompanionButton = new QPushButton("Sell Selected", yourCompanionsGroup);
+    sellSelectedCompanionButton->setEnabled(false);
+    companionInfoButton = new QPushButton("Info", yourCompanionsGroup);
+    companionInfoButton->setEnabled(false);
+
+    yourCompanionsButtonsLayout->addWidget(new QLabel("Qty:", yourCompanionsGroup));
+    yourCompanionsButtonsLayout->addWidget(sellQuantitySpin);
+    yourCompanionsButtonsLayout->addStretch();
+    yourCompanionsButtonsLayout->addWidget(sellSelectedCompanionButton);
+    yourCompanionsButtonsLayout->addWidget(companionInfoButton);
+    yourCompanionsLayout->addLayout(yourCompanionsButtonsLayout);
+
+    leftColLayout->addWidget(yourCompanionsGroup);
     leftColLayout->addStretch();
 
     return container;
@@ -290,30 +338,88 @@ void ConfinementAndHoldingDialog::identifyCompanionGNE()
         QStringLiteral("%1\nGold value (G N E): %2 gold.").arg(name).arg(value));
 }
 
-void ConfinementAndHoldingDialog::sellCompanion()
+void ConfinementAndHoldingDialog::populateCompanionsList()
 {
-    const QString name = identifyCompLineEdit->text().trimmed();
-    if (name.isEmpty())
-        return;
-
     gameStateManager* gsm = gameStateManager::instance();
-    const int owned = gsm->ownedCompanionCount(name);
-    if (owned <= 0) {
-        QMessageBox::warning(this, "Not owned",
-            QStringLiteral("You do not own a %1.").arg(name));
+    companionsListWidget->clear();
+
+    const QMap<QString, int> owned = gsm->getOwnedCompanions();
+    for (auto it = owned.cbegin(); it != owned.cend(); ++it) {
+        const QString name = it.key();
+        const int count = it.value();
+        const int value = monsterSellValue(name);
+        auto *item = new QListWidgetItem(
+            QStringLiteral("%1   (x%2)   sell: %3 g").arg(name).arg(count).arg(value),
+            companionsListWidget);
+        item->setData(Qt::UserRole, name);       // companion name
+        item->setData(Qt::UserRole + 1, count);  // owned count
+        item->setData(Qt::UserRole + 2, value);  // sell value each
+    }
+    updateCompanionsSelection(); // keep sell/info buttons coherent
+}
+
+void ConfinementAndHoldingDialog::updateCompanionsSelection()
+{
+    const QList<QListWidgetItem*> sel = companionsListWidget->selectedItems();
+    if (sel.isEmpty()) {
+        sellSelectedCompanionButton->setEnabled(false);
+        companionInfoButton->setEnabled(false);
+        return;
+    }
+    const QString name = sel.first()->data(Qt::UserRole).toString();
+    sellSelectedCompanionButton->setEnabled(true);
+    companionInfoButton->setEnabled(true);
+    if (sellQuantitySpin)
+        sellQuantitySpin->setMaximum(qMax(1, gameStateManager::instance()->ownedCompanionCount(name)));
+}
+
+void ConfinementAndHoldingDialog::sellSelectedCompanion()
+{
+    const QList<QListWidgetItem*> sel = companionsListWidget->selectedItems();
+    if (sel.isEmpty()) {
+        QMessageBox::warning(this, "Nothing selected",
+            "Select a companion in Your Companions to sell.");
         return;
     }
 
-    const int value = monsterSellValue(name);
-    gsm->addGold(value, -1);
-    gsm->removeOwnedCompanion(name, 1);
-    populateStockList(); // refresh owned counts
-    identifyCompLineEdit->clear();
-    identifyValueLineEdit->clear();
-    qDebug() << "Sold companion:" << name << "for" << value;
-    QMessageBox::information(this, "Companion sold",
-        QStringLiteral("Sold %1 for %2 gold.\nRemaining owned: %3")
-            .arg(name).arg(value).arg(gsm->ownedCompanionCount(name)));
+    const QString name = sel.first()->data(Qt::UserRole).toString();
+    gameStateManager* gsm = gameStateManager::instance();
+    const int owned = gsm->ownedCompanionCount(name);
+    const int qty = sellQuantitySpin ? sellQuantitySpin->value() : 1;
+    if (qty < 1)
+        return;
+    if (qty > owned) {
+        QMessageBox::warning(this, "Not enough owned",
+            QStringLiteral("You own only %1 of %2.").arg(owned).arg(name));
+        return;
+    }
+
+    const int valueEach = monsterSellValue(name);
+    const int total = valueEach * qty;
+    gsm->addGold(total, -1);
+    gsm->removeOwnedCompanion(name, qty);
+    populateStockList(); // refreshes both the buy catalog and the Your Companions list
+    qDebug() << "Sold" << qty << "of" << name << "for" << total;
+    QMessageBox::information(this, "Companions sold",
+        QStringLiteral("Sold %1 x %2 for %3 gold.\nRemaining owned: %4")
+            .arg(qty).arg(name).arg(total).arg(gsm->ownedCompanionCount(name)));
+}
+
+void ConfinementAndHoldingDialog::showSelectedCompanionInfo()
+{
+    const QList<QListWidgetItem*> sel = companionsListWidget->selectedItems();
+    if (sel.isEmpty()) {
+        QMessageBox::warning(this, "Nothing selected",
+            "Select a companion in Your Companions to view info.");
+        return;
+    }
+
+    const QString name = sel.first()->data(Qt::UserRole).toString();
+    const int value = monsterBuyCost(name);
+    QMessageBox::information(this, "Companion Info",
+        QStringLiteral("%1\n\n%2\n\nBuy: %3 gold | Sell: %4 gold | Owned: %5")
+            .arg(name, monsterStatsText(name)).arg(value).arg(monsterSellValue(name))
+            .arg(gameStateManager::instance()->ownedCompanionCount(name)));
 }
 
 void ConfinementAndHoldingDialog::realignCompanionID()

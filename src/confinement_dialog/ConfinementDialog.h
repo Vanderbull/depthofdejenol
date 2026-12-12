@@ -25,12 +25,15 @@ private slots:
     void bindCompanion();
     void identifyCompanion();
     void identifyCompanionGNE();
-    void sellCompanion();
     void realignCompanionID();
     void buyCompanion();
     void showCompanionInfo();
     void searchCompanion();
     void updateBuyFieldsFromList();
+
+    // Owned-companions list (view + sell from list)
+    void sellSelectedCompanion();
+    void showSelectedCompanionInfo();
 
     // Companion data helpers (monster table lookup + pricing + owned counts).
     QVariantMap findMonster(const QString& name) const;
@@ -46,6 +49,11 @@ private:
     void populateStockList();
     void connectSignalsAndSlots();
 
+    // Owned-companions list (view + sell from list)
+    void populateCompanionsList();
+    void updateCompanionsSelection();
+    void updateGoldLabel();
+
     // UI Builders
     QWidget* createLeftColumn();
     QWidget* createRightColumn();
@@ -55,13 +63,12 @@ private:
     QLineEdit *bindCostLineEdit = nullptr;
     QPushButton *bindButton = nullptr;
 
-    // UI Controls - Identify/Sell Section
+    // UI Controls - Identify Section
     QLineEdit *identifyCompLineEdit = nullptr;
     QLineEdit *identifyValueLineEdit = nullptr;
     QLineEdit *identifyIdCostLineEdit = nullptr;
     QPushButton *identifyGneButton = nullptr;
     QPushButton *identifyInfoButton = nullptr;
-    QPushButton *identifySellButton = nullptr;
     QPushButton *identifyIdButton = nullptr;
 
     // UI Controls - Buy Section
@@ -73,6 +80,15 @@ private:
     QPushButton *buyInfoButton = nullptr;
     QPushButton *exitButton = nullptr;
     QLabel *gneLabel = nullptr;
+
+    // UI Controls - Header
+    QLabel *goldLabel = nullptr;
+
+    // UI Controls - Your Companions (list + sell from list)
+    QListWidget *companionsListWidget = nullptr;
+    QSpinBox *sellQuantitySpin = nullptr;
+    QPushButton *sellSelectedCompanionButton = nullptr;
+    QPushButton *companionInfoButton = nullptr;
 };
 
 #endif // CONFINEMENTANDHOLDINGDIALOG_H
