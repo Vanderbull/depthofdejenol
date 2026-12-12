@@ -21,6 +21,10 @@ int GoldSinks::uncurseCost() {
     return 100;
 }
 
+int GoldSinks::combineCost() {
+    return 25; // small consolidation fee, like Identify/Uncurse
+}
+
 int GoldSinks::guildLevelCost(const QString& guildName, int currentLevel) {
     Q_UNUSED(guildName);
     // Guild leveling costs 500 × current level.
@@ -44,6 +48,7 @@ int GoldSinks::totalForCategory(const QString& category) {
     if (category == "rescue") return rescueCost(5);
     if (category == "identification") return identificationCost();
     if (category == "uncurse") return uncurseCost();
+    if (category == "combine") return combineCost();
     if (category == "guild") return guildLevelCost("Mage", 0);
     if (category == "rest") return restCostPerHour() * 8;
     if (category == "cure") return curePoisonCost() + cureBlindnessCost();
@@ -65,6 +70,7 @@ QList<QVariantMap> GoldSinks::allSinks() {
     add("rescue", rescueCost(5), "Rescue a party from floor 5");
     add("identification", identificationCost(), "Identify an unknown item");
     add("uncurse", uncurseCost(), "Remove a curse from an item");
+    add("combine", combineCost(), "Combine two identical charged items");
     add("guild", guildLevelCost("Mage", 0), "Guild level-up from level 0");
     add("rest", restCostPerHour() * 8, "Rest 8 hours for one member");
     add("cure", curePoisonCost() + cureBlindnessCost(), "Cure poison and blindness");
@@ -77,6 +83,7 @@ QString GoldSinks::sinkDescription(const QString& category) {
     if (category == "rescue") return "Hire rescuers to recover a wiped party.";
     if (category == "identification") return "Identify an unknown item at the General Store.";
     if (category == "uncurse") return "Remove a curse from an item at the General Store.";
+    if (category == "combine") return "Combine two identical charged items at the General Store.";
     if (category == "guild") return "Level up a guild at the Guild Hall.";
     if (category == "rest") return "Rest at the Tavern to restore HP and mana.";
     if (category == "cure") return "Cure poison or blindness at the Tavern.";

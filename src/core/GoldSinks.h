@@ -20,6 +20,9 @@ public:
     // Uncurse cost for an item.
     static int uncurseCost();
 
+    // Cost to combine two identical charged items at the General Store.
+    static int combineCost();
+
     // Guild level-up cost for a guild at a level.
     static int guildLevelCost(const QString& guildName, int currentLevel);
 

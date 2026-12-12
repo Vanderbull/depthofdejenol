@@ -30,6 +30,14 @@ static HeldItem makeHeldItem(const QString& name, bool identified = true) {
     return item;
 }
 
+// Clean item name stored on an inventory row (index in Qt::UserRole, clean
+// name in Qt::UserRole+1; the row text may append a " (N)" charge suffix).
+static QString inventoryCleanName(const QListWidgetItem* it)
+{
+    const QString n = it->data(Qt::UserRole + 1).toString();
+    return n.isEmpty() ? it->text() : n;
+}
+
 GeneralStore::GeneralStore(QWidget *parent)
     : QDialog(parent)
 {
@@ -110,7 +118,7 @@ void GeneralStore::setupUi()
     m_sellButton = new QPushButton("Sell Item", this);
     m_identifyButton = new QPushButton("Identify (50 GP)", this);
     m_uncurseButton = new QPushButton("Uncurse (100 GP)", this);
-    m_combineButton = new QPushButton("Combine Items", this);
+    m_combineButton = new QPushButton(QString("Combine Items (%1 GP)").arg(GoldSinks::combineCost()), this);
 
     buttonLayout->addWidget(m_buyButton);
     buttonLayout->addWidget(m_sellButton);
@@ -382,12 +390,22 @@ void GeneralStore::populatePlayerInventory()
 {
     m_playerInventoryList->clear();
     Character current = gameStateManager::instance()->getCurrentCharacter();
-    for (const HeldItem& item : current.inventory) {
-        {
-            QListWidgetItem* it = new QListWidgetItem(item.name);
-            it->setIcon(GameResources::entityIcon(item.name, "")); // items: no specific art -> generic
-            m_playerInventoryList->addItem(it);
+    for (int idx = 0; idx < current.inventory.size(); ++idx) {
+        const HeldItem& item = current.inventory[idx];
+        // Show the charge count for charged items (potions/scrolls/wands/orbs/
+        // charged rings-amulets) so half-used ones are easy to spot. The clean
+        // name is stored separately (the row text is not the identity — sell/
+        // identify/uncurse and reselects use the stored values).
+        QString label = item.name;
+        if (const ItemDef* def = ItemDatabase::instance().byId(item.M4E97)) {
+            if (def->charges > 0)
+                label += QString(" (%1)").arg(item.M4ED4);
         }
+        QListWidgetItem* it = new QListWidgetItem(label);
+        it->setIcon(GameResources::entityIcon(item.name, ""));
+        it->setData(Qt::UserRole, idx);             // inventory index (combine)
+        it->setData(Qt::UserRole + 1, item.name);   // clean name (sell/identify/uncurse)
+        m_playerInventoryList->addItem(it);
     }
 }
 
@@ -455,7 +473,7 @@ void GeneralStore::onPlayerInventorySelectionChanged()
     if (!selected) return;
 
     m_shopTable->clearSelection();
-    QString itemName = selected->text();
+    QString itemName = inventoryCleanName(selected);
     QVariantMap stats = gameStateManager::instance()->getItemStats(itemName);
 
     if (!stats.isEmpty()) {
@@ -504,7 +522,7 @@ void GeneralStore::sellSelectedItem()
     QListWidgetItem *selected = m_playerInventoryList->currentItem();
     if (!selected) return;
 
-    QString itemName = selected->text();
+    QString itemName = inventoryCleanName(selected);
     int activeIdx = gameStateManager::instance()->getCurrentCharacterIndex();
     Character current = gameStateManager::instance()->getCurrentCharacter();
 
@@ -532,7 +550,7 @@ void GeneralStore::identifySelectedItem()
         QMessageBox::information(this, "Identify Item", "Please select an item from your inventory to identify.");
         return;
     }
-    QString rawItemName = selectedItem->text();
+    QString rawItemName = inventoryCleanName(selectedItem);
     int activeIdx = gameStateManager::instance()->getCurrentCharacterIndex();
     Character current = gameStateManager::instance()->getCurrentCharacter();
     // 2. Check if the item is already identified
@@ -573,11 +591,9 @@ void GeneralStore::identifySelectedItem()
     // 6. Refresh UI Views & Show Outcome
     updateCharacterHeader();
     populatePlayerInventory();
-    // Reselect the newly named item in the list
-    QList<QListWidgetItem*> found = m_playerInventoryList->findItems(identifiedName, Qt::MatchExactly);
-    if (!found.isEmpty()) {
-        m_playerInventoryList->setCurrentItem(found.first());
-    }
+    // Reselect the renamed item in the list (it stayed at inventory index itemIdx).
+    if (itemIdx >= 0 && itemIdx < m_playerInventoryList->count())
+        m_playerInventoryList->setCurrentItem(m_playerInventoryList->item(itemIdx));
     // Update inspection pane and notify player
     m_itemDetailsText->setText(QString("<b>Identified: %1</b><br>%2")
                                    .arg(identifiedName)
@@ -597,7 +613,7 @@ void GeneralStore::uncurseSelectedItem()
         QMessageBox::information(this, "Uncurse Item", "Please select an item from your inventory to uncurse.");
         return;
     }
-    QString rawItemName = selectedItem->text();
+    QString rawItemName = inventoryCleanName(selectedItem);
     int activeIdx = gameStateManager::instance()->getCurrentCharacterIndex();
     Character current = gameStateManager::instance()->getCurrentCharacter();
     // 2. Query item metadata to check for cursed status
@@ -641,11 +657,9 @@ void GeneralStore::uncurseSelectedItem()
     // 6. Refresh UI Views & Show Outcome
     updateCharacterHeader();
     populatePlayerInventory();
-    // Reselect the cleansed item in the inventory list
-    QList<QListWidgetItem*> found = m_playerInventoryList->findItems(uncursedName, Qt::MatchExactly);
-    if (!found.isEmpty()) {
-        m_playerInventoryList->setCurrentItem(found.first());
-    }
+    // Reselect the cleansed item in the list (it stayed at inventory index itemIdx).
+    if (itemIdx >= 0 && itemIdx < m_playerInventoryList->count())
+        m_playerInventoryList->setCurrentItem(m_playerInventoryList->item(itemIdx));
     // Update details pane and notify player
     m_itemDetailsText->setText(QString("<b>Cleansed: %1</b><br>The dark aura surrounding this item has dissipated.")
                                    .arg(uncursedName));
@@ -659,59 +673,94 @@ void GeneralStore::uncurseSelectedItem()
 }
 void GeneralStore::combineSelectedItems()
 {
-    // 1. Get all currently selected items from player inventory
     QList<QListWidgetItem*> selectedItems = m_playerInventoryList->selectedItems();
-    // If fewer than 2 items are selected, inform the player
-    if (selectedItems.size() < 2) {
+    if (selectedItems.size() != 2) {
         QMessageBox::information(this, "Combine Items",
-            "Please select at least two items from your inventory to combine (hold Ctrl or Shift to select multiple).");
+            "Select exactly two items to combine (hold Ctrl or Shift to select two).");
         return;
     }
-    // 2. Extract item names
-    QString item1Name = selectedItems[0]->text();
-    QString item2Name = selectedItems[1]->text();
 
     int activeIdx = gameStateManager::instance()->getCurrentCharacterIndex();
     Character current = gameStateManager::instance()->getCurrentCharacter();
-    // 3. Query recipe / combination result via gameStateManager
-    // Checks for recipes (e.g. "Herb" + "Water" -> "Healing Potion")
-    QString combinedResult = gameStateManager::instance()->getCraftingRecipeResult(item1Name, item2Name);
-    // Fallback/Sample recipe check if no manager endpoint exists yet
-    if (combinedResult.isEmpty()) {
-        if ((item1Name.contains("Herb", Qt::CaseInsensitive) && item2Name.contains("Flask", Qt::CaseInsensitive)) ||
-            (item2Name.contains("Herb", Qt::CaseInsensitive) && item1Name.contains("Flask", Qt::CaseInsensitive))) {
-            combinedResult = "Healing Potion";
-        } else if (item1Name.contains("Iron Ore", Qt::CaseInsensitive) && item2Name.contains("Iron Ore", Qt::CaseInsensitive)) {
-            combinedResult = "Iron Bar";
-        }
-    }
-    // 4. Handle invalid combinations
-    if (combinedResult.isEmpty()) {
-        QMessageBox::warning(this, "Combination Failed",
-            QString("Combining '%1' and '%2' yields no usable result.").arg(item1Name, item2Name));
+
+    // Resolve the exact inventory entries (populatePlayerInventory stores the
+    // inventory index in Qt::UserRole — needed so duplicate names don't pick
+    // the wrong charge stack).
+    int idx1 = selectedItems[0]->data(Qt::UserRole).toInt();
+    int idx2 = selectedItems[1]->data(Qt::UserRole).toInt();
+    if (idx1 == idx2 || idx1 < 0 || idx2 < 0 ||
+        idx1 >= current.inventory.size() || idx2 >= current.inventory.size()) {
+        QMessageBox::warning(this, "Combine Failed", "Could not resolve the selected items.");
         return;
     }
-    // 5. Remove ingredients from inventory
-    int idx1 = findItemByName(current.inventory, item1Name);
-    if (idx1 >= 0) current.inventory.removeAt(idx1);
+    const HeldItem a = current.inventory[idx1];
+    const HeldItem b = current.inventory[idx2];
 
-    int idx2 = findItemByName(current.inventory, item2Name);
-    if (idx2 >= 0) current.inventory.removeAt(idx2);
-    // 6. Add new crafted item
-    current.inventory.append(makeHeldItem(combinedResult));
-    gameStateManager::instance()->setCharacterInventory(activeIdx, current.inventory);
-    // 7. Refresh UI Views & Show Outcome
-    populatePlayerInventory();
-    // Highlight the new item in inventory
-    QList<QListWidgetItem*> found = m_playerInventoryList->findItems(combinedResult, Qt::MatchExactly);
-    if (!found.isEmpty()) {
-        m_playerInventoryList->setCurrentItem(found.first());
+    // Rule: must be identical — same item (id), alignment, and identified status.
+    if (a.M4E97 != b.M4E97 || a.M4EA1 != b.M4EA1 ||
+        a.identified != b.identified || a.name != b.name) {
+        QMessageBox::warning(this, "Cannot Combine",
+            "Only identical items can be combined (same name, alignment, and identified status).");
+        return;
     }
-    // Update inspection panel and alert player
-    m_itemDetailsText->setText(QString("<b>Crafted: %1</b><br>Successfully combined %2 and %3.")
-                                   .arg(combinedResult, item1Name, item2Name));
+    // Rule: only charged items (potions/scrolls/wands/orbs/charged rings-amulets).
+    // Non-charged equipment (swords/armor) has no charges and cannot be combined
+    // into upgraded versions.
+    const ItemDef* def = ItemDatabase::instance().byId(a.M4E97);
+    if (!def || def->charges <= 0) {
+        QMessageBox::warning(this, "Cannot Combine",
+            "Only charged items (potions, scrolls, wands, orbs, charged rings/amulets) can be "
+            "combined; non-charged equipment cannot.");
+        return;
+    }
+    // Both must still have charges to merge.
+    if (a.M4ED4 <= 0 || b.M4ED4 <= 0) {
+        QMessageBox::warning(this, "Cannot Combine",
+            "Both items must have charges remaining to combine.");
+        return;
+    }
+    // Charge cap (~99): refuse if the sum would exceed it, so no charges are
+    // silently wasted. (def->charges is the item's count, not a max — the rules'
+    // example of two 3-charge potions -> 6 requires a higher cap.)
+    constexpr int kChargeCap = 99;
+    const int combinedCharges = a.M4ED4 + b.M4ED4;
+    if (combinedCharges > kChargeCap) {
+        QMessageBox::warning(this, "Cannot Combine",
+            QString("Combining would exceed the charge cap of %1 (current: %2 + %3).")
+                .arg(kChargeCap).arg(a.M4ED4).arg(b.M4ED4));
+        return;
+    }
+    // Rule: costs a small gold fee (like Identify/Uncurse), from party gold.
+    const int fee = GoldSinks::combineCost();
+    if (gameStateManager::instance()->getPartyGold() < fee) {
+        QMessageBox::warning(this, "Insufficient Gold",
+            QString("You need %1 GP to combine items. You only have %2 GP.")
+                .arg(fee).arg(gameStateManager::instance()->getPartyGold()));
+        return;
+    }
+    gameStateManager::instance()->spendPartyGold(fee);
 
-    QMessageBox::information(this, "Crafting Success",
-        QString("You combined %1 and %2 to create:\n\n✨ %3!")
-        .arg(item1Name, item2Name, combinedResult));
+    // Merge: one item with the summed charges (same id/alignment/identified/name).
+    HeldItem merged = a;
+    merged.M4ED4 = static_cast<int16_t>(combinedCharges);
+    // Remove the two originals (high index first), then append the merged item.
+    const int hi = qMax(idx1, idx2);
+    const int lo = qMin(idx1, idx2);
+    current.inventory.removeAt(hi);
+    current.inventory.removeAt(lo);
+    current.inventory.append(merged);
+    gameStateManager::instance()->setCharacterInventory(activeIdx, current.inventory);
+
+    // Refresh UI & highlight the merged item.
+    populatePlayerInventory();
+    // The merged item is appended last, so it is the last row.
+    if (m_playerInventoryList->count() > 0)
+        m_playerInventoryList->setCurrentItem(m_playerInventoryList->item(m_playerInventoryList->count() - 1));
+    m_itemDetailsText->setText(QString(
+        "<b>Combined: %1</b><br>%2 + %3 charges -> %4 charges (fee %5 GP).")
+        .arg(merged.name).arg(a.M4ED4).arg(b.M4ED4).arg(merged.M4ED4).arg(fee));
+
+    QMessageBox::information(this, "Combine Success",
+        QString("You combined two %1 items (%2 + %3 charges) into one with %4 charges.\nFee: %5 GP.")
+            .arg(merged.name).arg(a.M4ED4).arg(b.M4ED4).arg(merged.M4ED4).arg(fee));
 }
