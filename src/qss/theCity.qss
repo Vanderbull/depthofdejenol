@@ -23,7 +23,6 @@ QToolButton {
     border-radius: 4px;
     padding: 8px 16px;
     font-size: 11pt;
-    min-width: 100px;
 }
 
 QToolButton:hover { border-color: #5a5a7a; }

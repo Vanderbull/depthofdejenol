@@ -215,7 +215,37 @@ void theCity::setupUi()
     exitButton = new QToolButton(this);
     abyssButton = new QToolButton(this);
     abyssButton->setText("Abyss");
-    
+
+    // City location buttons: objectNames enable the theCity.qss accent rules
+    // (previously never matched - no setObjectName was called) and give a stable
+    // hook for style scoping. min-width 100 moves from QSS to C++ here: Qt 6.8
+    // has no overridable sizeHint virtual, so setMinimumWidth is the direct way.
+    const QList<QToolButton*> cityButtons = {
+        generalStoreButton, morgueButton, guildsButton, dungeonButton, confinementButton,
+        seerButton, templeButton, bankButton, tavernButton, libraryButton,
+        questBoardButton, questChainButton, characterSheetButton, bestiaryButton,
+        journalButton, npcButton, exitButton, abyssButton
+    };
+    for (QToolButton* b : cityButtons)
+        b->setMinimumWidth(100);
+    generalStoreButton->setObjectName(QStringLiteral("generalStoreButton"));
+    morgueButton->setObjectName(QStringLiteral("morgueButton"));
+    guildsButton->setObjectName(QStringLiteral("guildsButton"));
+    dungeonButton->setObjectName(QStringLiteral("dungeonButton"));
+    confinementButton->setObjectName(QStringLiteral("confinementButton"));
+    seerButton->setObjectName(QStringLiteral("seerButton"));
+    bankButton->setObjectName(QStringLiteral("bankButton"));
+    exitButton->setObjectName(QStringLiteral("exitButton"));
+    templeButton->setObjectName(QStringLiteral("templeButton"));
+    tavernButton->setObjectName(QStringLiteral("tavernButton"));
+    libraryButton->setObjectName(QStringLiteral("libraryButton"));
+    questBoardButton->setObjectName(QStringLiteral("questBoardButton"));
+    questChainButton->setObjectName(QStringLiteral("questChainButton"));
+    characterSheetButton->setObjectName(QStringLiteral("characterSheetButton"));
+    bestiaryButton->setObjectName(QStringLiteral("bestiaryButton"));
+    journalButton->setObjectName(QStringLiteral("journalButton"));
+    npcButton->setObjectName(QStringLiteral("npcButton"));
+    abyssButton->setObjectName(QStringLiteral("abyssButton"));
 
     gridLayout->addWidget(generalStoreButton,   0, 0);
     gridLayout->addWidget(morgueButton,        0, 1);
