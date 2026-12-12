@@ -52,6 +52,36 @@ QToolButton#bankButton:hover { background-color: #335a4a; }
 QToolButton#exitButton { background-color: #4a2727; border-color: #7a3a3a; color: #ff6060; }
 QToolButton#exitButton:hover { background-color: #5a3333; color: #ff8080; }
 
+QToolButton#templeButton { background-color: #4a4227; border-color: #7a6a3a; }
+QToolButton#templeButton:hover { background-color: #5a4e33; }
+
+QToolButton#tavernButton { background-color: #4a2f1a; border-color: #7a4a2a; }
+QToolButton#tavernButton:hover { background-color: #5a3a22; }
+
+QToolButton#libraryButton { background-color: #274a42; border-color: #4a7a6a; }
+QToolButton#libraryButton:hover { background-color: #335a4a; }
+
+QToolButton#questBoardButton { background-color: #4a4230; border-color: #7a6a4a; }
+QToolButton#questBoardButton:hover { background-color: #5a4e3a; }
+
+QToolButton#questChainButton { background-color: #2e3440; border-color: #5a6a8a; }
+QToolButton#questChainButton:hover { background-color: #3a4250; }
+
+QToolButton#characterSheetButton { background-color: #3a3a38; border-color: #5a5a52; }
+QToolButton#characterSheetButton:hover { background-color: #444440; }
+
+QToolButton#bestiaryButton { background-color: #3a3a27; border-color: #5a5a3a; }
+QToolButton#bestiaryButton:hover { background-color: #44442f; }
+
+QToolButton#journalButton { background-color: #332a4a; border-color: #5a4a7a; }
+QToolButton#journalButton:hover { background-color: #3f335a; }
+
+QToolButton#npcButton { background-color: #4a3020; border-color: #7a4a3a; }
+QToolButton#npcButton:hover { background-color: #5a3a2a; }
+
+QToolButton#abyssButton { background-color: #1a1a24; border-color: #3a3a5a; }
+QToolButton#abyssButton:hover { background-color: #22222e; }
+
 QListWidget#playerList {
     border: 1px solid #3c3c42;
     border-radius: 4px;
