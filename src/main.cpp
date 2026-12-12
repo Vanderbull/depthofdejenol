@@ -30,6 +30,41 @@
 #include "src/dungeon_dialog/DungeonDialog.h"
 #include "src/mainMenu.h"
 #include "src/theCity.h"
+#include "src/core/gameStateManager.h"
+#include <QKeyEvent>
+#include <QTimer>
+#include <QWidget>
+
+// Debug/cheat: app-wide Ctrl+Shift+G grants 10000 party gold. An app-level
+// event filter sees/consumes the key before any window, so it works in the
+// city, dungeon, store and dialogs (including over the automap, which swallows
+// non-Escape keys). Deferred QMessageBox avoids a nested event loop in the filter.
+class DebugCheatFilter : public QObject {
+public:
+    bool eventFilter(QObject *obj, QEvent *ev) override {
+        if (ev->type() == QEvent::KeyPress) {
+            const auto *ke = static_cast<QKeyEvent *>(ev);
+            if (ke->modifiers() == (Qt::CTRL | Qt::SHIFT) && ke->key() == Qt::Key_G) {
+                gameStateManager::instance()->addPartyGold(10000);
+                const int gold = gameStateManager::instance()->getPartyGold();
+                qInfo().noquote() << "[debug] +10000 gold ->" << gold;
+                // Anchor the feedback to the window you're in (not a free
+                // top-level), so dismissing it returns to that window instead
+                // of dropping to the root main menu.
+                QWidget *parent = QApplication::focusWidget()
+                    ? QApplication::focusWidget()->window()
+                    : nullptr;
+                if (!parent) parent = QApplication::activeWindow();
+                QTimer::singleShot(0, parent, [parent, gold] {
+                    QMessageBox::information(parent, "Debug Cheat",
+                        QString("Granted 10000 gold.\nParty gold: %1").arg(gold));
+                });
+                return true; // consume: no window/widget acts on it
+            }
+        }
+        return QObject::eventFilter(obj, ev);
+    }
+};
 
 int main(int argc, char *argv[]) {
     // Determine platform based on command line argument
@@ -150,5 +185,10 @@ int main(int argc, char *argv[]) {
 
     GameMenu w;
     w.show();
+
+    // Install the debug/cheat for the app's lifetime (menu + every game window).
+    static DebugCheatFilter cheatFilter;
+    qApp->installEventFilter(&cheatFilter);
+
     return a.exec();
 }
