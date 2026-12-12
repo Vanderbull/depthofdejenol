@@ -69,12 +69,13 @@ void GeneralStore::setupUi()
     // Shop Section
     QVBoxLayout *shopLayout = new QVBoxLayout();
     QLabel *shopTitle = new QLabel("<b>Store Items</b>", this);
-    m_shopTable = new QTableWidget(0, 4, this);
-    m_shopTable->setHorizontalHeaderLabels({"Item", "Type", "Price", "Stats / Effect"});
-    m_shopTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    m_shopTable = new QTableWidget(0, 3, this);
+    m_shopTable->setHorizontalHeaderLabels({"Item", "Type", "Price"});
+    // Item stretches to fill the panel; Type/Price are content-sized. Stats/effects
+    // are shown in the detail pane on selection, so there is no separate column.
+    m_shopTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
     m_shopTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
     m_shopTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
-    m_shopTable->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
 
     m_shopTable->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_shopTable->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -92,8 +93,9 @@ void GeneralStore::setupUi()
     inventoryLayout->addWidget(inventoryTitle);
     inventoryLayout->addWidget(m_playerInventoryList);
 
-    contentLayout->addLayout(shopLayout, 3);
-    contentLayout->addLayout(inventoryLayout, 2);
+    // Equal stretch: shop list and player inventory split 50/50.
+    contentLayout->addLayout(shopLayout, 1);
+    contentLayout->addLayout(inventoryLayout, 1);
     mainLayout->addLayout(contentLayout, 3);
     // --- Item Details / Inspection Box ---
     m_itemDetailsText = new QTextEdit(this);
@@ -335,10 +337,6 @@ void GeneralStore::loadItemsFromCsv(const QString& filePath)
 void GeneralStore::populateShopItems()
 {
     m_shopTable->setRowCount(0);
-    // Standard header keys to filter out from the stats display
-    static const QSet<QString> nonStatKeys = {
-        "name", "type", "cost", "price", "gp", "desc"
-    };
 
     for (int i = 0; i < m_availableShopItems.size(); ++i) {
         const QVariantMap& item = m_availableShopItems[i];
@@ -363,33 +361,11 @@ void GeneralStore::populateShopItems()
         } else if (item.contains("gp")) {
             cost = item.value("gp").toInt();
         }
-        // Dynamically collect all additional stats from the CSV
-        QStringList statsList;
-        for (auto it = item.constBegin(); it != item.constEnd(); ++it) {
-            QString key = it.key();
-
-            if (nonStatKeys.contains(key)) continue;
-
-            QString val = it.value().toString().trimmed();
-            if (val.isEmpty()) continue;
-            // Capitalize key name for UI formatting (e.g., "atk" -> "Atk")
-            QString formattedKey = key;
-            if (!formattedKey.isEmpty()) {
-                formattedKey[0] = formattedKey[0].toUpper();
-            }
-
-            statsList.append(QString("%1: %2").arg(formattedKey, val));
-        }
-        // Build summary string: show collected stats, or fall back to description if no extra stats exist
-        QString statsDisplayStr = statsList.join(" | ");
-        if (statsDisplayStr.isEmpty() && item.contains("desc")) {
-            statsDisplayStr = item.value("desc").toString();
-        }
-        // Create table items
+        // Create table items (stats/effects are shown in the detail pane on
+        // selection, so there is no separate stats column).
         QTableWidgetItem *nameItem  = new QTableWidgetItem(name);
         QTableWidgetItem *typeItem  = new QTableWidgetItem(type);
         QTableWidgetItem *costItem  = new QTableWidgetItem(QString("%1 GP").arg(cost));
-        QTableWidgetItem *statsItem = new QTableWidgetItem(statsDisplayStr);
 
         costItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         // Store entire QVariantMap in UserRole on the primary item
@@ -399,7 +375,6 @@ void GeneralStore::populateShopItems()
         m_shopTable->setItem(i, 0, nameItem);
         m_shopTable->setItem(i, 1, typeItem);
         m_shopTable->setItem(i, 2, costItem);
-        m_shopTable->setItem(i, 3, statsItem);
     }
 }
 
