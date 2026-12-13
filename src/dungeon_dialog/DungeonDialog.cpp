@@ -2,6 +2,7 @@
 #include "src/character_dialog/CharacterDialog.h"
 #include "DungeonDialog.h"
 #include <QSettings>
+#include <algorithm>
 #include "DungeonHandlers.h"
 #include "../core/gameStateManager.h"
 #include "../core/audioManager.h"
@@ -982,6 +983,11 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     m_partyStatusList->setMaximumHeight(60);
     m_partyStatusList->setFocusPolicy(Qt::NoFocus);
     partyBoxLayout->addWidget(m_partyStatusList);
+    m_partyStatusList->setToolTip("Click a party member to switch the active/current character.");
+    connect(m_partyStatusList, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) {
+        if (!item) return;
+        setActiveCharacter(item->data(Qt::UserRole).toInt());
+    });
     rightPanelLayout->addWidget(partyBox);
 
     // 4. Integrated Minimap
@@ -1891,35 +1897,36 @@ int DungeonDialog::participantForCharacter(int charIdx) const
 void DungeonDialog::switchActiveCharacter(int dir)
 {
     if (!m_combatState) return;
-    QList<int> living; // player participant indices, alive
+    QList<int> charIdxs;
     for (int i = 0; i < m_combatState->participantCount(); ++i) {
         const CombatParticipant& p = m_combatState->participant(i);
-        if (p.isPlayer && p.isAlive) living.append(i);
+        if (p.isPlayer && p.isAlive) charIdxs.append(p.charIdx);
     }
-    if (living.isEmpty()) return;
-    if (living.size() == 1) {
-        m_activeCharParticipant = living.first();
-        m_activeCharIdx = m_combatState->participant(living.first()).charIdx;
-        gameStateManager::instance()->setCurrentCharacterIndex(m_activeCharIdx);
-        updateCombatActiveUI();
-        return;
-    }
-    int curIdx = m_activeCharIdx;
-    if (m_activeCharParticipant >= 0 && m_activeCharParticipant < m_combatState->participantCount())
-        curIdx = m_combatState->participant(m_activeCharParticipant).charIdx;
-    int pos = -1;
-    for (int k = 0; k < living.size(); ++k)
-        if (m_combatState->participant(living[k]).charIdx == curIdx) { pos = k; break; }
+    std::sort(charIdxs.begin(), charIdxs.end());
+    if (charIdxs.isEmpty()) return;
+    int pos = charIdxs.indexOf(m_activeCharIdx);
     if (pos < 0) pos = 0;
-    int nxt = (pos + dir) % living.size();
-    if (nxt < 0) nxt += living.size();
-    const int pick = living[nxt];
-    m_activeCharParticipant = pick;
-    m_activeCharIdx = m_combatState->participant(pick).charIdx;
-    // Keep the game's current character in sync so item/spell/flee use the active.
-    gameStateManager::instance()->setCurrentCharacterIndex(m_activeCharIdx);
+    int nxt = (pos + dir) % charIdxs.size();
+    if (nxt < 0) nxt += charIdxs.size();
+    setActiveCharacter(charIdxs[nxt]);
+}
+
+void DungeonDialog::setActiveCharacter(int charIdx)
+{
+    auto* gsm = gameStateManager::instance();
+    if (!gsm) return;
+    const auto& members = gsm->getPartyMembers();
+    if (charIdx < 0 || charIdx >= members.size()) return;
+    const Character& c = members[charIdx];
+    if (!c.isAlive || c.hp <= 0) return; // can't switch to a dead member
+    gsm->setCurrentCharacterIndex(charIdx);
+    if (m_inCombat && m_combatState) {
+        const int p = participantForCharacter(charIdx);
+        if (p >= 0) { m_activeCharParticipant = p; m_activeCharIdx = charIdx; }
+    }
     updateCombatActiveUI();
-    logMessage(QString("Active character: %1").arg(m_combatState->participant(pick).name));
+    updatePartyPanel();
+    logMessage(QString("Active character: %1").arg(c.name));
 }
 
 void DungeonDialog::ensureActiveCharacterAlive()
@@ -1930,25 +1937,19 @@ void DungeonDialog::ensureActiveCharacterAlive()
         if (p.isPlayer && p.isAlive) return; // active still fine
     }
     // Active died/is invalid: switch to the next living player (by charIdx, wrap).
-    QList<int> living;
+    QList<int> charIdxs;
     for (int i = 0; i < m_combatState->participantCount(); ++i) {
         const CombatParticipant& p = m_combatState->participant(i);
-        if (p.isPlayer && p.isAlive) living.append(i);
+        if (p.isPlayer && p.isAlive) charIdxs.append(p.charIdx);
     }
-    if (living.isEmpty()) { m_activeCharParticipant = -1; m_activeCharIdx = -1; updateCombatActiveUI(); return; }
+    std::sort(charIdxs.begin(), charIdxs.end());
+    if (charIdxs.isEmpty()) { m_activeCharParticipant = -1; m_activeCharIdx = -1; updateCombatActiveUI(); updatePartyPanel(); return; }
     int startChar = -1;
     if (m_activeCharParticipant >= 0 && m_activeCharParticipant < m_combatState->participantCount())
         startChar = m_combatState->participant(m_activeCharParticipant).charIdx;
-    int pick = living.first();
-    for (int i = 0; i < living.size(); ++i) {
-        const int ci = m_combatState->participant(living[i]).charIdx;
-        if (startChar < 0 || ci > startChar) { pick = living[i]; break; }
-    }
-    m_activeCharParticipant = pick;
-    m_activeCharIdx = m_combatState->participant(pick).charIdx;
-    gameStateManager::instance()->setCurrentCharacterIndex(m_activeCharIdx);
-    updateCombatActiveUI();
-    logMessage(QString("Active character (switched): %1").arg(m_combatState->participant(pick).name));
+    int pick = charIdxs.first();
+    for (int ci : charIdxs) { if (startChar < 0 || ci > startChar) { pick = ci; break; } }
+    setActiveCharacter(pick);
 }
 
 void DungeonDialog::updateCombatActiveUI()
@@ -2736,7 +2737,10 @@ void DungeonDialog::updatePartyPanel()
     auto& members = gsm->getPartyMembers();
     for (int i = 0; i < members.size(); ++i) {
         const Character& c = members[i];
-        QListWidgetItem* item = new QListWidgetItem(partyMemberStatusText(c));
+        QString text = partyMemberStatusText(c);
+        if (i == gsm->getCurrentCharacterIndex()) text = QStringLiteral("\u25B6 ") + text; // active/current marker
+        QListWidgetItem* item = new QListWidgetItem(text);
+        item->setData(Qt::UserRole, i); // party index; click to switch active
         item->setForeground(partyMemberColor(c));
         m_partyStatusList->addItem(item);
     }

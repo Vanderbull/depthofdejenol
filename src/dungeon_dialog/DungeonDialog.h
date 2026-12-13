@@ -164,6 +164,7 @@ public:
     int participantForCharacter(int charIdx) const;
     void switchActiveCharacter(int dir);
     void ensureActiveCharacterAlive();
+    void setActiveCharacter(int charIdx);
     void updateCombatActiveUI();
 
 private:
