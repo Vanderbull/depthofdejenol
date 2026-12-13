@@ -488,7 +488,7 @@ void theCity::on_abyssButton_clicked()
 }
 
 void theCity::on_confinementButton_clicked() {
-    ConfinementAndHoldingDialog *c = new ConfinementAndHoldingDialog(nullptr);
+    ConfinementAndHoldingDialog *c = new ConfinementAndHoldingDialog(this); // parent to the city so Exit returns here, not the main menu
     c->setAttribute(Qt::WA_DeleteOnClose);
     c->show();
 }
@@ -506,7 +506,7 @@ void theCity::on_seerButton_clicked() {
         return;
     }
 
-    SeerDialog *s = new SeerDialog(nullptr);
+    SeerDialog *s = new SeerDialog(this); // parent to the city so Exit returns here, not the main menu
     s->setAttribute(Qt::WA_DeleteOnClose);
     s->show();
 }
