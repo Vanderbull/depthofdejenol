@@ -72,6 +72,7 @@ SOURCES += \
     src/inventory_dialog/inventorydialog.cpp \
     src/options_dialog/optionsdialog.cpp \
     src/dungeon_dialog/DungeonDialog.cpp \
+    src/input/ActionRegistry.cpp \
     src/partyinfo_dialog/partyinfodialog.cpp \
     src/bank_dialog/TradeDialog.cpp \
     src/game_resources.cpp \
@@ -93,6 +94,7 @@ SOURCES += \
 # Typed, indexed view of MDATA3. Loaded once; consumers look items up by id or
 # name instead of scanning QVariantMaps.
 HEADERS += src/items/ItemDatabase.h
+HEADERS += src/input/ActionRegistry.h
 SOURCES += src/items/ItemDatabase.cpp
 HEADERS += src/victory_dialog/VictoryDialog.h
 SOURCES += src/victory_dialog/VictoryDialog.cpp
@@ -319,8 +321,8 @@ lessThan(VERSION_INT, 0): VERSION_INT = 0
 # Bump MAJOR for the first finishable release or a fundamental rework.
 # Bump MINOR for new features/mechanics. Bump PATCH for fixes/balance/polish.
 SEMVER_MAJOR = "7"
-SEMVER_MINOR = "17"
-SEMVER_PATCH = 2
+SEMVER_MINOR = "18"
+SEMVER_PATCH = 0
 SEMVER = \"$${SEMVER_MAJOR}.$${SEMVER_MINOR}.$${SEMVER_PATCH}\"
 
 # 3. Tell qmake to use the template

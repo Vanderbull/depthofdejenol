@@ -1,6 +1,7 @@
 
 #include "src/character_dialog/CharacterDialog.h"
 #include "DungeonDialog.h"
+#include "../input/ActionRegistry.h"
 #include <QSettings>
 #include <algorithm>
 #include "DungeonHandlers.h"
@@ -85,8 +86,8 @@ void DungeonDialog::setupControls() {
         {"Map",     &DungeonDialog::on_mapButton_clicked},
         {"Chest",   &DungeonDialog::on_chestButton_clicked},
         {"Teleport",&DungeonDialog::on_teleportButton_clicked},
-        {"Exit",    &DungeonDialog::on_exitButton_clicked},
         {"Stairs",  &DungeonDialog::on_stairsButton_clicked},
+        {"Help",    &DungeonDialog::on_helpButton_clicked},
     };
 
     // Loop through and create them automatically
@@ -3070,170 +3071,160 @@ void DungeonDialog::onEventTriggered(const GameEvent& ) { }
 
 void DungeonDialog::keyPressEvent(QKeyEvent *event)
 {
-    // Add this to see if the event is even reaching the function
     qDebug() << "Key Pressed:" << event->key();
-    // Tick combat shortcuts (design §4/§6). Movement/menus are blocked while in
-    // combat; the combat buttons/keys drive the tick engine. (C/V are group
-    // slots in combat but character-sheet/map elsewhere.)
-    if (m_inCombat) {
-        switch (event->key()) {
-            case Qt::Key_F: toggleAutoAttack(); event->accept(); return;
-            case Qt::Key_D: setPendingAction(PendingAction::Defend, -1);
-                { const QString o = resolveCombatTick(true); if (!o.isEmpty()) logMessage(o); }
-                event->accept(); return;
-            case Qt::Key_Z: selectGroup(0); event->accept(); return;
-            case Qt::Key_X: selectGroup(1); event->accept(); return;
-            case Qt::Key_C: selectGroup(2); event->accept(); return;
-            case Qt::Key_V: selectGroup(3); event->accept(); return;
-            case Qt::Key_S: on_combatSpellButton_clicked(); event->accept(); return;
-            case Qt::Key_Tab: switchActiveCharacter(1); event->accept(); return;
-            case Qt::Key_Backtab: switchActiveCharacter(-1); event->accept(); return;
-            case Qt::Key_Up: case Qt::Key_Down: case Qt::Key_Left: case Qt::Key_Right:
-            case Qt::Key_Q: case Qt::Key_E: case Qt::Key_T: case Qt::Key_R: case Qt::Key_O:
-            case Qt::Key_H: case Qt::Key_U: case Qt::Key_I: case Qt::Key_1:
-            case Qt::Key_M: case Qt::Key_Escape:
-                event->ignore(); return;   // block movement/menus in combat
-            default: break;
-        }
+
+    // Single source of truth: resolve the pressed key to a logical action via
+    // the registry (context-aware), then dispatch. Rebinding in Options takes
+    // effect immediately because dispatch reads the live binding.
+    input::ActionRegistry& reg = input::ActionRegistry::instance();
+    reg.load();
+
+    const auto ctx = m_inCombat ? input::ActionContext::Combat : input::ActionContext::Exploration;
+    const QKeySequence seq(event->key(), event->modifiers());
+    QString actionId;
+    for (const input::ActionDef& d : reg.actions()) {
+        const bool ctxOk = (d.context == input::ActionContext::Both) || (d.context == ctx);
+        if (!ctxOk) continue;
+        if (reg.currentKey(d.id) == seq) { actionId = d.id; break; }
     }
-    switch (event->key()) {
-        // --- Movement (WASD) ---
-        case Qt::Key_Up:
-            qDebug() << "up";
-            moveForward();
-            event->accept();
-            break;
-        case Qt::Key_Down:
-            qDebug() << "down";
-            moveBackward();
-            event->accept();
-            break;
-        case Qt::Key_Left:
-            qDebug() << "left";
-            moveStepLeft();
-            event->accept();
-            break;
-        case Qt::Key_Right:
-            qDebug() << "right";
-            moveStepRight();
-            event->accept();
-            break;
-        // --- Rotation (QE) ---
-        case Qt::Key_Q:
-            on_rotateLeftButton_clicked();
-            break;
-        case Qt::Key_E:
-            on_rotateRightButton_clicked();
-            break;
-        // --- Other Action Shortcuts ---
-        case Qt::Key_T:
-            useStairs();
-            break;
-        case Qt::Key_F:
-            on_fightButton_clicked();
-            break;
-        case Qt::Key_O:
-            on_openButton_clicked();
-            break;
-        case Qt::Key_R:
-            on_restButton_clicked();
-            break;
-        case Qt::Key_H: {
-            // 'H' is Eat (Hunger). F stays Fight, as before.
-            eatFromInventory();
-            break;
-        }
-        case Qt::Key_S:
-            on_spellButton_clicked();
-            break;
-        case Qt::Key_U:
-            on_teleportButton_clicked();
-            break;
-        case Qt::Key_I: 
-        { // The opening brace starts a new local scope
-            logMessage("Inventory Key Pressed"); 
-            // Using 'new' ensures the dialog stays open after this function ends
-            InventoryDialog *inventory = new InventoryDialog(this); 
-            inventory->setAttribute(Qt::WA_DeleteOnClose); 
-            inventory->show();
-            inventory->raise();
-            inventory->activateWindow();
-            break; // Break MUST be inside or immediately after the case
-        }
-        // NEW: Character Sheet Hotkey
-        case Qt::Key_C:
-        {
-            togglePartyInfo();
-            break;
-        }
-        case Qt::Key_1: {
-            logMessage("Opening Character Dialog...");
-            CharacterDialog *charDialog = new CharacterDialog(this);
-            charDialog->setAttribute(Qt::WA_DeleteOnClose);
-            charDialog->show();
-            charDialog->raise();
-            charDialog->activateWindow();
-            break;
-        }
-        case Qt::Key_D: {
-            // Drop functionality (defend is now a combat button)
-            on_dropButton_clicked();
-            event->accept();
-            break;
-        }
-        case Qt::Key_M: { // Toggle the standalone automap
-            if (m_standaloneMinimap) {
-                if (m_standaloneMinimap->isVisible()) {
-                    m_standaloneMinimap->hide();
-                    logMessage("Map closed.");
-                } else {
-                    m_standaloneMinimap->show();
-                    this->activateWindow();
-                    m_standaloneMinimap->raise();
-                    drawMinimap();
-                    logMessage("Map opened. Press V to reveal the entire map.");
-                }
-            }
-            event->accept();
-            break;
-        }
-        case Qt::Key_V: { // Toggle reveal-all (opens the map if closed)
-            if (m_standaloneMinimap) {
-                bool on = !m_standaloneMinimap->isRevealAllEnabled();
-                m_standaloneMinimap->setRevealAll(on); // triggers drawMinimap via the toggled signal
-                if (!m_standaloneMinimap->isVisible()) {
-                    m_standaloneMinimap->show();
-                }
-                this->activateWindow();
-                m_standaloneMinimap->raise();
-                logMessage(on ? "Revealing entire map." : "Restoring map fog.");
-            }
-            event->accept();
-            break;
-        }
-        case Qt::Key_Escape:
-            // ESC -> main menu. The GameMenu owns this dungeon (decoupled from
-            // the city) and keeps it alive/hidden so ESC on the menu returns
-            // here at the same spot. Do NOT close: the window must survive.
-            event->accept();
-            emit exitedDungeonToMainMenu();
-            break;
-        case Qt::Key_B:
-            on_spellBuffersButton_clicked();
-            break;
-        case Qt::Key_F1: castSpellBuffer(0); break;
-        case Qt::Key_F2: castSpellBuffer(1); break;
-        case Qt::Key_F3: castSpellBuffer(2); break;
-        case Qt::Key_F4: castSpellBuffer(3); break;
-        case Qt::Key_F5: castSpellBuffer(4); break;
-        case Qt::Key_F6: castSpellBuffer(5); break;
-        case Qt::Key_F7: castSpellBuffer(6); break;
-        case Qt::Key_F8: castSpellBuffer(7); break;
-        case Qt::Key_F9: castSpellBuffer(8); break;
-        default:
-            QDialog::keyPressEvent(event);
-            break;
+    if (actionId.isEmpty()) {
+        if (m_inCombat) { event->ignore(); return; }   // block movement/menus in combat
+        QDialog::keyPressEvent(event);
+        return;
     }
+    dispatchAction(actionId, event);
+}
+
+void DungeonDialog::dispatchAction(const QString& actionId, QKeyEvent* event)
+{
+    auto accept = [&] { event->accept(); };
+
+    if (actionId == "move.forward")     { moveForward(); accept(); }
+    else if (actionId == "move.backward")  { moveBackward(); accept(); }
+    else if (actionId == "move.left")      { moveStepLeft(); accept(); }
+    else if (actionId == "move.right")     { moveStepRight(); accept(); }
+    else if (actionId == "rotate.left")    { on_rotateLeftButton_clicked(); accept(); }
+    else if (actionId == "rotate.right")   { on_rotateRightButton_clicked(); accept(); }
+    else if (actionId == "stairs")         { useStairs(); accept(); }
+    else if (actionId == "fight")          { on_fightButton_clicked(); accept(); }
+    else if (actionId == "open")           { on_openButton_clicked(); accept(); }
+    else if (actionId == "rest")           { on_restButton_clicked(); accept(); }
+    else if (actionId == "eat")            { eatFromInventory(); accept(); }
+    else if (actionId == "spell")          { on_spellButton_clicked(); accept(); }
+    else if (actionId == "teleport")       { on_teleportButton_clicked(); accept(); }
+    else if (actionId == "drop")           { on_dropButton_clicked(); accept(); }
+    else if (actionId == "inventory") {
+        logMessage("Inventory Key Pressed");
+        InventoryDialog *inventory = new InventoryDialog(this);
+        inventory->setAttribute(Qt::WA_DeleteOnClose);
+        inventory->show(); inventory->raise(); inventory->activateWindow();
+        accept();
+    }
+    else if (actionId == "character.sheet") {
+        logMessage("Opening Character Dialog...");
+        CharacterDialog *charDialog = new CharacterDialog(this);
+        charDialog->setAttribute(Qt::WA_DeleteOnClose);
+        charDialog->show(); charDialog->raise(); charDialog->activateWindow();
+        accept();
+    }
+    else if (actionId == "party.info")     { togglePartyInfo(); accept(); }
+    else if (actionId == "map") {
+        if (m_standaloneMinimap) {
+            if (m_standaloneMinimap->isVisible()) { m_standaloneMinimap->hide(); logMessage("Map closed."); }
+            else { m_standaloneMinimap->show(); this->activateWindow(); m_standaloneMinimap->raise();
+                   drawMinimap(); logMessage("Map opened. Press V to reveal the entire map."); }
+        }
+        accept();
+    }
+    else if (actionId == "reveal.map") {
+        if (m_standaloneMinimap) {
+            bool on = !m_standaloneMinimap->isRevealAllEnabled();
+            m_standaloneMinimap->setRevealAll(on);
+            if (!m_standaloneMinimap->isVisible()) m_standaloneMinimap->show();
+            this->activateWindow(); m_standaloneMinimap->raise();
+            logMessage(on ? "Revealing entire map." : "Restoring map fog.");
+        }
+        accept();
+    }
+    else if (actionId == "spell.buffers")  { on_spellBuffersButton_clicked(); accept(); }
+    else if (actionId == "main.menu")      { event->accept(); emit exitedDungeonToMainMenu(); }
+    else if (actionId == "help")           { openHelpOverlay(); accept(); }
+    else if (actionId.startsWith("spell.buffer.")) {
+        bool ok = false;
+        const int idx = actionId.section(".", -1).toInt(&ok);
+        if (ok) castSpellBuffer(idx);
+        accept();
+    }
+    else if (actionId.startsWith("combat.")) {
+        if (actionId == "combat.auto")             toggleAutoAttack();
+        else if (actionId == "combat.defend")     { setPendingAction(PendingAction::Defend, -1);
+                                                    { const QString o = resolveCombatTick(true); if (!o.isEmpty()) logMessage(o); } }
+        else if (actionId.startsWith("combat.group.")) { bool ok=false; selectGroup(actionId.section(".", -1).toInt(&ok)); }
+        else if (actionId == "combat.spell")       on_combatSpellButton_clicked();
+        else if (actionId == "combat.next.active") switchActiveCharacter(1);
+        else if (actionId == "combat.prev.active") switchActiveCharacter(-1);
+        accept();
+    }
+    else {
+        QDialog::keyPressEvent(event);
+    }
+}
+
+void DungeonDialog::openHelpOverlay()
+{
+    input::ActionRegistry& reg = input::ActionRegistry::instance();
+    reg.load();
+
+    auto* dlg = new QDialog(this);
+    dlg->setWindowTitle("Help / Keybindings");
+    dlg->setMinimumSize(400, 480);
+    auto* lay = new QVBoxLayout(dlg);
+
+    auto* scroll = new QScrollArea;
+    scroll->setWidgetResizable(true);
+    auto* content = new QWidget;
+    auto* cl = new QVBoxLayout(content);
+
+    QStringList cats;
+    for (const auto& d : reg.actions())
+        if (!cats.contains(d.category)) cats << d.category;
+    // Keep Movement first, Combat near the top, then the rest in definition order.
+    auto catRank = [&](const QString& c) {
+        if (c == "Movement") return 0;
+        if (c == "Combat") return 1;
+        return 2;
+    };
+    std::sort(cats.begin(), cats.end(), [&](const QString& a, const QString& b) { return catRank(a) < catRank(b); });
+
+    QFont catFont; catFont.setBold(true);
+    for (const QString& cat : cats) {
+        auto* h = new QLabel(cat.toUpper());
+        h->setFont(catFont);
+        cl->addWidget(h);
+        for (const auto& d : reg.actions()) {
+            if (d.category != cat) continue;
+            auto* row = new QHBoxLayout;
+            row->addWidget(new QLabel(d.label));
+            row->addStretch();
+            row->addWidget(new QLabel(input::ActionRegistry::keyDisplayName(reg.currentKey(d.id))));
+            cl->addLayout(row);
+        }
+        cl->addWidget(new QLabel("")); // spacer
+    }
+    scroll->setWidget(content);
+    lay->addWidget(scroll, 1);
+
+    auto* close = new QPushButton("Close");
+    connect(close, &QPushButton::clicked, dlg, &QDialog::close);
+    lay->addWidget(close, 0, Qt::AlignRight);
+
+    dlg->setAttribute(Qt::WA_DeleteOnClose);
+    dlg->show(); dlg->raise(); dlg->activateWindow();
+}
+
+void DungeonDialog::on_helpButton_clicked()
+{
+    openHelpOverlay();
 }
 // Suppress unused parameter warnings
 void DungeonDialog::spawnMonsters(const QString& , int ) 
@@ -3299,15 +3290,7 @@ void DungeonDialog::updateDungeonView(const QImage& dungeonImage)
     }
 }
 
-void DungeonDialog::on_exitButton_clicked()
-{
-    QMessageBox::StandardButton reply = QMessageBox::question(
-        this, "Exit", "Exit to the City?", QMessageBox::Yes | QMessageBox::No
-    );
-    if (reply == QMessageBox::Yes) {
-        handleSurfaceExit();
-    }
-}
+
 
 void DungeonDialog::on_rotateLeftButton_clicked()
 {

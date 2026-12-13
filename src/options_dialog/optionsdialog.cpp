@@ -16,6 +16,15 @@
 #include <QString>
 #include <QDateTime>
 #include <QtGlobal>
+#include <QTabWidget>
+#include <QScrollArea>
+#include <QEvent>
+#include <QKeyEvent>
+#include <QMessageBox>
+#include <QApplication>
+#include <QHash>
+#include <algorithm>
+#include "../input/ActionRegistry.h"
 
 namespace {
 // Every Game Settings checkbox persists to the same ini file the rest of the
@@ -33,6 +42,174 @@ void saveMusicVolume(float volume)
     settings.setValue("Audio/MusicVolume", qBound(0.0f, volume, 1.0f));
 }
 } // namespace
+
+// Live keybinding editor: lists every registry action grouped by category with
+// its current binding. Click a key to rebind (capture the next key, with
+// swap/override/cancel conflict handling); saves to game_settings.ini [Controls/]
+// immediately. Reserved actions (e.g. ESC -> main menu) can't be changed.
+class KeybindingsEditor : public QWidget
+{
+public:
+    explicit KeybindingsEditor(QWidget* parent = nullptr) : QWidget(parent) { build(); }
+
+protected:
+    bool eventFilter(QObject* obj, QEvent* e) override
+    {
+        if (m_capturing && e->type() == QEvent::KeyPress) {
+            auto* ke = static_cast<QKeyEvent*>(e);
+            if (ke->key() == Qt::Key_Escape) { cancelCapture(); return true; }
+            commitCapture(m_capturingId, ke);
+            return true;
+        }
+        return QWidget::eventFilter(obj, e);
+    }
+
+private:
+    input::ActionRegistry& reg() { return input::ActionRegistry::instance(); }
+
+    void build()
+    {
+        reg().load();
+        auto* outer = new QVBoxLayout(this);
+        auto* scroll = new QScrollArea;
+        scroll->setWidgetResizable(true);
+        m_rows = new QWidget;
+        m_rowsLayout = new QVBoxLayout(m_rows);
+        scroll->setWidget(m_rows);
+        rebuildRows();
+        auto* resetBtn = new QPushButton("Reset to Defaults");
+        connect(resetBtn, &QPushButton::clicked, this, [this] {
+            reg().resetAll(); reg().save(); rebuildRows(); setStatus("All bindings reset to defaults.");
+        });
+        outer->addWidget(scroll, 1);
+        outer->addWidget(resetBtn);
+        m_status = new QLabel("Click a key to rebind it, then press the new key. Esc cancels.");
+        m_status->setWordWrap(true);
+        outer->addWidget(m_status);
+        setFocusPolicy(Qt::StrongFocus);
+    }
+
+    void rebuildRows()
+    {
+        while (m_rowsLayout->count()) {
+            QLayoutItem* item = m_rowsLayout->takeAt(0);
+            if (QWidget* w = item->widget()) w->deleteLater();
+            delete item;
+        }
+        m_keyButtons.clear();
+
+        QStringList cats;
+        for (const auto& d : reg().actions())
+            if (!cats.contains(d.category)) cats << d.category;
+        auto catRank = [](const QString& c) { return (c == "Movement") ? 0 : (c == "Combat") ? 1 : 2; };
+        std::sort(cats.begin(), cats.end(), [&](const QString& a, const QString& b) { return catRank(a) < catRank(b); });
+
+        QFont catFont; catFont.setBold(true);
+        for (const QString& cat : cats) {
+            auto* h = new QLabel(cat.toUpper()); h->setFont(catFont);
+            m_rowsLayout->addWidget(h);
+            for (const auto& d : reg().actions()) {
+                if (d.category != cat) continue;
+                auto* row = new QHBoxLayout;
+                row->addWidget(new QLabel(d.label), 1);
+                const bool reserved = input::ActionRegistry::isReservedId(d.id);
+                auto* btn = new QPushButton(input::ActionRegistry::keyDisplayName(reg().currentKey(d.id)));
+                btn->setFocusPolicy(Qt::NoFocus);
+                if (reserved) {
+                    btn->setToolTip("Reserved — cannot be changed.");
+                    btn->setEnabled(false);
+                } else {
+                    connect(btn, &QPushButton::clicked, this, [this, id = d.id] { startCapture(id); });
+                }
+                m_keyButtons.insert(d.id, btn);
+                row->addWidget(btn);
+                m_rowsLayout->addLayout(row);
+            }
+            m_rowsLayout->addWidget(new QLabel("")); // spacer
+        }
+    }
+
+    void startCapture(const QString& id)
+    {
+        m_capturingId = id;
+        m_capturing = true;
+        if (auto* btn = m_keyButtons.value(id)) btn->setText("Press a key...");
+        qApp->installEventFilter(this);
+        setStatus("Press the new key (Esc cancels).");
+    }
+
+    void cancelCapture()
+    {
+        m_capturing = false;
+        m_capturingId.clear();
+        qApp->removeEventFilter(this);
+        rebuildRows();
+        setStatus("Rebind cancelled.");
+    }
+
+    void commitCapture(const QString& id, QKeyEvent* ke)
+    {
+        m_capturing = false;
+        m_capturingId.clear();
+        qApp->removeEventFilter(this);
+
+        input::ActionRegistry& r = reg();
+        const input::ActionDef* d = r.actionById(id);
+        if (!d) { rebuildRows(); return; }
+        if (r.isReservedId(id)) { rebuildRows(); setStatus("This binding is reserved and can't be changed."); return; }
+
+        const QKeySequence newKey(ke->key(), ke->modifiers());
+        if (newKey.isEmpty()) { rebuildRows(); setStatus("Invalid key."); return; }
+
+        const QKeySequence oldKey = r.currentKey(id);
+        const QStringList conflicts = r.usersOfKey(newKey, d->context, id);
+
+        if (conflicts.isEmpty()) {
+            r.rebind(id, newKey);
+            r.save();
+            rebuildRows();
+            setStatus(QString("%1 bound to %2.").arg(d->label, r.keyDisplayName(newKey)));
+            return;
+        }
+
+        QStringList otherLabels;
+        for (const QString& cid : conflicts)
+            if (const auto* o = r.actionById(cid)) otherLabels << o->label;
+
+        QMessageBox box(this);
+        box.setWindowTitle("Key Conflict");
+        box.setText(QString("%1 is already bound to:\n%2\n\nChoose how to resolve:")
+                        .arg(r.keyDisplayName(newKey), otherLabels.join("\n")));
+        auto* swapB = box.addButton("Swap with first", QMessageBox::AcceptRole);
+        auto* overrideB = box.addButton("Override (unbind those)", QMessageBox::DestructiveRole);
+        auto* cancelB = box.addButton("Cancel", QMessageBox::RejectRole);
+        box.exec();
+        if (box.clickedButton() == swapB) {
+            const QString other = conflicts.first();
+            r.clear(id);
+            r.rebind(other, oldKey);
+            r.rebind(id, newKey);
+            r.save();
+            rebuildRows(); setStatus("Swapped bindings.");
+        } else if (box.clickedButton() == overrideB) {
+            for (const QString& c : conflicts) r.clear(c);
+            r.rebind(id, newKey);
+            r.save();
+            rebuildRows(); setStatus("Override applied; conflicting bindings cleared.");
+        } else {
+            rebuildRows(); setStatus("Rebind cancelled.");
+        }
+    }
+
+    void setStatus(const QString& s) { if (m_status) m_status->setText(s); }
+
+    QWidget* m_rows = nullptr;
+    QVBoxLayout* m_rowsLayout = nullptr;
+    QLabel* m_status = nullptr;
+    QHash<QString, QPushButton*> m_keyButtons;
+    QString m_capturingId;
+    bool m_capturing = false;
+};
 
 void OptionsDialog::onNoMusicToggled(bool checked)
 {
@@ -170,7 +347,8 @@ OptionsDialog::OptionsDialog(QWidget *parent) : QDialog(parent) {
 void OptionsDialog::setupUi()
 {
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
-    QGridLayout *topGrid = new QGridLayout();
+    QTabWidget *tabs = new QTabWidget(this);
+
     // Game Settings Group
     QGroupBox *gameSettingsBox = new QGroupBox("Game Settings");
     QGridLayout *gameSettingsLayout = new QGridLayout(gameSettingsBox);
@@ -195,7 +373,6 @@ void OptionsDialog::setupUi()
     gameSettingsLayout->addWidget(noAutosaveCheckBox, 3, 1);
     gameSettingsLayout->addWidget(noAutomapCursorBlinkCheckBox, 4, 0);
     gameSettingsLayout->addWidget(companionsFightCheckBox, 5, 0);
-    topGrid->addWidget(gameSettingsBox, 0, 0);
 
     // Font Settings Group
     QGroupBox *fontSettingsBox = new QGroupBox("Font Settings");
@@ -214,7 +391,6 @@ void OptionsDialog::setupUi()
     defaultButton = new QPushButton("Default");
     fontSettingsLayout->addWidget(defaultButton, 0, Qt::AlignCenter);
 
-    topGrid->addWidget(fontSettingsBox, 0, 1);
     // Connect font buttons
     connect(propFontButton, &QPushButton::clicked, this, &OptionsDialog::onSelectProportionalFont);
     connect(fixedFontButton, &QPushButton::clicked, this, &OptionsDialog::onSelectFixedFont);
@@ -251,7 +427,7 @@ void OptionsDialog::setupUi()
     noMusicCheckBox = new QCheckBox("No Music");
     connect(noMusicCheckBox, &QCheckBox::toggled, this, &OptionsDialog::onNoMusicToggled);
 
-    QHBoxLayout *musicRow = new QHBoxLayout();
+    QHBoxLayout *musicRow = new QHBoxLayout;
     musicRow->addWidget(musicVolSlider);
     musicRow->addWidget(noMusicCheckBox);
     audioLayout->addLayout(musicRow);
@@ -272,13 +448,11 @@ void OptionsDialog::setupUi()
         const QSignalBlocker blocker(noSoundFxCheckBox);
         noSoundFxCheckBox->setChecked(audioManager::instance()->getSfxVolume() <= 0.0f);
     }
-    QHBoxLayout *sfxRow = new QHBoxLayout();
+    QHBoxLayout *sfxRow = new QHBoxLayout;
     sfxRow->addWidget(sfxVolSlider);
     sfxRow->addWidget(noSoundFxCheckBox);
     audioLayout->addLayout(sfxRow);
 
-    mainLayout->addWidget(audioBox);
-    topGrid->addWidget(audioBox, 1, 0);
     // File Backups Group
     QGroupBox *fileBackupsBox = new QGroupBox("File Backups");
     QVBoxLayout *fileBackupsLayout = new QVBoxLayout(fileBackupsBox);
@@ -288,8 +462,26 @@ void OptionsDialog::setupUi()
     fileBackupsLayout->addWidget(lastBackupLabel, 0, Qt::AlignCenter);
     fileBackupsLayout->addWidget(backupButton);
     fileBackupsLayout->addWidget(restoreButton);
-    topGrid->addWidget(fileBackupsBox, 1, 1);
-    mainLayout->addLayout(topGrid);
+
+    // --- Tabs ---
+    QWidget *gameTab = new QWidget;
+    auto *gameLayout = new QVBoxLayout(gameTab);
+    gameLayout->addWidget(gameSettingsBox);
+    gameLayout->addWidget(fontSettingsBox);
+    tabs->addTab(gameTab, "Game");
+
+    tabs->addTab(audioBox, "Audio");
+    tabs->addTab(fileBackupsBox, "Backups");
+
+    // Keybindings tab (live rebinding, single source of truth)
+    QWidget *kbTab = new QWidget;
+    auto *kbLayout = new QVBoxLayout(kbTab);
+    auto *kbEditor = new KeybindingsEditor(kbTab);
+    kbLayout->addWidget(kbEditor, 1);
+    tabs->addTab(kbTab, "Keybindings");
+
+    mainLayout->addWidget(tabs, 1);
+
     // OK and Cancel Buttons
     QHBoxLayout *buttonLayout = new QHBoxLayout();
     okButton = new QPushButton("OK");
