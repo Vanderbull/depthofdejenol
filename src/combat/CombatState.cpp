@@ -14,6 +14,90 @@ void CombatState::clear() {
     m_initiativeOrder.clear();
     m_currentRound = 0;
     m_currentTurnIndex = -1;
+    m_groups.clear();
+    m_selectedGroup = 0;
+    m_tickTimer = 0.0f;
+}
+
+bool CombatState::addGroup(const QString& templateName, const QList<int>& memberIndices,
+                           Attitude attitude, int aggressionChance) {
+    if (m_groups.size() >= kMaxGroups) return false;
+    if (memberIndices.isEmpty()) return false;
+    for (int idx : memberIndices) {
+        if (idx < 0 || idx >= m_participants.size()) return false;
+        if (m_participants[idx].isPlayer) return false;  // groups hold monsters only
+    }
+    MonsterGroup g;
+    g.index = m_groups.size();
+    g.templateName = templateName;
+    g.memberIndices = memberIndices;
+    g.attitude = attitude;
+    g.aggressionChance = qBound(0, aggressionChance, 100);
+    m_groups.append(g);
+    return true;
+}
+
+MonsterGroup* CombatState::group(int index) {
+    if (index < 0 || index >= m_groups.size()) return nullptr;
+    return &m_groups[index];
+}
+
+const MonsterGroup* CombatState::group(int index) const {
+    if (index < 0 || index >= m_groups.size()) return nullptr;
+    return &m_groups[index];
+}
+
+void CombatState::setSelectedGroup(int index) {
+    if (index >= 0 && index < m_groups.size()) m_selectedGroup = index;
+}
+
+QList<int> CombatState::livingMembers(int groupIdx) const {
+    QList<int> result;
+    const MonsterGroup* g = group(groupIdx);
+    if (!g) return result;
+    for (int idx : g->memberIndices) {
+        if (idx >= 0 && idx < m_participants.size() && m_participants[idx].isAlive)
+            result.append(idx);
+    }
+    return result;
+}
+
+int CombatState::groupAliveCount(int groupIdx) const { return livingMembers(groupIdx).size(); }
+bool CombatState::groupAllDead(int groupIdx) const { return groupAliveCount(groupIdx) == 0; }
+
+void CombatState::setGroupAttitude(int groupIdx, Attitude attitude) {
+    if (MonsterGroup* g = group(groupIdx)) g->attitude = attitude;
+}
+
+AggressionResult CombatState::rollAggression(int groupIdx, QRandomGenerator& rng) {
+    AggressionResult r;
+    MonsterGroup* g = group(groupIdx);
+    if (!g) return r;
+    r.previous = g->attitude;
+    r.current = g->attitude;
+    if (g->attitude == Attitude::Hostile) return r;      // never flips back here
+    if (g->aggressionChance <= 0) return r;
+    if (rng.bounded(100) < g->aggressionChance) {
+        r.flipped = true;
+        r.freeOpeningStrike = true;   // free opening strike that tick (design §2)
+        r.current = Attitude::Hostile;
+        g->attitude = Attitude::Hostile;
+    }
+    return r;
+}
+
+QList<AggressionResult> CombatState::advanceTick(float dt, QRandomGenerator& rng) {
+    QList<AggressionResult> results;
+    m_tickTimer += dt;
+    if (m_tickInterval <= 0.0f) return results;
+    if (m_tickTimer < m_tickInterval) return results;   // interval not elapsed
+    m_tickTimer = 0.0f;
+    for (int i = 0; i < m_groups.size(); ++i) {
+        const MonsterGroup* g = group(i);
+        if (g && g->attitude != Attitude::Hostile)
+            results.append(rollAggression(i, rng));
+    }
+    return results;
 }
 
 void CombatState::rollInitiative() {

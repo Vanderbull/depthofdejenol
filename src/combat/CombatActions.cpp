@@ -31,6 +31,109 @@ int CombatActions::targetArmorClass(const CombatParticipant& target) {
     return 10 + target.level / 2 + qBound(0, target.def / 12, 8);
 }
 
+namespace {
+// Effective attack/defense on a comparable scale for the §5 hit formula.
+// Guild combat is non-stacking: the participant carries its ACTIVE guild's
+// rating, so it simply adds to this combatant's attack (no stacking).
+double effectiveAttack(const CombatParticipant& p) {
+    return 10.0 + p.level + qBound(0, p.dex / 3, 6) + p.guildCombat / 10.0;
+}
+double effectiveDefense(const CombatParticipant& p) {
+    return 10.0 + p.level / 2.0 + qBound(0, p.def / 12, 8);
+}
+// Size modifier: small targets are harder to hit, large easier (§5).
+double sizeHitMod(int sizeClass) { return qBound(-0.25, sizeClass * 0.02, 0.25); }
+constexpr double kHitCoef = 0.04;  // tunable (A-D) sensitivity
+} // namespace
+
+// Explicit-actor attack using the §5 formula: clamped hit chance, size mod,
+// per-swing crit (2-4x via critChance), opening backstab (3-4x via
+// backstabChance), resistance mitigation, parry/defend halving. Multi-swing
+// (attacker.swings, +1 dual-wield) resolves one roll per swing; if the target
+// dies mid-swings the caller/group carries the rest. Returns damage dealt, or
+// -1 on a full miss / invalid. The legacy attack() keeps the d20 path.
+int CombatActions::attackFor(int attackerIdx, int targetIndex, QString& result, bool hitResolved) {
+    if (!m_state || !m_engine) { result = "No combat"; return -1; }
+    if (attackerIdx < 0) { result = "No attacker"; return -1; }
+    if (targetIndex < 0 || targetIndex >= m_state->participantCount()) { result = "Invalid target"; return -1; }
+
+    CombatParticipant& attacker = m_state->participant(attackerIdx);
+    CombatParticipant& target = m_state->participant(targetIndex);
+    if (!target.isAlive) { result = "Target is already dead"; return -1; }
+
+    // Confusion: 25% chance to hit a random ally instead (preserve).
+    if (attacker.confusionDuration > 0 && QRandomGenerator::global()->bounded(100) < 25) {
+        QList<int> allies;
+        for (int i = 0; i < m_state->participantCount(); ++i)
+            if (i != attackerIdx && m_state->participant(i).isAlive && m_state->participant(i).isPlayer == attacker.isPlayer)
+                allies.append(i);
+        if (!allies.isEmpty()) {
+            int allyIdx = allies[QRandomGenerator::global()->bounded(allies.size())];
+            CombatParticipant& ally = m_state->participant(allyIdx);
+            int damage = qMax(1, static_cast<int>(attacker.att * attacker.swings * attacker.damageMod / 100.0));
+            if (ally.isDefending) damage = qMax(1, damage / 2);
+            ally.hp -= damage;
+            if (ally.hp <= 0) { ally.hp = 0; ally.isAlive = false;
+                result = QString("%1 is confused and hits %2 for %3 damage — %4 is slain!").arg(attacker.name).arg(ally.name).arg(damage).arg(ally.name);
+            } else {
+                result = QString("%1 is confused and hits %2 for %3 damage!").arg(attacker.name).arg(ally.name).arg(damage);
+            }
+            return damage;
+        }
+    }
+
+    int swings = qMax(1, attacker.swings);
+    if (attacker.canDualWield) { attacker.canDualWield = false; swings += 1; }  // dual-wield adds a swing (was unreachable)
+
+    const double physRes = qBound(0.0, target.resistances[0], 0.95);  // physical/generic (index 0)
+    int totalDamage = 0;
+    bool anyHit = false;
+    QString log;
+    for (int s = 0; s < swings && target.isAlive; ++s) {
+        if (target.isDodged) { target.isDodged = false; log += QString("%1 dodges the strike! "); continue; }
+        // Hit chance (§5): clamp(0.50 + (A-D)*k + sizeMod, 0.05, 0.95)
+        const double hitChance = qBound(0.05,
+            0.50 + (effectiveAttack(attacker) - effectiveDefense(target)) * kHitCoef + sizeHitMod(target.sizeClass),
+            0.95);
+        bool hit = hitResolved || (QRandomGenerator::global()->bounded(10000) / 10000.0) < hitChance;
+        if (!hitResolved && QRandomGenerator::global()->bounded(100) < 5) hit = false;  // small fumble (preserve feel)
+        if (!hit) {
+            log += QString("%1 misses! ");
+            SoundEffects::instance()->play(SoundEffects::Type::Miss);
+            continue;
+        }
+        anyHit = true;
+        // Per-swing base damage (no swings multiplier — swings are the loop).
+        const double levelMult = 1.0 + (attacker.levelScale * attacker.level) / 100.0;
+        int dmg = qMax(1, static_cast<int>(attacker.att * attacker.damageMod / 100.0 * levelMult)) + QRandomGenerator::global()->bounded(0, 5);
+        bool crit = false;
+        // Crit: critChance -> x2-4 (§5).
+        if (!hitResolved && attacker.critChance > 0 && QRandomGenerator::global()->bounded(10000) / 10000.0 < attacker.critChance) {
+            dmg *= 2 + QRandomGenerator::global()->bounded(3); crit = true;
+        }
+        // Backstab: backstabChance on the opening swing -> 3-4x (§3).
+        else if (s == 0 && attacker.backstabChance > 0 && QRandomGenerator::global()->bounded(10000) / 10000.0 < attacker.backstabChance) {
+            dmg *= 3 + QRandomGenerator::global()->bounded(2); crit = true;
+        }
+        dmg = qMax(1, static_cast<int>(dmg * (1.0 - physRes)));  // resistances (§5)
+        if (target.isParried) { target.isParried = false; dmg = qMax(1, dmg / 2); }  // parry consumes
+        else if (target.isDefending) dmg = qMax(1, dmg / 2);  // defend stance halves
+        target.hp -= dmg;
+        totalDamage += dmg;
+        if (target.hp <= 0) {
+            target.hp = 0; target.isAlive = false;
+            log += QString("%1 hits %2 for %3 damage — %4 is slain!").arg(attacker.name).arg(target.name).arg(dmg).arg(target.name);
+            SoundEffects::instance()->play(SoundEffects::Type::Death);
+        } else {
+            log += QString("%1 hits %2 for %3 damage.").arg(attacker.name).arg(target.name).arg(dmg);
+            SoundEffects::instance()->play(crit ? SoundEffects::Type::CriticalHit : SoundEffects::Type::Hit);
+        }
+    }
+    result = log;
+    if (!anyHit && !hitResolved) return -1;  // all missed/dodged
+    return totalDamage;
+}
+
 int CombatActions::attack(int targetIndex, QString& result, bool hitResolved) {
     if (!m_state || !m_engine) { result = "No combat"; return -1; }
     int attackerIdx = m_engine->currentParticipantIndex();
@@ -180,33 +283,33 @@ int CombatActions::attack(int targetIndex, QString& result, bool hitResolved) {
     }
 }
 
-void CombatActions::defend(QString& result) {
+void CombatActions::defendFor(int actorIdx, QString& result) {
     if (!m_state || !m_engine) { result = "No combat"; return; }
-    int idx = m_engine->currentParticipantIndex();
-    if (idx < 0) { result = "No defender"; return; }
-    CombatParticipant& defender = m_state->participant(idx);
+    if (actorIdx < 0 || actorIdx >= m_state->participantCount()) { result = "No defender"; return; }
+    CombatParticipant& defender = m_state->participant(actorIdx);
     defender.hasActed = true;
     // A defensive stance halves all damage taken until the next round.
     defender.isDefending = true;
     result = QString("%1 takes a defensive stance.").arg(defender.name);
 }
 
-int CombatActions::castSpell(int targetIndex, int spellPower, QString& result) {
+void CombatActions::defend(QString& result) {
+    defendFor(m_engine->currentParticipantIndex(), result);
+}
+
+int CombatActions::castSpellFor(int casterIdx, int targetIndex, int spellPower, QString& result) {
     if (!m_state || !m_engine) { result = "No combat"; return -1; }
     SoundEffects::instance()->play(SoundEffects::Type::SpellCast);
-    int casterIdx = m_engine->currentParticipantIndex();
-    if (casterIdx < 0) { result = "No caster"; return -1; }
-    if (targetIndex < 0 || targetIndex >= m_state->participantCount()) {
-        result = "Invalid target"; return -1;
-    }
+    if (casterIdx < 0 || casterIdx >= m_state->participantCount()) { result = "No caster"; return -1; }
+    if (targetIndex < 0 || targetIndex >= m_state->participantCount()) { result = "Invalid target"; return -1; }
 
     CombatParticipant& caster = m_state->participant(casterIdx);
     CombatParticipant& target = m_state->participant(targetIndex);
-
     if (!target.isAlive) { result = "Target is already dead"; return -1; }
 
-    // Spell damage: spellPower + caster.att
+    // Spell damage: spellPower + caster.att, mitigated by target resistance (§5).
     int damage = spellPower + caster.att;
+    damage = qMax(1, static_cast<int>(damage * (1.0 - qBound(0.0, target.resistances[0], 0.95))));
     target.hp -= damage;
     if (target.hp <= 0) {
         target.hp = 0;
@@ -218,6 +321,10 @@ int CombatActions::castSpell(int targetIndex, int spellPower, QString& result) {
             .arg(caster.name).arg(target.name).arg(damage);
     }
     return damage;
+}
+
+int CombatActions::castSpell(int targetIndex, int spellPower, QString& result) {
+    return castSpellFor(m_engine->currentParticipantIndex(), targetIndex, spellPower, result);
 }
 
 int CombatActions::castSpellAdvanced(int targetIndex, const QString& spellName,
@@ -720,8 +827,12 @@ void CombatActions::cureStatus(int targetIndex, uint statusFlag, QString& result
 
 bool CombatActions::useItem(int itemIndex, Character& user, QString& result) {
     if (!m_state || !m_engine) { result = "No combat"; return false; }
-    int userIdx = m_engine->currentParticipantIndex();
-    if (userIdx < 0) { result = "No user"; return false; }
+    return useItemFor(m_engine->currentParticipantIndex(), itemIndex, user, result);
+}
+
+bool CombatActions::useItemFor(int actorIdx, int itemIndex, Character& user, QString& result) {
+    if (!m_state || !m_engine) { result = "No combat"; return false; }
+    if (actorIdx < 0 || actorIdx >= m_state->participantCount()) { result = "No user"; return false; }
 
     if (itemIndex < 0 || itemIndex >= user.inventory.size()) {
         result = "No such item.";
@@ -733,7 +844,7 @@ bool CombatActions::useItem(int itemIndex, Character& user, QString& result) {
 
     // Resolve the effect on the combat participant, then consume the item via
     // Character::useConsumable so inventory HP/charges stay authoritative.
-    CombatParticipant& participant = m_state->participant(userIdx);
+    CombatParticipant& participant = m_state->participant(actorIdx);
 
     if (lower.contains("healing") || lower.contains("health")) {
         const ItemDef* def = ItemDatabase::instance().byName(itemName);

@@ -13,12 +13,11 @@ bool MonsterAI::isMonsterTurn() const {
     return !m_state->participant(idx).isPlayer;
 }
 
-MonsterAI::Decision MonsterAI::decide() const {
+MonsterAI::Decision MonsterAI::decide(int actorIdx) const {
     if (!m_state || !m_engine) return Decision::Attack;
-    int idx = m_engine->currentParticipantIndex();
-    if (idx < 0) return Decision::Attack;
-
-    const CombatParticipant& monster = m_state->participant(idx);
+    if (actorIdx < 0) actorIdx = m_engine->currentParticipantIndex();
+    if (actorIdx < 0) return Decision::Attack;
+    const CombatParticipant& monster = m_state->participant(actorIdx);
 
     // Bosses never run; they fight to the end.
     if (monster.level >= 5) {
@@ -49,9 +48,10 @@ MonsterAI::Decision MonsterAI::decide() const {
     return Decision::Attack;
 }
 
-int MonsterAI::chooseTarget() const {
+int MonsterAI::chooseTarget(int actorIdx) const {
     if (!m_state || !m_engine) return -1;
-    int monsterIdx = m_engine->currentParticipantIndex();
+    if (actorIdx < 0) actorIdx = m_engine->currentParticipantIndex();
+    int monsterIdx = actorIdx;
     if (monsterIdx < 0) return -1;
 
     // A monster's melee only reaches the front row; a spellcaster (ranged) can
@@ -82,19 +82,20 @@ int MonsterAI::chooseTarget() const {
     }
 }
 
-int MonsterAI::skillCheckAttack(int targetIdx, QString& result)
+int MonsterAI::skillCheckAttackFor(int monsterIdx, int targetIdx, QString& result)
 {
     if (!m_state || !m_engine || !m_actions) { result = "No combat"; return -1; }
     if (targetIdx < 0 || targetIdx >= m_state->participantCount()) { result = "No target"; return -1; }
+    if (monsterIdx < 0 || monsterIdx >= m_state->participantCount()) { result = "No monster"; return -1; }
     const CombatParticipant& target = m_state->participant(targetIdx);
-    const int monsterIdx = m_engine->currentParticipantIndex();
-    const QString monsterName = (monsterIdx >= 0) ? m_state->participant(monsterIdx).name : QStringLiteral("Monster");
+    const CombatParticipant& monster = m_state->participant(monsterIdx);
+    const QString monsterName = monster.name;
 
-    // Depth-scaled enemy attack via the 6.1b skill-check path. The monster's
+    // Depth-scaled enemy attack via the 6.1b skill-check path, resolving the
+    // hit through the §5 attackFor (explicit actor). The monster's
     // "Swordsmanship" level (calibrated at encounter build) encodes its combat
-    // skill and scales with its own level, i.e. with dungeon depth. The
-    // difficulty is the target's armor class. A success resolves the hit via
-    // attack() with the to-hit already confirmed; a failure whiffs.
+    // skill and scales with its own level (dungeon depth); the difficulty is
+    // the target's armor class. A success resolves the hit; a failure whiffs.
     const int difficulty = CombatActions::targetArmorClass(target);
     QString checkResult;
     const auto res = m_actions->skillCheck(QStringLiteral("Swordsmanship"), targetIdx, difficulty, checkResult);
@@ -102,7 +103,106 @@ int MonsterAI::skillCheckAttack(int targetIdx, QString& result)
         result = QStringLiteral("%1's strike falters. %2").arg(monsterName, checkResult);
         return -1;
     }
-    return m_actions->attack(targetIdx, result, /*hitResolved=*/true);
+    return m_actions->attackFor(monsterIdx, targetIdx, result, /*hitResolved=*/true);
+}
+
+int MonsterAI::skillCheckAttack(int targetIdx, QString& result)
+{
+    return skillCheckAttackFor(m_engine->currentParticipantIndex(), targetIdx, result);
+}
+
+// Explicit-actor turn (tick engine, §4): same decisions/targets as takeTurn()
+// but for a given monster, resolving hits through the §5 attackFor.
+QString MonsterAI::takeTurnFor(int actorIdx) {
+    if (!m_state || !m_engine || !m_actions) return "No combat";
+    if (actorIdx < 0) actorIdx = m_engine->currentParticipantIndex();
+    if (actorIdx < 0) return "No actor";
+    if (m_state->participant(actorIdx).isPlayer) return "Not a monster's turn";
+
+    Decision d = decide(actorIdx);
+    int monsterIdx = actorIdx;
+    QString monsterName = m_state->participant(monsterIdx).name;
+    const CombatParticipant& monster = m_state->participant(monsterIdx);
+
+    switch (d) {
+    case Decision::Flee: {
+        QString result;
+        m_actions->flee(result);
+        m_state->markActed(actorIdx);
+        return result;
+    }
+    case Decision::Attack: {
+        int targetIdx = chooseTarget(actorIdx);
+        if (targetIdx < 0) {
+            m_state->markActed(actorIdx);
+            return QString("%1 has no target!").arg(monsterName);
+        }
+        QString result;
+        int dmg = skillCheckAttackFor(actorIdx, targetIdx, result);
+        if (dmg >= 0 && monster.canPoison && m_state->participant(targetIdx).isAlive) {
+            QString poisonResult;
+            m_actions->applyStatus(targetIdx, GameConstants::Poisoned, 3, poisonResult);
+            result += " " + poisonResult;
+        }
+        m_state->markActed(actorIdx);
+        return result;
+    }
+    case Decision::CastSpell: {
+        if (monster.canBreathFire) {
+            QString result;
+            int totalDamage = 0;
+            for (int i = 0; i < m_state->participantCount(); ++i) {
+                CombatParticipant& p = m_state->participant(i);
+                if (p.isPlayer && p.isAlive) {
+                    int damage = 5 + QRandomGenerator::global()->bounded(10) + monster.level;
+                    p.hp -= damage;
+                    totalDamage += damage;
+                    if (p.hp <= 0) { p.hp = 0; p.isAlive = false; }
+                    else { QString fireResult; m_actions->applyStatus(i, GameConstants::OnFire, 2, fireResult); }
+                }
+            }
+            result = QString("%1 breathes fire for %2 total damage!").arg(monsterName).arg(totalDamage);
+            m_state->markActed(actorIdx);
+            return result;
+        }
+        if (SpellBook::instance().isLoaded()) {
+            QList<SpellDef> knownSpells = SpellBook::instance().spellsFor(
+                [&]() {
+                    Character c;
+                    c.name = monster.name;
+                    c.level = monster.level;
+                    c.strength = monster.att;
+                    c.intelligence = monster.att;
+                    c.wisdom = monster.att;
+                    c.constitution = monster.def;
+                    c.charisma = monster.def;
+                    c.dexterity = monster.speed;
+                    c.mana = 1000;
+                    c.maxMana = 1000;
+                    return c;
+                }()
+            );
+            if (!knownSpells.isEmpty()) {
+                const SpellDef& spell = knownSpells.first();
+                int targetIdx = chooseTarget(actorIdx);
+                if (targetIdx >= 0) {
+                    QString result;
+                    m_actions->castSpellBySchool(targetIdx, spell.name, result);
+                    m_state->markActed(actorIdx);
+                    return result;
+                }
+            }
+        }
+        int targetIdx = chooseTarget(actorIdx);
+        if (targetIdx < 0) { m_state->markActed(actorIdx); return QString("%1 has no target!").arg(monsterName); }
+        QString result;
+        skillCheckAttackFor(actorIdx, targetIdx, result);
+        m_state->markActed(actorIdx);
+        return result;
+    }
+    }
+    m_state->markActed(actorIdx);
+    return QString("%1 does nothing.").arg(monsterName);
 }
 
 QString MonsterAI::takeTurn() {

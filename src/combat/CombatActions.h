@@ -45,6 +45,15 @@ public:
     // keeps the classic to-hit behaviour for every existing caller.
     int attack(int targetIndex, QString& result, bool hitResolved = false);
 
+    // Explicit-actor variants for the tick engine (design §4/§5): same
+    // behaviour but the attacker/caster is given by index instead of the
+    // turn's current participant, so a tick can drive players, companions
+    // and monsters uniformly. attackFor uses the new §5 formula (clamped hit,
+    // size mod, crit 2-4x, backstab, resistances, guild combat).
+    int attackFor(int attackerIdx, int targetIndex, QString& result, bool hitResolved = false);
+    void defendFor(int actorIdx, QString& result);
+    int castSpellFor(int casterIdx, int targetIndex, int spellPower, QString& result);
+
     // To-hit maths, exposed so the balance curve is testable and tunable in
     // one place. Att/Def in the raw data are on very different scales (a
     // monster's `def` runs past 300, a character's armor def is ~50, and
@@ -131,6 +140,9 @@ public:
     // applied to both the combat participant and the Character, and the item
     // is consumed. Returns false when the item is missing or unusable.
     bool useItem(int itemIndex, Character& user, QString& result);
+    // Explicit-actor variant (tick engine): the actor is the given participant
+    // index rather than the turn engine's current participant.
+    bool useItemFor(int actorIdx, int itemIndex, Character& user, QString& result);
 
     // Flee: attempt to flee combat. Returns true on success.
     bool flee(QString& result);

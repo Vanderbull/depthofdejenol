@@ -4,6 +4,7 @@
 #include <QString>
 #include <QList>
 #include <QMetaType>
+#include <QRandomGenerator>
 
 // Which line a combatant stands in. Melee reaches only the front row, so a
 // back-row caster is protected while a front-row fighter still stands.
@@ -75,6 +76,40 @@ struct CombatParticipant {
     // Skill levels: skill name -> level. Populated by the UI when building a
     // combat participant from a Character. Used by skillMod()/skillCheck().
     QMap<QString, int> skillLevels;
+
+    // Tick-engine combat modifiers (design §3/§5). Defaults preserve the
+    // legacy behaviour when the new formula isn't in play.
+    int sizeClass = 0;              // >0 large (easier to hit, more HP scaling), <0 small (evasive)
+    double resistances[10] = {};    // per-element mitigation 0-1 (index 0 = physical/generic)
+    int guildCombat = 0;            // active guild's combat rating (non-stacking; active guild only)
+    double backstabChance = 0.0;    // opening/unalerted backstab chance 0-1
+    double critChance = 0.0;        // per-swing crit chance 0-1
+    int bindStrength = -1;          // >=0: bound companion with this strength; -1: not bound
+    int maxBindStrength = 0;
+};
+
+// Hostility attitude for a monster group (design: up to 4 groups per room,
+// Z/X/C/V slots). Neutral/Friendly groups can flip to Hostile on a per-tick
+// aggression roll; a flip grants that group a free opening strike for the tick.
+enum class Attitude { Friendly, Neutral, Hostile };
+
+// A group of instances sharing one monster template. memberIndices are indices
+// into CombatState::m_participants (the flat instance list the turn-based
+// engine already uses); alive counts derive from those. Additive overlay.
+struct MonsterGroup {
+    int index = -1;
+    QString templateName;
+    QList<int> memberIndices;
+    Attitude attitude = Attitude::Neutral;
+    int aggressionChance = 0;  // 0-100: per-tick chance to flip Neutral/Friendly -> Hostile
+};
+
+// Result of a per-tick aggression roll for one group.
+struct AggressionResult {
+    bool flipped = false;
+    bool freeOpeningStrike = false;  // true when this tick the group flipped to Hostile
+    Attitude previous = Attitude::Neutral;
+    Attitude current = Attitude::Neutral;
 };
 
 // Pure combat state — no Qt UI dependency. Holds participants, initiative order,
@@ -97,6 +132,13 @@ public:
     bool nextTurn();            // advances to next living participant; false if round over
     int currentTurnIndex() const { return m_currentTurnIndex; }
     const CombatParticipant* currentParticipant() const;
+    // Non-const accessor: may return the forced current (one-off legacy action).
+    CombatParticipant* currentParticipant() {
+        if (m_forcedCurrent >= 0 && m_forcedCurrent < m_participants.size()) return &m_participants[m_forcedCurrent];
+        return const_cast<CombatParticipant*>(static_cast<const CombatState*>(this)->currentParticipant());
+    }
+    void setForcedCurrent(int idx) { m_forcedCurrent = idx; }
+    void clearForcedCurrent() { m_forcedCurrent = -1; }
     int currentRound() const { return m_currentRound; }
 
     // Queries
@@ -131,11 +173,43 @@ public:
     // Reset hasActed for all participants (call at round start)
     void resetActedFlags();
 
+    // ---- Monster groups (design: up to 4 per room, Z/X/C/V slots) ----
+    // Additive to the flat participant list: the turn-based engine keeps using
+    // m_participants; groups are an overlay for the tick-based engine.
+    static constexpr int kMaxGroups = 4;
+
+    bool addGroup(const QString& templateName, const QList<int>& memberIndices,
+                  Attitude attitude = Attitude::Neutral, int aggressionChance = 0);
+    int groupCount() const { return m_groups.size(); }
+    MonsterGroup* group(int index);
+    const MonsterGroup* group(int index) const;
+    int selectedGroup() const { return m_selectedGroup; }
+    void setSelectedGroup(int index);
+    QList<int> livingMembers(int groupIdx) const;   // alive member indices
+    int groupAliveCount(int groupIdx) const;
+    bool groupAllDead(int groupIdx) const;
+    void setGroupAttitude(int groupIdx, Attitude attitude);
+
+    // Per-tick aggression roll (design §2): a Neutral/Friendly group with
+    // aggressionChance > 0 rolls to flip to Hostile; a flip grants a free
+    // opening strike that tick. Hostile groups never flip back here.
+    AggressionResult rollAggression(int groupIdx, QRandomGenerator& rng);
+
+    // Tick driver: accumulate dt; when the tick interval elapses, roll
+    // aggression for every Neutral/Friendly group and reset the timer.
+    // Returns the per-group results (empty until the interval elapses).
+    QList<AggressionResult> advanceTick(float dt, QRandomGenerator& rng);
+
 private:
     QList<CombatParticipant> m_participants;
     QList<int> m_initiativeOrder;  // indices into m_participants, sorted by initiative
     int m_currentRound = 0;
     int m_currentTurnIndex = -1;   // index into m_initiativeOrder
+    int m_forcedCurrent = -1;    // >=0 overrides the initiative cursor (one-off legacy action)
+    QList<MonsterGroup> m_groups;
+    int m_selectedGroup = 0;
+    float m_tickTimer = 0.0f;
+    float m_tickInterval = 2.0f;  // seconds per combat tick (design: ~2-3s)
 };
 
 #endif // COMBATSTATE_H

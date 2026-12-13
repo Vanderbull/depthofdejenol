@@ -153,6 +153,15 @@ public:
     void on_combatAttackButton_clicked(); // public for tests
     void updateCombatUI(); // public for tests
 
+    // --- Tick-based combat engine (design §1/§4/§6) ---
+    // Semi-auto real-time: a tick timer drives per-tick resolution order
+    // (player pending/auto-attack -> companions -> enemy groups -> status ->
+    // aggression -> victory). Manual attack/defend queue a pending action and
+    // resolve immediately; spell/item/flee apply then resolve the rest.
+    void toggleAutoAttack();
+    void selectGroup(int index);
+    void updateCombatTickUI();
+
 private:
     void awardBattleLoot();
     void setupControls();
@@ -243,6 +252,8 @@ public:
     QPushButton* m_combatUseItemBtn = nullptr;
     QPushButton* m_combatSpellBtn = nullptr;
     QPushButton* m_combatRowBtn = nullptr;   // v3.0.0 slice 3.3: front/back toggle
+    QPushButton* m_combatAutoBtn = nullptr;  // tick mode: toggle auto-attack (F)
+    QLabel* m_combatGroupLabel = nullptr;    // tick mode: selected monster group (Z/X/C/V)
     QLabel* m_combatMonsterHpLabel = nullptr;
     QLabel* m_combatPartyHpLabel = nullptr;
     QGroupBox* m_combatGroup = nullptr;
@@ -252,6 +263,29 @@ public:
     // monster. Rows carry the participant index in Qt::UserRole.
     QListWidget* m_combatTargetList = nullptr;
     QTimer* m_combatFxTimer = nullptr;   // v3.0.0 slice 3.8: clears flash effect
+
+    // --- Tick-based combat engine state (design §1/§4/§6) ---
+    QTimer* m_combatTickTimer = nullptr;
+    int m_tickIntervalMs = 2000;            // ~2s per combat tick (design §1)
+    enum class PendingAction { None, Attack, Defend, Spell, Item, Flee };
+    PendingAction m_pending = PendingAction::None;
+    int m_pendingTarget = -1;
+    bool m_autoAttack = false;
+    QRandomGenerator m_rng;                 // aggression rolls (seeded at combat start)
+    int m_currentCharParticipant = -1;      // combat participant index of the current character (acting player in tick mode)
+    float m_tickDt = 0.0f;
+
+    void buildMonsterGroups();                          // group flat monsters by template (Hostile)
+    int activePlayerIndex() const;
+    int firstLivingMemberOfGroup(int groupIdx) const;
+    int firstLivingMonsterInHostileGroup() const;
+    bool isMonsterInAnyGroup(int participantIdx) const;
+    void provokeMonsterGroupOf(int monsterIdx);         // Slice 6: attacking a group makes it Hostile
+    QString resolveCombatTick(bool includePlayerAction = true);
+    void startCombatTick();
+    void stopCombatTick();
+    void onCombatTickTimeout();
+    void setPendingAction(PendingAction a, int target = -1);
 
     // Index of the monster the player has selected, or -1 when none is chosen.
     // Reads the selection list, so it is the same value the Attack button uses.

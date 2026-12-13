@@ -13,9 +13,13 @@ class MonsterAI {
 public:
     MonsterAI(CombatState* state, TurnEngine* engine, CombatActions* actions);
 
-    // Decide and execute the current monster's action.
+    // Decide and execute the current monster's action (current participant).
     // Returns a result string describing what happened.
     QString takeTurn();
+
+    // Explicit-actor variant: resolve monster `actorIdx`'s action without
+    // relying on the turn engine's current participant (tick engine, §4).
+    QString takeTurnFor(int actorIdx);
 
     // Check if current participant is a monster
     bool isMonsterTurn() const;
@@ -23,18 +27,17 @@ public:
     // AI decision enum
     enum class Decision { Attack, CastSpell, Flee };
 
-    // Decide what to do (without executing)
-    Decision decide() const;
+    // Decide what to do (without executing). actorIdx < 0 => current participant.
+    Decision decide(int actorIdx = -1) const;
 
-    // Choose a target for the current monster
-    int chooseTarget() const;
+    // Choose a target for the given monster. actorIdx < 0 => current.
+    int chooseTarget(int actorIdx = -1) const;
 
-    // Enemy attack via the 6.1b skill-check path: rolls the monster's
-    // "Swordsmanship" against the target's armor class and, on a success,
-    // resolves the hit with attack(..., hitResolved=true). Returns damage
-    // dealt or -1 on a whiff. The monster's combat skill is calibrated at
-    // encounter build, so the difficulty scales with its level (depth).
-    int skillCheckAttack(int targetIdx, QString& result);
+    // Enemy attack via the 6.1b skill-check path using the §5 attackFor.
+    // Returns damage dealt or -1 on a whiff. The monster's combat skill is
+    // calibrated at encounter build, so the difficulty scales with its level (depth).
+    int skillCheckAttackFor(int monsterIdx, int targetIdx, QString& result);
+    int skillCheckAttack(int targetIdx, QString& result);  // current-participant wrapper
 
 private:
     CombatState* m_state;

@@ -1156,23 +1156,31 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     m_combatUseItemBtn = new QPushButton("Item", m_combatGroup);
     m_combatSpellBtn = new QPushButton("Spell", m_combatGroup);
     m_combatRowBtn = new QPushButton("Row", m_combatGroup);
-    m_combatRowBtn->setToolTip("Move the current character between the front and back row.\n"
-                               "Melee only reaches the front row.");
+        m_combatRowBtn->setToolTip("Move the character whose turn it is. During their turn the acting\n"
+                                   "participant is the one the player controls.");
+        m_combatAutoBtn = new QPushButton("Auto", m_combatGroup);
+        m_combatAutoBtn->setCheckable(true);
+        m_combatAutoBtn->setFocusPolicy(Qt::NoFocus);
+        m_combatAutoBtn->setToolTip("Toggle auto-attack (F). Engages the selected monster group each tick.");
+        m_combatGroupLabel = new QLabel("Group: 0", m_combatGroup);
 
-    m_combatAttackBtn->setFocusPolicy(Qt::NoFocus);
-    m_combatDefendBtn->setFocusPolicy(Qt::NoFocus);
-    m_combatFleeBtn->setFocusPolicy(Qt::NoFocus);
-    m_combatUseItemBtn->setFocusPolicy(Qt::NoFocus);
-    m_combatSpellBtn->setFocusPolicy(Qt::NoFocus);
-    m_combatRowBtn->setFocusPolicy(Qt::NoFocus);
+        m_combatAttackBtn->setFocusPolicy(Qt::NoFocus);
+        m_combatDefendBtn->setFocusPolicy(Qt::NoFocus);
+        m_combatFleeBtn->setFocusPolicy(Qt::NoFocus);
+        m_combatUseItemBtn->setFocusPolicy(Qt::NoFocus);
+        m_combatSpellBtn->setFocusPolicy(Qt::NoFocus);
+        m_combatRowBtn->setFocusPolicy(Qt::NoFocus);
+        m_combatAutoBtn->setFocusPolicy(Qt::NoFocus);
 
-    combatBtnLayout->addWidget(m_combatAttackBtn);
-    combatBtnLayout->addWidget(m_combatDefendBtn);
-    combatBtnLayout->addWidget(m_combatFleeBtn);
-    combatBtnLayout->addWidget(m_combatUseItemBtn);
-    combatBtnLayout->addWidget(m_combatSpellBtn);
-    combatBtnLayout->addWidget(m_combatRowBtn);
-    combatLayout->addLayout(combatBtnLayout);
+        combatBtnLayout->addWidget(m_combatAttackBtn);
+        combatBtnLayout->addWidget(m_combatDefendBtn);
+        combatBtnLayout->addWidget(m_combatFleeBtn);
+        combatBtnLayout->addWidget(m_combatUseItemBtn);
+        combatBtnLayout->addWidget(m_combatSpellBtn);
+        combatBtnLayout->addWidget(m_combatRowBtn);
+        combatBtnLayout->addWidget(m_combatAutoBtn);
+        combatBtnLayout->addWidget(m_combatGroupLabel);
+        combatLayout->addLayout(combatBtnLayout);
 
     m_combatGroup->setVisible(false);
     rightPanelLayout->addWidget(m_combatGroup);
@@ -1187,7 +1195,7 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
         // Move the character whose turn it is. During their turn the acting
         // participant is the one the player controls.
         if (!m_inCombat || !m_combatState || !m_turnEngine) return;
-        const int idx = m_turnEngine->currentParticipantIndex();
+        const int idx = activePlayerIndex();
         if (idx < 0) return;
         const CombatParticipant& p = m_combatState->participant(idx);
         if (!p.isPlayer) return;
@@ -1199,6 +1207,7 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
                                 ? "front" : "back"));
         updateCombatUI();
     });
+    connect(m_combatAutoBtn, &QPushButton::clicked, this, &DungeonDialog::toggleAutoAttack);
 }
 
 void DungeonDialog::updateExperienceLabel()
@@ -1599,6 +1608,16 @@ bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
         combatParticipant.skillLevels = c.skillLevels;
     }
 
+    // Remember the current character's combat participant (the acting player in tick mode).
+    if (m_combatState) {
+        const QString curName = gsm->getPartyMember(gsm->getCurrentCharacterIndex()).name;
+        for (int i = 0; i < m_combatState->participantCount(); ++i)
+            if (m_combatState->participant(i).isPlayer && m_combatState->participant(i).name == curName) {
+                m_currentCharParticipant = i;
+                break;
+            }
+    }
+
     // Add monsters
     if (isBoss) {
         // Abyss boss floors (5/10) use the Abyssal boss builder; the main
@@ -1698,12 +1717,12 @@ bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
 
     logMessage(QString("<font color='red'>⚔️ Combat begins with %1!</font>").arg(monsterName));
 
-    // If a monster or companion goes first, take its turn (auto-act)
-    if (m_turnEngine->hasCurrentParticipant() && !m_combatActions->isPlayerTurn()) {
-        QString aiResult = autoActCombatTurn();
-        logMessage(aiResult);
-        advanceCombat();
-    }
+    // Tick-based combat (design §1/§4): group monsters, resolve the first tick,
+    // then run the tick timer (semi-auto real-time).
+    buildMonsterGroups();
+    QString first = resolveCombatTick(true);
+    if (!first.isEmpty()) logMessage(first);
+    if (m_inCombat) startCombatTick();
 
     return true;
 }
@@ -1711,49 +1730,25 @@ bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
 // --- Combat Action Slots ---
 void DungeonDialog::on_combatAttackButton_clicked()
 {
-    if (!m_inCombat || !m_combatActions || !m_turnEngine->hasCurrentParticipant()) return;
-    if (!m_combatActions->isPlayerTurn()) return;
+    if (!m_inCombat || !m_combatState) return;
 
-    // Attack the monster the player selected. Fall back to the first living
-    // monster when nothing is selected, so keyboard-only play still works.
+    // Manual attack: queue it and let the tick resolve the whole round
+    // (attackFor on the acting player, then companions/enemies/status/victory).
     int targetIdx = selectedMonsterIndex();
     if (targetIdx < 0) targetIdx = selectFirstLivingMonster();
     if (targetIdx < 0) return;
 
-    QString result;
-    m_combatActions->attack(targetIdx, result);
-    logMessage(result);
-
-    // Flash red if the player took damage (monster hits back), green on kill
-    // We detect this by checking if any player HP dropped — but simpler: flash
-    // red when the attack misses or the monster survives (player took damage)
-    // and green when the monster dies. For now, flash red on any player damage.
-    // The monster's counterattack happens in advanceCombat, so we flash there.
-
-    // Process deaths
-    QStringList deaths = m_deathHandler->processDeaths();
-    for (const QString& d : deaths) logMessage(d);
-
-    // Update game state HP
-    syncCombatToGameState();
-
-    m_turnEngine->markCurrentActed();
-    updateCombatUI();
-    advanceCombat();
+    setPendingAction(PendingAction::Attack, targetIdx);
+    const QString out = resolveCombatTick(true);
+    if (!out.isEmpty()) logMessage(out);
 }
 
 void DungeonDialog::on_combatDefendButton_clicked()
 {
-    if (!m_inCombat || !m_combatActions || !m_turnEngine->hasCurrentParticipant()) return;
-    if (!m_combatActions->isPlayerTurn()) return;
-
-    QString result;
-    m_combatActions->defend(result);
-    logMessage(result);
-
-    m_turnEngine->markCurrentActed();
-    updateCombatUI();
-    advanceCombat();
+    if (!m_inCombat || !m_combatState) return;
+    setPendingAction(PendingAction::Defend, -1);
+    const QString out = resolveCombatTick(true);
+    if (!out.isEmpty()) logMessage(out);
 }
 
 void DungeonDialog::on_combatFleeButton_clicked()
@@ -1765,8 +1760,12 @@ bool DungeonDialog::fleeCombat()
 {
     if (!m_inCombat || !m_combatActions) return false;
 
+    // Force the current character as the fleer (explicit actor via the
+    // combat-state forced cursor; the tick itself uses explicit actors).
+    m_combatState->setForcedCurrent(activePlayerIndex());
     QString result;
-    bool fled = m_combatActions->flee(result);
+    const bool fled = m_combatActions->flee(result);
+    m_combatState->clearForcedCurrent();
     logMessage(result);
 
     if (fled) {
@@ -1777,13 +1776,17 @@ bool DungeonDialog::fleeCombat()
         renderWireframeView();
         drawMinimap();
 
+        stopCombatTick();
         m_inCombat = false;
         m_combatGroup->setVisible(false);
         logMessage("You flee from combat!");
     } else {
-        // Failed to flee — monster gets a free attack
-        m_turnEngine->markCurrentActed();
-        advanceCombat();
+        // Failed to flee — monsters/companions/status act this tick (player
+        // step skipped: the flee attempt was the player's action).
+        stopCombatTick();
+        const QString out = resolveCombatTick(false);
+        if (!out.isEmpty()) logMessage(out);
+        startCombatTick();
     }
     updateCombatUI();
     return fled;
@@ -1791,8 +1794,7 @@ bool DungeonDialog::fleeCombat()
 
 void DungeonDialog::on_combatUseItemButton_clicked()
 {
-    if (!m_inCombat || !m_combatActions || !m_turnEngine->hasCurrentParticipant()) return;
-    if (!m_combatActions->isPlayerTurn()) return;
+    if (!m_inCombat || !m_combatActions) return;
 
     // Offer the party member's actual usable items instead of guessing at the
     // first name containing "healing". isConsumable() is the same rule
@@ -1824,26 +1826,42 @@ void DungeonDialog::on_combatUseItemButton_clicked()
     const int listIdx = names.indexOf(chosen);
     if (listIdx < 0 || listIdx >= slotIndices.size()) return;
 
+    const int active = activePlayerIndex();
+    if (active < 0) return;
+
+    // Item used immediately (explicit actor via useItemFor), then resolve the
+    // rest of the round without a second player step, and resume the tick.
+    stopCombatTick();
     QString result;
-    m_combatActions->useItem(slotIndices[listIdx], c, result);
+    m_combatActions->useItemFor(active, slotIndices[listIdx], c, result);
     logMessage(result);
-    m_turnEngine->markCurrentActed();
     updateCombatUI();
-    advanceCombat();
+    syncCombatToGameState();
+    const QString out = resolveCombatTick(false);
+    if (!out.isEmpty()) logMessage(out);
+    startCombatTick();
 }
 
 void DungeonDialog::on_combatSpellButton_clicked()
 {
-    if (!m_inCombat || !m_combatActions || !m_turnEngine->hasCurrentParticipant()) return;
-    if (!m_combatActions->isPlayerTurn()) return;
-
-    // Open spell casting dialog
+    if (!m_inCombat || !m_combatActions) return;
+    // The spell dialog casts from the current character; pin the combat-state
+    // current participant to the acting player for the dialog's duration.
+    m_combatState->setForcedCurrent(activePlayerIndex());
     on_spellButton_clicked();
+}
+
+void DungeonDialog::updateCombatTickUI()
+{
+    if (m_combatAutoBtn) m_combatAutoBtn->setChecked(m_autoAttack);
+    if (m_combatGroupLabel && m_combatState)
+        m_combatGroupLabel->setText(QString("Group: %1").arg(m_combatState->selectedGroup()));
 }
 
 void DungeonDialog::updateCombatUI()
 {
     if (!m_combatState) return;
+    updateCombatTickUI();
 
     // Monster HP
     QStringList monsterHp;
@@ -1996,8 +2014,224 @@ int DungeonDialog::selectFirstLivingMonster()
     return -1;
 }
 
-void DungeonDialog::advanceCombat()
-{
+// --- Tick-based combat engine (design §1/§4/§6) ---
+int DungeonDialog::activePlayerIndex() const {
+    if (!m_combatState) return -1;
+    if (m_currentCharParticipant >= 0 && m_currentCharParticipant < m_combatState->participantCount()
+        && m_combatState->participant(m_currentCharParticipant).isAlive)
+        return m_currentCharParticipant;
+    for (int i = 0; i < m_combatState->participantCount(); ++i)
+        if (m_combatState->participant(i).isPlayer && m_combatState->participant(i).isAlive)
+            return i;
+    return -1;
+}
+
+int DungeonDialog::firstLivingMemberOfGroup(int groupIdx) const {
+    if (!m_combatState) return -1;
+    const QList<int> living = m_combatState->livingMembers(groupIdx);
+    return living.isEmpty() ? -1 : living.first();
+}
+
+int DungeonDialog::firstLivingMonsterInHostileGroup() const {
+    if (!m_combatState) return -1;
+    for (int g = 0; g < m_combatState->groupCount(); ++g) {
+        if (m_combatState->group(g)->attitude != Attitude::Hostile) continue;
+        const int t = firstLivingMemberOfGroup(g);
+        if (t >= 0) return t;
+    }
+    return -1;
+}
+
+bool DungeonDialog::isMonsterInAnyGroup(int participantIdx) const {
+    if (!m_combatState) return false;
+    for (int g = 0; g < m_combatState->groupCount(); ++g)
+        for (int mi : m_combatState->group(g)->memberIndices)
+            if (mi == participantIdx) return true;
+    return false;
+}
+
+void DungeonDialog::provokeMonsterGroupOf(int monsterIdx) {
+    if (!m_combatState) return;
+    for (int g = 0; g < m_combatState->groupCount(); ++g) {
+        for (int mi : m_combatState->group(g)->memberIndices) {
+            if (mi == monsterIdx) {
+                // Slice 6: attacking a Neutral/Friendly group forces it Hostile.
+                if (m_combatState->group(g)->attitude != Attitude::Hostile)
+                    m_combatState->setGroupAttitude(g, Attitude::Hostile);
+                return;
+            }
+        }
+    }
+}
+
+void DungeonDialog::buildMonsterGroups() {
+    if (!m_combatState) return;
+    // Group the flat monster instances by template (strip a trailing " <digits>"
+    // instance suffix). Players and companions are not monster groups; companions
+    // auto-act and, if their bind breaks, spawn as their own Hostile group (§4).
+    auto templateKey = [](const QString& name) {
+        const int space = name.lastIndexOf(' ');
+        if (space > 0) {
+            bool ok = false;
+            const QString suffix = name.mid(space + 1);
+            if (suffix.size() <= 3 && suffix.toInt(&ok) && ok) return name.left(space);
+        }
+        return name;
+    };
+    QMap<QString, QList<int>> groups;
+    for (int i = 0; i < m_combatState->participantCount(); ++i) {
+        const CombatParticipant& p = m_combatState->participant(i);
+        if (p.isPlayer || p.isCompanion) continue;
+        groups[templateKey(p.name)].append(i);
+    }
+    for (auto it = groups.constBegin(); it != groups.constEnd(); ++it)
+        m_combatState->addGroup(it.key(), it.value(), Attitude::Hostile, 0);
+    if (m_combatState->groupCount() > 0) m_combatState->setSelectedGroup(0);
+}
+
+QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
+    if (!m_inCombat || !m_combatState || !m_combatActions || !m_monsterAI) return "";
+    QString out;
+    const int active = activePlayerIndex();
+
+    // 1. Aggression roll (§6): per non-hostile group. A flip grants a free
+    //    opening strike and skips the party's AUTO-ATTACK this tick (manual
+    //    pending actions still resolve).
+    bool freeStrike = false;
+    for (int g = 0; g < m_combatState->groupCount(); ++g) {
+        if (m_combatState->group(g)->attitude == Attitude::Hostile) continue;
+        const AggressionResult r = m_combatState->rollAggression(g, m_rng);
+        if (r.flipped) {
+            freeStrike = true;
+            out += QString("%1 turns hostile! (free opening strike)").arg(m_combatState->group(g)->templateName) + "\n";
+        }
+    }
+
+    // 2. Player action: pending manual (allowed) or auto-attack (skipped on free strike).
+    if (includePlayerAction && active >= 0) {
+        if (m_pending != PendingAction::None) {
+            const PendingAction act = m_pending;
+            const int tgt = m_pendingTarget;
+            m_pending = PendingAction::None;
+            if (act == PendingAction::Attack) {
+                int t = tgt;
+                if (t < 0) t = firstLivingMemberOfGroup(m_combatState->selectedGroup());
+                if (t < 0) t = selectFirstLivingMonster();
+                if (t >= 0) { provokeMonsterGroupOf(t); QString r; m_combatActions->attackFor(active, t, r); out += r + "\n"; }
+            } else if (act == PendingAction::Defend) {
+                QString r; m_combatActions->defendFor(active, r); out += r + "\n";
+            }
+            // Spell/Item/Flee are applied immediately by their handlers; the tick
+            // just resolves the rest of the round (see the handler conversions).
+        } else if (m_autoAttack && !freeStrike) {
+            int t = firstLivingMemberOfGroup(m_combatState->selectedGroup());
+            if (t < 0) t = selectFirstLivingMonster();
+            if (t >= 0) { provokeMonsterGroupOf(t); QString r; m_combatActions->attackFor(active, t, r); out += r + "\n"; }
+        }
+    }
+
+    // 3. Companions: bind-decay (§4) + auto-attack a hostile group.
+    for (int i = 0; i < m_combatState->participantCount(); ++i) {
+        CombatParticipant& c = m_combatState->participant(i);
+        if (!c.isCompanion || c.hostile || !c.isAlive) continue;
+        if (c.bindStrength >= 0) {
+            c.bindStrength--;
+            if (c.bindStrength <= 0) {
+                // Bind broke: the companion becomes a Hostile monster group (§4).
+                c.hostile = true; c.isPlayer = false;
+                m_combatState->addGroup(c.name, QList<int>{i}, Attitude::Hostile, 0);
+                out += QString("%1's bind broke — it turns hostile!").arg(c.name) + "\n";
+                continue;
+            }
+        }
+        const int t = firstLivingMonsterInHostileGroup();
+        if (t >= 0 && t != i) { QString r; m_combatActions->attackFor(i, t, r); out += r + "\n"; }
+    }
+
+    // 4. Enemy group actions: each living monster in a Hostile group acts (§4/§6).
+    for (int g = 0; g < m_combatState->groupCount(); ++g) {
+        if (m_combatState->group(g)->attitude != Attitude::Hostile) continue;
+        for (int mi : m_combatState->livingMembers(g)) {
+            const QString r = m_monsterAI->takeTurnFor(mi);
+            if (!r.isEmpty()) out += r + "\n";
+        }
+    }
+    // Safety: any living non-player non-companion monster not grouped acts.
+    for (int i = 0; i < m_combatState->participantCount(); ++i) {
+        const CombatParticipant& p = m_combatState->participant(i);
+        if (p.isPlayer || p.isCompanion || !p.isAlive) continue;
+        if (!isMonsterInAnyGroup(i)) { const QString r = m_monsterAI->takeTurnFor(i); if (!r.isEmpty()) out += r + "\n"; }
+    }
+
+    // 4b. Deaths: log them and drop dead monsters from the map positions.
+    for (const QString& d : m_deathHandler->processDeaths()) out += d + "\n";
+    QSet<QString> deadMonsters;
+    for (int i = 0; i < m_combatState->participantCount(); ++i) {
+        const CombatParticipant& p = m_combatState->participant(i);
+        if (!p.isPlayer && !p.isCompanion && !p.isAlive) deadMonsters.insert(p.name);
+    }
+    bool removedPos = false;
+    for (auto it = m_monsterPositions.begin(); it != m_monsterPositions.end(); ) {
+        if (deadMonsters.contains(it.value())) { it = m_monsterPositions.erase(it); removedPos = true; }
+        else ++it;
+    }
+    if (removedPos) { renderWireframeView(); drawMinimap(); }
+
+    // 5. Tick status effects (per tick instead of per round).
+    for (const QString& s : m_combatActions->tickStatusEffects()) out += s + "\n";
+
+    // 6. Victory/cleanup.
+    if (m_combatState->isCombatOver()) {
+        if (m_deathHandler->isVictory()) handleVictory();
+        else if (m_deathHandler->isPartyWipe()) { gameStateManager::instance()->removeDeadFromParty(); handlePartyWipe(); }
+        stopCombatTick();
+        return out;
+    }
+
+    // 7. UI + sync.
+    updateCombatUI();
+    syncCombatToGameState();
+    return out;
+}
+
+void DungeonDialog::startCombatTick() {
+    if (!m_combatTickTimer) {
+        m_combatTickTimer = new QTimer(this);
+        connect(m_combatTickTimer, &QTimer::timeout, this, &DungeonDialog::onCombatTickTimeout);
+    }
+    m_rng.seed(QRandomGenerator::system()->generate());
+    m_combatTickTimer->setInterval(m_tickIntervalMs);
+    m_combatTickTimer->start();
+}
+
+void DungeonDialog::stopCombatTick() {
+    if (m_combatTickTimer) m_combatTickTimer->stop();
+}
+
+void DungeonDialog::onCombatTickTimeout() {
+    const QString out = resolveCombatTick(true);
+    if (!out.isEmpty()) logMessage(out);
+}
+
+void DungeonDialog::setPendingAction(PendingAction a, int target) {
+    m_pending = a;
+    m_pendingTarget = target;
+}
+
+void DungeonDialog::toggleAutoAttack() {
+    m_autoAttack = !m_autoAttack;
+    updateCombatUI();
+}
+
+void DungeonDialog::selectGroup(int index) {
+    if (!m_combatState) return;
+    if (index >= 0 && index < m_combatState->groupCount()) {
+        m_combatState->setSelectedGroup(index);
+        updateCombatUI();
+    }
+}
+
+void DungeonDialog::advanceCombat() {
     if (!m_inCombat || !m_turnEngine || !m_combatState) return;
 
     // Check combat end
@@ -2038,6 +2272,7 @@ void DungeonDialog::advanceCombat()
 
 void DungeonDialog::handleVictory()
 {
+    stopCombatTick();
     gameStateManager* gsm = gameStateManager::instance();
     int level = gsm->getGameValue("DungeonLevel").toInt();
 
@@ -2243,6 +2478,7 @@ void DungeonDialog::syncAbyssState()
 
 void DungeonDialog::handlePartyWipe()
 {
+    stopCombatTick();
     gameStateManager* gsm = gameStateManager::instance();
     const auto& party = gsm->getPartyMembers();
     const bool solo = party.size() <= 1;
@@ -2723,6 +2959,28 @@ void DungeonDialog::keyPressEvent(QKeyEvent *event)
 {
     // Add this to see if the event is even reaching the function
     qDebug() << "Key Pressed:" << event->key();
+    // Tick combat shortcuts (design §4/§6). Movement/menus are blocked while in
+    // combat; the combat buttons/keys drive the tick engine. (C/V are group
+    // slots in combat but character-sheet/map elsewhere.)
+    if (m_inCombat) {
+        switch (event->key()) {
+            case Qt::Key_F: toggleAutoAttack(); event->accept(); return;
+            case Qt::Key_D: setPendingAction(PendingAction::Defend, -1);
+                { const QString o = resolveCombatTick(true); if (!o.isEmpty()) logMessage(o); }
+                event->accept(); return;
+            case Qt::Key_Z: selectGroup(0); event->accept(); return;
+            case Qt::Key_X: selectGroup(1); event->accept(); return;
+            case Qt::Key_C: selectGroup(2); event->accept(); return;
+            case Qt::Key_V: selectGroup(3); event->accept(); return;
+            case Qt::Key_S: on_combatSpellButton_clicked(); event->accept(); return;
+            case Qt::Key_Up: case Qt::Key_Down: case Qt::Key_Left: case Qt::Key_Right:
+            case Qt::Key_Q: case Qt::Key_E: case Qt::Key_T: case Qt::Key_R: case Qt::Key_O:
+            case Qt::Key_H: case Qt::Key_U: case Qt::Key_I: case Qt::Key_1:
+            case Qt::Key_M: case Qt::Key_Escape:
+                event->ignore(); return;   // block movement/menus in combat
+            default: break;
+        }
+    }
     switch (event->key()) {
         // --- Movement (WASD) ---
         case Qt::Key_Up:
@@ -3703,28 +3961,38 @@ void DungeonDialog::applySpellCastResult(const QString& spellName, const SpellRe
 {
     logMessage(QString("<font color='cyan'>%1</font>").arg(result.message));
 
-    // Handle damage to current monster if in combat (turn-based).
-    if (result.damageDealt > 0 && m_inCombat && m_combatState && m_combatActions) {
-        int targetIdx = selectedMonsterIndex();
-        if (targetIdx < 0) targetIdx = selectFirstLivingMonster();
-        if (targetIdx >= 0) {
-            QString dmgResult;
-            m_combatActions->applySpellDamageBySchool(targetIdx, spellName, result.damageDealt, dmgResult);
-            logMessage(QString("<font color='yellow'>%1</font>").arg(dmgResult));
+    // Handle damage to a monster if in combat (tick engine: the spell was the
+    // player action; resolve the rest of the round without a second player step).
+    if (m_inCombat && m_combatState && m_combatActions) {
+        if (result.damageDealt > 0) {
+            int targetIdx = selectedMonsterIndex();
+            if (targetIdx < 0) targetIdx = selectFirstLivingMonster();
+            if (targetIdx >= 0) {
+                QString dmgResult;
+                m_combatActions->applySpellDamageBySchool(targetIdx, spellName, result.damageDealt, dmgResult);
+                logMessage(QString("<font color='yellow'>%1</font>").arg(dmgResult));
 
-            if (!m_combatState->participant(targetIdx).isAlive) {
-                QPair<int, int> pos = getCurrentPosition();
-                m_monsterPositions.remove(pos);
-                renderWireframeView();
-                drawMinimap();
+                if (!m_combatState->participant(targetIdx).isAlive) {
+                    QPair<int, int> pos = getCurrentPosition();
+                    m_monsterPositions.remove(pos);
+                    renderWireframeView();
+                    drawMinimap();
+                }
             }
-
-            QStringList deaths = m_deathHandler->processDeaths();
-            for (const QString& d : deaths) logMessage(d);
-            syncCombatToGameState();
-            updateCombatUI();
-            advanceCombat();
         }
+
+        QStringList deaths = m_deathHandler->processDeaths();
+        for (const QString& d : deaths) logMessage(d);
+        syncCombatToGameState();
+        updateCombatUI();
+
+        // Tick engine: resolve the round (player step skipped — the spell acted)
+        // and resume the tick timer.
+        m_combatState->clearForcedCurrent();
+        stopCombatTick();
+        const QString out = resolveCombatTick(false);
+        if (!out.isEmpty()) logMessage(out);
+        startCombatTick();
     }
 
     // Handle teleport spell
