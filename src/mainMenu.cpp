@@ -732,7 +732,7 @@ void GameMenu::positionOptionsButton() {
 
     // Example: centered horizontally, 62% down the window
     const int x = (width() - btnWidth) / 4;
-    const int y = static_cast<int>(height() * 0.55);
+    const int y = static_cast<int>(height() * 0.50);
 
     m_optionsButton->setGeometry(x, y, btnWidth, btnHeight);
     m_optionsButton->raise(); // Keep above sibling widgets if overlapping
@@ -746,7 +746,7 @@ void GameMenu::positionRecordsButton() {
 
     // Example: centered horizontally, 62% down the window
     const int x = (width() - btnWidth) / 4;
-    const int y = static_cast<int>(height() * 0.70);
+    const int y = static_cast<int>(height() * 0.55);
 
     m_recordsButton->setGeometry(x, y, btnWidth, btnHeight);
     m_recordsButton->raise(); // Keep above sibling widgets if overlapping
