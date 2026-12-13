@@ -10,6 +10,22 @@
 #include <QDateTime>
 #include <QHeaderView>
 
+namespace {
+// Read the "Members" array from a save file (empty if missing/malformed).
+static QJsonArray partyMembersFromSave(const QString& path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+    file.close();
+    if (doc.isNull() || !doc.isObject()) return {};
+    const QJsonObject root = doc.object();
+    if (root.contains("Party") && root["Party"].isObject())
+        return root["Party"].toObject().value("Members").toArray();
+    return {};
+}
+} // namespace
+
 LoadPartyDialog::LoadPartyDialog(QWidget *parent)
     : QDialog(parent)
 {
@@ -35,7 +51,7 @@ LoadPartyDialog::LoadPartyDialog(QWidget *parent)
     m_previewLabel = new QLabel(tr("Select a party to preview"));
     m_previewLabel->setWordWrap(true);
     m_previewLabel->setFrameStyle(QFrame::StyledPanel | QFrame::Sunken);
-    m_previewLabel->setMinimumHeight(60);
+    m_previewLabel->setMinimumHeight(150);
     mainLayout->addWidget(m_previewLabel);
 
     // Buttons
@@ -71,7 +87,17 @@ void LoadPartyDialog::loadPartyList()
     if (savesDir.exists()) {
         QFileInfoList saves = savesDir.entryInfoList(filters, QDir::Files, QDir::Time);
         for (const QFileInfo &fi : saves) {
-            QListWidgetItem *item = new QListWidgetItem(fi.completeBaseName());
+            // Show a dead-count on the entry when the saved party has losses.
+            QString display = fi.completeBaseName();
+            int dead = 0;
+            for (const QJsonValue &v : partyMembersFromSave(fi.absoluteFilePath())) {
+                const QJsonObject m = v.toObject();
+                const QString n = m.value("Name").toString();
+                if (n == "Empty Slot" || n.isEmpty()) continue;
+                if (!m.value("isAlive").toBool(true)) ++dead;
+            }
+            if (dead > 0) display += QString(" — %1 dead").arg(dead);
+            QListWidgetItem *item = new QListWidgetItem(display);
             item->setData(Qt::UserRole, fi.absoluteFilePath());
             m_partyList->addItem(item);
         }
@@ -105,36 +131,38 @@ void LoadPartyDialog::onPartySelected()
 
     QJsonObject root = doc.object();
 
-    // Extract party info
-    QStringList memberNames;
-    int totalLevel = 0;
-    int memberCount = 0;
+    // Extract party info with explicit alive/dead status per member
+    QStringList lines;
+    int alive = 0, dead = 0, totalLevel = 0;
 
     if (root.contains("Party") && root["Party"].isObject()) {
-        QJsonObject party = root["Party"].toObject();
-        QJsonArray members = party.value("Members").toArray();
+        const QJsonArray members = root["Party"].toObject().value("Members").toArray();
         for (const QJsonValue &v : members) {
-            QJsonObject member = v.toObject();
-            QString name = member.value("Name").toString();
-            int level = member.value("Level").toInt(1);
-            bool alive = member.value("isAlive").toBool(true);
-            if (name != "Empty Slot" && !name.isEmpty()) {
-                memberNames.append(name + (alive ? "" : " (deceased)"));
-                totalLevel += level;
-                memberCount++;
-            }
+            const QJsonObject member = v.toObject();
+            const QString name = member.value("Name").toString();
+            const int level = member.value("Level").toInt(1);
+            const bool isAlive = member.value("isAlive").toBool(true);
+            if (name == "Empty Slot" || name.isEmpty()) continue;
+            if (isAlive) { ++alive; lines.append(tr("%1 (Lv %2) — Alive").arg(name).arg(level)); }
+            else         { ++dead;  lines.append(tr("%1 (Lv %2) — Dead").arg(name).arg(level)); }
+            totalLevel += level;
         }
     }
 
-    if (memberCount == 0) {
+    if (lines.isEmpty()) {
         m_previewLabel->setText(tr("No party members found"));
         return;
     }
 
-    QString preview = tr("Party: %1\nMembers: %2\nAvg Level: %3")
-        .arg(memberNames.join(", "))
+    const int memberCount = alive + dead;
+    const QString partyName = QFileInfo(m_selectedPath).completeBaseName();
+    QString preview = tr("Party: %1\nMembers: %2 (%3 alive, %4 dead)\nAvg Level: %5\n\n%6")
+        .arg(partyName)
         .arg(memberCount)
-        .arg(totalLevel / memberCount);
+        .arg(alive)
+        .arg(dead)
+        .arg(memberCount ? totalLevel / memberCount : 0)
+        .arg(lines.join("\n"));
 
     m_previewLabel->setText(preview);
 }
