@@ -289,6 +289,55 @@ bool gameStateManager::companionAlignmentClashes(const QString& name) const
     return getCompanionAlignment(name) != effectiveChar;
 }
 
+int gameStateManager::getCompanionHp(const QString& name) const
+{
+    const QVariantMap raw = m_gameStateData.value("CompanionHp").toMap();
+    return raw.contains(name) ? raw.value(name).toInt() : -1;
+}
+
+void gameStateManager::setCompanionHp(const QString& name, int hp)
+{
+    if (name.isEmpty())
+        return;
+    QVariantMap raw = m_gameStateData.value("CompanionHp").toMap();
+    raw[name] = hp;
+    setGameValue("CompanionHp", QVariant::fromValue(raw));
+}
+
+uint gameStateManager::getCompanionStatus(const QString& name) const
+{
+    return static_cast<uint>(m_gameStateData.value("CompanionStatus").toMap().value(name, 0).toInt());
+}
+
+void gameStateManager::setCompanionStatus(const QString& name, uint flags)
+{
+    if (name.isEmpty())
+        return;
+    QVariantMap raw = m_gameStateData.value("CompanionStatus").toMap();
+    raw[name] = static_cast<int>(flags);
+    setGameValue("CompanionStatus", QVariant::fromValue(raw));
+}
+
+void gameStateManager::healCompanion(const QString& name, int maxHp)
+{
+    if (name.isEmpty())
+        return;
+    setCompanionHp(name, qMax(0, maxHp));
+    setCompanionStatus(name, 0);
+}
+
+int gameStateManager::companionMaxHp(const QString& name)
+{
+    for (const QVariantMap& m : getMonsterData()) {
+        if (m.value("name").toString() == name) {
+            const int hits = m.value("hits", 0).toInt();
+            if (hits > 0)
+                return hits;
+        }
+    }
+    return 300; // special/unknown companion (e.g. the dungeon-exit ghost hound)
+}
+
 QMap<QString, QString> gameStateManager::getSpellBuffers(const QString& characterName) const
 {
     QMap<QString, QString> result;

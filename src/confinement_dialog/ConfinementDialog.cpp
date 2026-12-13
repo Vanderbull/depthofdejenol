@@ -1,6 +1,7 @@
 #include "ConfinementDialog.h"
 #include "../core/gameStateManager.h"
 #include "core/CityDialogSize.h"
+#include "core/GameConstants.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QGridLayout>
@@ -86,6 +87,7 @@ void ConfinementAndHoldingDialog::connectSignalsAndSlots()
     // Left Column Connections
     connect(bindSelectedCompanionButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::renewCompanionBind);
     connect(realignSelectedCompanionButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::realignSelectedCompanion);
+    connect(healSelectedCompanionButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::healSelectedCompanion);
 
     // Right Column Connections
     connect(buyButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::buyCompanion);
@@ -158,6 +160,8 @@ QWidget* ConfinementAndHoldingDialog::createLeftColumn()
     bindSelectedCompanionButton->setEnabled(false);
     realignSelectedCompanionButton = new QPushButton("Realign", yourCompanionsGroup);
     realignSelectedCompanionButton->setEnabled(false);
+    healSelectedCompanionButton = new QPushButton("Heal", yourCompanionsGroup);
+    healSelectedCompanionButton->setEnabled(false);
 
     // Grid: row 0 = Qty + Sell, row 1 = per-selected actions (shared columns keep them aligned).
     yourCompanionsButtonsLayout->addWidget(new QLabel("Qty:", yourCompanionsGroup), 0, 0);
@@ -167,6 +171,7 @@ QWidget* ConfinementAndHoldingDialog::createLeftColumn()
     yourCompanionsButtonsLayout->addWidget(idSelectedCompanionButton, 1, 1);
     yourCompanionsButtonsLayout->addWidget(bindSelectedCompanionButton, 1, 2);
     yourCompanionsButtonsLayout->addWidget(realignSelectedCompanionButton, 1, 3);
+    yourCompanionsButtonsLayout->addWidget(healSelectedCompanionButton, 1, 4);
 
     yourCompanionsLayout->addLayout(yourCompanionsButtonsLayout);
 
@@ -309,6 +314,70 @@ QString ConfinementAndHoldingDialog::companionAlignmentText(const QString& name)
     return QStringLiteral("align: %1 (clashes with %2)").arg(align, effectiveChar);
 }
 
+int ConfinementAndHoldingDialog::monsterMaxHp(const QString& name) const
+{
+    return gameStateManager::instance()->companionMaxHp(name);
+}
+
+QString ConfinementAndHoldingDialog::companionHealthText(const QString& name) const
+{
+    gameStateManager* gsm = gameStateManager::instance();
+    const int maxHp = monsterMaxHp(name);
+    const int storedHp = gsm->getCompanionHp(name);
+    const int curHp = (storedHp < 0) ? maxHp : storedHp;
+    const uint status = gsm->getCompanionStatus(name);
+
+    QString statusStr;
+    auto appendFlag = [&statusStr, status](uint flag, const QString& label) {
+        if (status & flag)
+            statusStr = statusStr.isEmpty() ? label : statusStr + QStringLiteral(" + ") + label;
+    };
+    appendFlag(static_cast<uint>(GameConstants::Poisoned), QStringLiteral("poisoned"));
+    appendFlag(static_cast<uint>(GameConstants::Blinded), QStringLiteral("blinded"));
+    appendFlag(static_cast<uint>(GameConstants::OnFire), QStringLiteral("on fire"));
+    appendFlag(static_cast<uint>(GameConstants::Snared), QStringLiteral("snared"));
+    if (statusStr.isEmpty())
+        statusStr = QStringLiteral("clean");
+
+    QString text = QStringLiteral("hp: %1/%2").arg(curHp).arg(maxHp);
+    if (curHp < maxHp || status != 0)
+        text += QStringLiteral(" (%1)").arg(statusStr);
+    return text;
+}
+
+void ConfinementAndHoldingDialog::healSelectedCompanion()
+{
+    const QList<QListWidgetItem*> sel = companionsListWidget->selectedItems();
+    if (sel.isEmpty()) {
+        QMessageBox::warning(this, "Nothing selected",
+            "Select a companion in Your Companions to heal.");
+        return;
+    }
+
+    const QString name = sel.first()->data(Qt::UserRole).toString();
+    if (name.isEmpty())
+        return;
+
+    gameStateManager* gsm = gameStateManager::instance();
+    const int maxHp = monsterMaxHp(name);
+    const int storedHp = gsm->getCompanionHp(name);
+    const int curHp = (storedHp < 0) ? maxHp : storedHp;
+    const uint status = gsm->getCompanionStatus(name);
+
+    if (curHp >= maxHp && status == 0) {
+        QMessageBox::information(this, "Heal",
+            QStringLiteral("%1 is already at full health with no status conditions.").arg(name));
+        return;
+    }
+
+    gsm->healCompanion(name, maxHp);
+    populateStockList(); // refresh list + info
+    qDebug() << "Healed companion:" << name << "from" << curHp << "to" << maxHp;
+    QMessageBox::information(this, "Healed",
+        QStringLiteral("%1 healed to full HP (%2) and status conditions cured.")
+            .arg(name).arg(maxHp));
+}
+
 void ConfinementAndHoldingDialog::populateCompanionsList()
 {
     gameStateManager* gsm = gameStateManager::instance();
@@ -321,8 +390,9 @@ void ConfinementAndHoldingDialog::populateCompanionsList()
         const int value = monsterSellValue(name);
         const int bind = gsm->getCompanionBindLevel(name);
         auto *item = new QListWidgetItem(
-            QStringLiteral("%1   (x%2)   sell: %3 g   bind: %4/100   %5")
-                .arg(name).arg(count).arg(value).arg(bind).arg(companionAlignmentText(name)),
+            QStringLiteral("%1   (x%2)   sell: %3 g   bind: %4/100   %5   %6")
+                .arg(name).arg(count).arg(value).arg(bind)
+                .arg(companionAlignmentText(name)).arg(companionHealthText(name)),
             companionsListWidget);
         item->setData(Qt::UserRole, name);       // companion name
         item->setData(Qt::UserRole + 1, count);  // owned count
@@ -340,6 +410,7 @@ void ConfinementAndHoldingDialog::updateCompanionsSelection()
         idSelectedCompanionButton->setEnabled(false);
         bindSelectedCompanionButton->setEnabled(false);
         realignSelectedCompanionButton->setEnabled(false);
+        healSelectedCompanionButton->setEnabled(false);
         return;
     }
     const QString name = sel.first()->data(Qt::UserRole).toString();
@@ -348,6 +419,7 @@ void ConfinementAndHoldingDialog::updateCompanionsSelection()
     idSelectedCompanionButton->setEnabled(true);
     bindSelectedCompanionButton->setEnabled(true);
     realignSelectedCompanionButton->setEnabled(true);
+    healSelectedCompanionButton->setEnabled(true);
     if (sellQuantitySpin)
         sellQuantitySpin->setMaximum(qMax(1, gameStateManager::instance()->ownedCompanionCount(name)));
 }
@@ -410,11 +482,12 @@ void ConfinementAndHoldingDialog::showCompanionDetails(const QString& name, cons
 {
     const int value = monsterBuyCost(name);
     QMessageBox::information(this, title,
-        QStringLiteral("%1\n\n%2\n\nBuy: %3 gold | Sell: %4 gold | Owned: %5 | Bind: %6/100 | %7")
+        QStringLiteral("%1\n\n%2\n\nBuy: %3 gold | Sell: %4 gold | Owned: %5 | Bind: %6/100 | %7 | %8")
             .arg(name, monsterStatsText(name)).arg(value).arg(monsterSellValue(name))
             .arg(gameStateManager::instance()->ownedCompanionCount(name))
             .arg(gameStateManager::instance()->getCompanionBindLevel(name))
-            .arg(companionAlignmentText(name)));
+            .arg(companionAlignmentText(name))
+            .arg(companionHealthText(name)));
 }
 
 void ConfinementAndHoldingDialog::buyCompanion()

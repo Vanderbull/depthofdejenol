@@ -320,6 +320,13 @@ public:
     QString getCompanionAlignment(const QString& name) const;
     void setCompanionAlignment(const QString& name, const QString& alignment);
     bool companionAlignmentClashes(const QString& name) const;
+    // Companion HP / status (companions are not Character objects; tracked separately).
+    int getCompanionHp(const QString& name) const;            // -1 if never tracked (= full)
+    void setCompanionHp(const QString& name, int hp);
+    uint getCompanionStatus(const QString& name) const;
+    void setCompanionStatus(const QString& name, uint flags);
+    void healCompanion(const QString& name, int maxHp);        // full HP + clear status; no aging
+    int companionMaxHp(const QString& name);                  // max HP from monster data (hits), fallback 300
 
     // Per-character spell hotkey buffers (slot "1".."9" -> spell name), persisted.
     QMap<QString, QString> getSpellBuffers(const QString& characterName) const;

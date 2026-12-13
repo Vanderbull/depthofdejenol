@@ -14,7 +14,9 @@ bool CombatActions::isPlayerTurn() const {
     if (!m_state || !m_engine) return false;
     int idx = m_engine->currentParticipantIndex();
     if (idx < 0) return false;
-    return m_state->participant(idx).isPlayer;
+    const CombatParticipant& cur = m_state->participant(idx);
+    // Human players drive the UI; companions and monsters auto-act.
+    return cur.isPlayer && !cur.isCompanion;
 }
 
 int CombatActions::attackerSkill(const CombatParticipant& attacker) {

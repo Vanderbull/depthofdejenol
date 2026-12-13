@@ -1621,6 +1621,43 @@ bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
         }
     }
 
+    // Add owned companions as friendly allies: they auto-attack and can be
+    // damaged/poisoned by monsters (isPlayer side), and their HP/status sync
+    // back to the companion model after each action for the Confinement Heal.
+    const QMap<QString, int> owned = gsm->getOwnedCompanions();
+    for (auto it = owned.cbegin(); it != owned.cend(); ++it) {
+        const QString& name = it.key();
+        if (it.value() <= 0)
+            continue;
+        const int storedHp = gsm->getCompanionHp(name);
+        if (storedHp == 0)
+            continue; // downed companion doesn't fight (Heal revives)
+        const int maxHp = gsm->companionMaxHp(name);
+        const int curHp = (storedHp < 0) ? maxHp : qMin(storedHp, maxHp);
+
+        CombatParticipant p;
+        p.name = name;
+        p.isPlayer = true;      // player side: monsters target/poison them
+        p.isCompanion = true;   // auto-act (not UI-driven)
+        p.isAlive = curHp > 0;
+        p.hp = curHp;
+        p.maxHp = maxHp;
+        // Base offense/defense from the monster table; HP uses the unscaled model max.
+        const auto parts = EncounterBuilder::buildEncounter(
+            name, gsm->getMonsterData(), gsm->getNgPlusLevel(), level);
+        if (!parts.isEmpty()) {
+            const CombatParticipant& mp = parts.first();
+            p.att = mp.att; p.def = mp.def; p.speed = mp.speed; p.dex = mp.dex;
+            p.level = mp.level; p.damageMod = mp.damageMod; p.swings = mp.swings;
+        } else {
+            p.att = 5; p.def = 5; p.speed = 5; p.dex = 5; p.level = 1;
+        }
+        p.statusFlags = gsm->getCompanionStatus(name);
+        p.poisonDuration = p.blindDuration = p.fireDuration = p.confusionDuration = 0;
+        p.row = CombatRow::Front;
+        m_combatState->addParticipant(p);
+    }
+
     // Start combat
     m_turnEngine->startRound();
     m_combatGroup->setVisible(true);
@@ -1628,9 +1665,9 @@ bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
 
     logMessage(QString("<font color='red'>⚔️ Combat begins with %1!</font>").arg(monsterName));
 
-    // If monster goes first, take its turn
+    // If a monster or companion goes first, take its turn (auto-act)
     if (m_turnEngine->hasCurrentParticipant() && !m_combatActions->isPlayerTurn()) {
-        QString aiResult = m_monsterAI->takeTurn();
+        QString aiResult = autoActCombatTurn();
         logMessage(aiResult);
         advanceCombat();
     }
@@ -1950,9 +1987,9 @@ void DungeonDialog::advanceCombat()
         for (const QString& msg : statusMsgs) logMessage(msg);
     }
 
-    // If monster's turn, take AI action
+    // If a monster or companion's turn, auto-act it
     if (m_turnEngine->hasCurrentParticipant() && !m_combatActions->isPlayerTurn()) {
-        QString aiResult = m_monsterAI->takeTurn();
+        QString aiResult = autoActCombatTurn();
         logMessage(aiResult);
         // Flash red if the monster hit a player (damage feedback)
         if (aiResult.contains("damage") || aiResult.contains("slain")) {
@@ -2239,6 +2276,12 @@ void DungeonDialog::syncCombatToGameState()
     int memberIdx = 0;
     for (int i = 0; i < m_combatState->participantCount(); ++i) {
         const auto& p = m_combatState->participant(i);
+        if (p.isCompanion) {
+            // Persist companion HP/status so the Confinement Heal can restore them.
+            gsm->setCompanionHp(p.name, qMax(0, p.hp));
+            gsm->setCompanionStatus(p.name, p.statusFlags);
+            continue;
+        }
         if (p.isPlayer && memberIdx < members.size()) {
             bool wasAlive = members[memberIdx].isAlive;
             members[memberIdx].hp = p.hp;
@@ -2258,6 +2301,25 @@ void DungeonDialog::syncCombatToGameState()
         }
     }
     updatePartyPanel();
+}
+
+QString DungeonDialog::autoActCombatTurn()
+{
+    if (!m_turnEngine->hasCurrentParticipant())
+        return QString();
+    const int idx = m_turnEngine->currentParticipantIndex();
+    const CombatParticipant& cur = m_combatState->participant(idx);
+    if (cur.isCompanion) {
+        // Companion ally: auto-attack the first living monster.
+        const auto monsters = m_combatState->livingMonsterIndices();
+        if (monsters.isEmpty())
+            return QStringLiteral("%1 has no target!").arg(cur.name);
+        QString result;
+        m_combatActions->attack(monsters.first(), result, false);
+        m_turnEngine->markCurrentActed();
+        return result;
+    }
+    return m_monsterAI->takeTurn(); // monster
 }
 
 void DungeonDialog::updatePartyPanel()

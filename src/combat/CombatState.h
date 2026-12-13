@@ -22,6 +22,7 @@ struct CombatParticipant {
     int speed = 5;     // initiative
     int dex = 5;       // dexterity (to-hit, initiative)
     bool isPlayer = false;
+    bool isCompanion = false; // owned companion ally: auto-acts, targetable by monsters
     bool isAlive = true;
     bool hasActed = false;  // true once this participant has acted this round
     bool isDefending = false;  // true after Defend; halves incoming damage this round

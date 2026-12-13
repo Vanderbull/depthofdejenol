@@ -24,6 +24,7 @@ private slots:
     // Action Slots
     void renewCompanionBind();
     void realignSelectedCompanion();
+    void healSelectedCompanion();
     void idSelectedCompanion();
     void buyCompanion();
     void showCompanionInfo();
@@ -41,6 +42,8 @@ private slots:
     QString monsterStatsText(const QString& name) const;
     void showCompanionDetails(const QString& name, const QString& title);
     QString companionAlignmentText(const QString& name) const;
+    int monsterMaxHp(const QString& name) const;
+    QString companionHealthText(const QString& name) const;
 
 private:
     // Initialization Helpers
@@ -59,9 +62,10 @@ private:
     QWidget* createLeftColumn();
     QWidget* createRightColumn();
 
-    // UI Controls - Bind/Realign Selected (in Your Companions)
+    // UI Controls - Bind/Realign/Heal Selected (in Your Companions)
     QPushButton *bindSelectedCompanionButton = nullptr;
     QPushButton *realignSelectedCompanionButton = nullptr;
+    QPushButton *healSelectedCompanionButton = nullptr;
 
     // UI Controls - Buy Section
     QListWidget *buyCreatureListWidget = nullptr;

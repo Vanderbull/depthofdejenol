@@ -138,6 +138,7 @@ private slots:
     void on_combatSpellButton_clicked();
     void handlePartyWipe();
     void syncCombatToGameState();
+    QString autoActCombatTurn(); // auto-act a monster or companion turn
     QStringList getThematicMonsters(int level) const;
 
 public:
