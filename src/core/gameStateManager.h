@@ -316,6 +316,10 @@ public:
 
     int getCompanionBindLevel(const QString& name) const;
     bool renewCompanionBind(const QString& name, int cost);
+    // Per-companion moral alignment (Good/Neutral/Evil); defaults to Neutral.
+    QString getCompanionAlignment(const QString& name) const;
+    void setCompanionAlignment(const QString& name, const QString& alignment);
+    bool companionAlignmentClashes(const QString& name) const;
 
     // Per-character spell hotkey buffers (slot "1".."9" -> spell name), persisted.
     QMap<QString, QString> getSpellBuffers(const QString& characterName) const;

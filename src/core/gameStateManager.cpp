@@ -268,6 +268,27 @@ bool gameStateManager::renewCompanionBind(const QString& name, int cost)
     return true;
 }
 
+QString gameStateManager::getCompanionAlignment(const QString& name) const
+{
+    return m_gameStateData.value("CompanionAlignments").toMap().value(name, "Neutral").toString();
+}
+
+void gameStateManager::setCompanionAlignment(const QString& name, const QString& alignment)
+{
+    if (name.isEmpty())
+        return;
+    QVariantMap raw = m_gameStateData.value("CompanionAlignments").toMap();
+    raw[name] = alignment;
+    setGameValue("CompanionAlignments", QVariant::fromValue(raw));
+}
+
+bool gameStateManager::companionAlignmentClashes(const QString& name) const
+{
+    const QString charAlign = m_gameStateData.value("CurrentCharacterAlignment").toString();
+    const QString effectiveChar = charAlign.isEmpty() ? QStringLiteral("Neutral") : charAlign;
+    return getCompanionAlignment(name) != effectiveChar;
+}
+
 QMap<QString, QString> gameStateManager::getSpellBuffers(const QString& characterName) const
 {
     QMap<QString, QString> result;

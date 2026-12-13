@@ -23,7 +23,7 @@ public:
 private slots:
     // Action Slots
     void renewCompanionBind();
-    void identifyCompanionGNE();
+    void realignSelectedCompanion();
     void idSelectedCompanion();
     void buyCompanion();
     void showCompanionInfo();
@@ -40,6 +40,7 @@ private slots:
     int monsterSellValue(const QString& name) const;
     QString monsterStatsText(const QString& name) const;
     void showCompanionDetails(const QString& name, const QString& title);
+    QString companionAlignmentText(const QString& name) const;
 
 private:
     // Initialization Helpers
@@ -58,13 +59,9 @@ private:
     QWidget* createLeftColumn();
     QWidget* createRightColumn();
 
-    // UI Controls - Bind Selected (in Your Companions)
+    // UI Controls - Bind/Realign Selected (in Your Companions)
     QPushButton *bindSelectedCompanionButton = nullptr;
-
-    // UI Controls - Identify Section
-    QLineEdit *identifyCompLineEdit = nullptr;
-    QLineEdit *identifyValueLineEdit = nullptr;
-    QPushButton *identifyGneButton = nullptr;
+    QPushButton *realignSelectedCompanionButton = nullptr;
 
     // UI Controls - Buy Section
     QListWidget *buyCreatureListWidget = nullptr;

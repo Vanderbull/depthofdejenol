@@ -3,6 +3,7 @@
 #include "core/CityDialogSize.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
+#include <QGridLayout>
 #include <QGroupBox>
 #include <QMessageBox>
 #include <QDebug>
@@ -84,7 +85,7 @@ void ConfinementAndHoldingDialog::connectSignalsAndSlots()
 {
     // Left Column Connections
     connect(bindSelectedCompanionButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::renewCompanionBind);
-    connect(identifyGneButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::identifyCompanionGNE);
+    connect(realignSelectedCompanionButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::realignSelectedCompanion);
 
     // Right Column Connections
     connect(buyButton, &QPushButton::clicked, this, &ConfinementAndHoldingDialog::buyCompanion);
@@ -106,8 +107,9 @@ void ConfinementAndHoldingDialog::connectSignalsAndSlots()
 
 void ConfinementAndHoldingDialog::setupUi()
 {
-    QHBoxLayout *mainLayout = new QHBoxLayout(this);
-    mainLayout->setSpacing(20);
+    // Gold as a full-width header bar on top, then the two columns side by side.
+    QVBoxLayout *mainLayout = new QVBoxLayout(this);
+    mainLayout->setSpacing(10);
 
     goldLabel = new QLabel(this);
     QFont goldFont = goldLabel->font();
@@ -118,8 +120,10 @@ void ConfinementAndHoldingDialog::setupUi()
     goldHeaderLayout->addStretch();
     mainLayout->addLayout(goldHeaderLayout);
 
-    mainLayout->addWidget(createLeftColumn());
-    mainLayout->addWidget(createRightColumn());
+    QHBoxLayout *columnsLayout = new QHBoxLayout();
+    columnsLayout->addWidget(createLeftColumn());
+    columnsLayout->addWidget(createRightColumn());
+    mainLayout->addLayout(columnsLayout);
 }
 
 QWidget* ConfinementAndHoldingDialog::createLeftColumn()
@@ -128,44 +132,17 @@ QWidget* ConfinementAndHoldingDialog::createLeftColumn()
     QVBoxLayout *leftColLayout = new QVBoxLayout(container);
     leftColLayout->setContentsMargins(0, 0, 0, 0);
 
-    // --- Group Box: Identify & Realign Companions ---
-    QGroupBox *identifyGroup = new QGroupBox("Identify & Realign Companions", container);
-    QVBoxLayout *identifyLayout = new QVBoxLayout(identifyGroup);
-    
-    identifyCompLineEdit = new QLineEdit(identifyGroup);
-    identifyValueLineEdit = new QLineEdit(identifyGroup);
-    identifyValueLineEdit->setReadOnly(true);
-
-    identifyLayout->addWidget(new QLabel("Comp.", identifyGroup));
-    identifyLayout->addWidget(identifyCompLineEdit);
-    identifyLayout->addWidget(new QLabel("Value", identifyGroup));
-    identifyLayout->addWidget(identifyValueLineEdit);
-
-    // Buttons layout
-    QHBoxLayout *identifyButtonsLayout = new QHBoxLayout();
-    identifyGneButton = new QPushButton("GNE", identifyGroup);
-
-    int buttonWidth = 60;
-    identifyGneButton->setFixedWidth(buttonWidth);
-
-    identifyButtonsLayout->addStretch();
-    identifyButtonsLayout->addWidget(identifyGneButton);
-    identifyButtonsLayout->addStretch();
-    
-    identifyLayout->addLayout(identifyButtonsLayout);
-    
-    leftColLayout->addWidget(identifyGroup);
-
     // --- Group Box: Your Companions (list of owned companions + sell from list) ---
     QGroupBox *yourCompanionsGroup = new QGroupBox("Your Companions", container);
     QVBoxLayout *yourCompanionsLayout = new QVBoxLayout(yourCompanionsGroup);
 
     companionsListWidget = new QListWidget(yourCompanionsGroup);
     companionsListWidget->setFont(font());
-    companionsListWidget->setMaximumHeight(160); // keep the dialog compact; list scrolls internally
+    companionsListWidget->setMinimumWidth(320); // extend the companion view wider
+    companionsListWidget->setMaximumHeight(220); // show more rows; scrolls beyond that
     yourCompanionsLayout->addWidget(companionsListWidget);
 
-    QHBoxLayout *yourCompanionsButtonsLayout = new QHBoxLayout();
+    QGridLayout *yourCompanionsButtonsLayout = new QGridLayout();
     sellQuantitySpin = new QSpinBox(yourCompanionsGroup);
     sellQuantitySpin->setMinimum(1);
     sellQuantitySpin->setMaximum(9999);
@@ -177,16 +154,20 @@ QWidget* ConfinementAndHoldingDialog::createLeftColumn()
     companionInfoButton->setEnabled(false);
     idSelectedCompanionButton = new QPushButton("ID", yourCompanionsGroup);
     idSelectedCompanionButton->setEnabled(false);
-
-    yourCompanionsButtonsLayout->addWidget(new QLabel("Qty:", yourCompanionsGroup));
-    yourCompanionsButtonsLayout->addWidget(sellQuantitySpin);
-    yourCompanionsButtonsLayout->addStretch();
-    yourCompanionsButtonsLayout->addWidget(sellSelectedCompanionButton);
-    yourCompanionsButtonsLayout->addWidget(companionInfoButton);
-    yourCompanionsButtonsLayout->addWidget(idSelectedCompanionButton);
     bindSelectedCompanionButton = new QPushButton("Bind", yourCompanionsGroup);
     bindSelectedCompanionButton->setEnabled(false);
-    yourCompanionsButtonsLayout->addWidget(bindSelectedCompanionButton);
+    realignSelectedCompanionButton = new QPushButton("Realign", yourCompanionsGroup);
+    realignSelectedCompanionButton->setEnabled(false);
+
+    // Grid: row 0 = Qty + Sell, row 1 = per-selected actions (shared columns keep them aligned).
+    yourCompanionsButtonsLayout->addWidget(new QLabel("Qty:", yourCompanionsGroup), 0, 0);
+    yourCompanionsButtonsLayout->addWidget(sellQuantitySpin, 0, 1);
+    yourCompanionsButtonsLayout->addWidget(sellSelectedCompanionButton, 0, 2, 1, 2);
+    yourCompanionsButtonsLayout->addWidget(companionInfoButton, 1, 0);
+    yourCompanionsButtonsLayout->addWidget(idSelectedCompanionButton, 1, 1);
+    yourCompanionsButtonsLayout->addWidget(bindSelectedCompanionButton, 1, 2);
+    yourCompanionsButtonsLayout->addWidget(realignSelectedCompanionButton, 1, 3);
+
     yourCompanionsLayout->addLayout(yourCompanionsButtonsLayout);
 
     leftColLayout->addWidget(yourCompanionsGroup);
@@ -286,16 +267,46 @@ void ConfinementAndHoldingDialog::renewCompanionBind()
             .arg(name).arg(cost));
 }
 
-void ConfinementAndHoldingDialog::identifyCompanionGNE()
+void ConfinementAndHoldingDialog::realignSelectedCompanion()
 {
-    const QString name = identifyCompLineEdit->text().trimmed();
+    const QList<QListWidgetItem*> sel = companionsListWidget->selectedItems();
+    if (sel.isEmpty()) {
+        QMessageBox::warning(this, "Nothing selected",
+            "Select a companion in Your Companions to realign.");
+        return;
+    }
+
+    const QString name = sel.first()->data(Qt::UserRole).toString();
     if (name.isEmpty())
         return;
 
-    const int value = monsterBuyCost(name);
-    identifyValueLineEdit->setText(QStringLiteral("G N E value: %1 g").arg(value));
-    QMessageBox::information(this, "G N E",
-        QStringLiteral("%1\nGold value (G N E): %2 gold.").arg(name).arg(value));
+    gameStateManager* gsm = gameStateManager::instance();
+    const QString charAlign = gsm->getGameValue("CurrentCharacterAlignment").toString();
+    const QString effectiveChar = charAlign.isEmpty() ? QStringLiteral("Neutral") : charAlign;
+    const QString oldAlign = gsm->getCompanionAlignment(name);
+    if (oldAlign == effectiveChar) {
+        QMessageBox::information(this, "Realign",
+            QStringLiteral("%1 is already %2 (matches your alignment).").arg(name, effectiveChar));
+        return;
+    }
+
+    gsm->setCompanionAlignment(name, effectiveChar);
+    populateStockList(); // refresh list + info with the new alignment
+    qDebug() << "Realigned" << name << ":" << oldAlign << "->" << effectiveChar;
+    QMessageBox::information(this, "Realigned",
+        QStringLiteral("%1 realigned from %2 to %3 (your alignment).")
+            .arg(name, oldAlign, effectiveChar));
+}
+
+QString ConfinementAndHoldingDialog::companionAlignmentText(const QString& name) const
+{
+    gameStateManager* gsm = gameStateManager::instance();
+    const QString align = gsm->getCompanionAlignment(name);
+    const QString charAlign = gsm->getGameValue("CurrentCharacterAlignment").toString();
+    const QString effectiveChar = charAlign.isEmpty() ? QStringLiteral("Neutral") : charAlign;
+    if (align == effectiveChar)
+        return QStringLiteral("align: %1").arg(align);
+    return QStringLiteral("align: %1 (clashes with %2)").arg(align, effectiveChar);
 }
 
 void ConfinementAndHoldingDialog::populateCompanionsList()
@@ -310,8 +321,8 @@ void ConfinementAndHoldingDialog::populateCompanionsList()
         const int value = monsterSellValue(name);
         const int bind = gsm->getCompanionBindLevel(name);
         auto *item = new QListWidgetItem(
-            QStringLiteral("%1   (x%2)   sell: %3 g   bind: %4/100")
-                .arg(name).arg(count).arg(value).arg(bind),
+            QStringLiteral("%1   (x%2)   sell: %3 g   bind: %4/100   %5")
+                .arg(name).arg(count).arg(value).arg(bind).arg(companionAlignmentText(name)),
             companionsListWidget);
         item->setData(Qt::UserRole, name);       // companion name
         item->setData(Qt::UserRole + 1, count);  // owned count
@@ -326,6 +337,9 @@ void ConfinementAndHoldingDialog::updateCompanionsSelection()
     if (sel.isEmpty()) {
         sellSelectedCompanionButton->setEnabled(false);
         companionInfoButton->setEnabled(false);
+        idSelectedCompanionButton->setEnabled(false);
+        bindSelectedCompanionButton->setEnabled(false);
+        realignSelectedCompanionButton->setEnabled(false);
         return;
     }
     const QString name = sel.first()->data(Qt::UserRole).toString();
@@ -333,6 +347,7 @@ void ConfinementAndHoldingDialog::updateCompanionsSelection()
     companionInfoButton->setEnabled(true);
     idSelectedCompanionButton->setEnabled(true);
     bindSelectedCompanionButton->setEnabled(true);
+    realignSelectedCompanionButton->setEnabled(true);
     if (sellQuantitySpin)
         sellQuantitySpin->setMaximum(qMax(1, gameStateManager::instance()->ownedCompanionCount(name)));
 }
@@ -395,10 +410,11 @@ void ConfinementAndHoldingDialog::showCompanionDetails(const QString& name, cons
 {
     const int value = monsterBuyCost(name);
     QMessageBox::information(this, title,
-        QStringLiteral("%1\n\n%2\n\nBuy: %3 gold | Sell: %4 gold | Owned: %5 | Bind: %6/100")
+        QStringLiteral("%1\n\n%2\n\nBuy: %3 gold | Sell: %4 gold | Owned: %5 | Bind: %6/100 | %7")
             .arg(name, monsterStatsText(name)).arg(value).arg(monsterSellValue(name))
             .arg(gameStateManager::instance()->ownedCompanionCount(name))
-            .arg(gameStateManager::instance()->getCompanionBindLevel(name)));
+            .arg(gameStateManager::instance()->getCompanionBindLevel(name))
+            .arg(companionAlignmentText(name)));
 }
 
 void ConfinementAndHoldingDialog::buyCompanion()
