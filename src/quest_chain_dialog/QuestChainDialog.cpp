@@ -48,7 +48,7 @@ void QuestChainDialog::setupUi() {
     // Buttons
     auto *btnLayout = new QHBoxLayout;
     btnLayout->addStretch();
-    m_exitBtn = new QPushButton(tr("Close"));
+    m_exitBtn = new QPushButton(tr("Exit"));
     btnLayout->addWidget(m_exitBtn);
     mainLayout->addLayout(btnLayout);
 

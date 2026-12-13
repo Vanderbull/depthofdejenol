@@ -189,7 +189,7 @@ void CharacterDialog::setupUi()
     guildMainLayout->addLayout(rightCol, 1);
     // ----------------------------------------
     mainLayout->addWidget(tabWidget);
-    QPushButton *btnOk = new QPushButton("Close");
+    QPushButton *btnOk = new QPushButton("Exit");
     connect(btnOk, &QPushButton::clicked, this, &QDialog::accept);
     mainLayout->addWidget(btnOk, 0, Qt::AlignRight);
 }

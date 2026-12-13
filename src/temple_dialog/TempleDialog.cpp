@@ -46,6 +46,7 @@ void TempleDialog::setupUi()
     btnLayout->addWidget(m_healBtn);
     btnLayout->addWidget(m_cureBtn);
     btnLayout->addWidget(m_resurrectBtn);
+    btnLayout->addStretch();
     btnLayout->addWidget(m_exitBtn);
     layout->addLayout(btnLayout);
 

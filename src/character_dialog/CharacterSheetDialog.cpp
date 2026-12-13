@@ -172,7 +172,7 @@ void CharacterSheetDialog::setupUi() {
     connect(m_learnSkillButton, &QPushButton::clicked, this, &CharacterSheetDialog::onLearnSkill);
 
     // Exit
-    m_exitBtn = new QPushButton(tr("Close"));
+    m_exitBtn = new QPushButton(tr("Exit"));
     mainLayout->addWidget(m_exitBtn, 0, Qt::AlignRight);
 
     connect(m_memberCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),

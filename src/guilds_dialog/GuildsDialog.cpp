@@ -67,7 +67,7 @@ GuildsDialog::GuildsDialog(QWidget *parent)
     expInfoButton = new QPushButton("Exp. Info");
     readGuildLogButton = new QPushButton("Read Guild Log");
     visitButton = new QPushButton("Visit");
-    exitButton = new QPushButton("EXIT");
+    exitButton = new QPushButton("Exit");
     // Layout for right side buttons
     QVBoxLayout *rightButtonLayout = new QVBoxLayout();
     rightButtonLayout->addWidget(expInfoButton);

@@ -77,8 +77,9 @@ void TradeDialog::setupUi()
     bankVLayout->addWidget(bankListView);
     centralHLayout->addLayout(bankVLayout);
     mainVLayout->addLayout(centralHLayout);
-    closeButton = new QPushButton("Close & Save Trade", this);
-    mainVLayout->addWidget(closeButton, 0, Qt::AlignCenter);
+    closeButton = new QPushButton("Exit", this);
+    mainVLayout->addStretch();
+    mainVLayout->addWidget(closeButton, 0, Qt::AlignRight);
     setLayout(mainVLayout);
 }
 

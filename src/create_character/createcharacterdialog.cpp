@@ -257,7 +257,6 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
     // Bottom Buttons
     QHBoxLayout *bottomLayout = new QHBoxLayout();
     bottomLayout->setSpacing(20);
-    bottomLayout->setAlignment(Qt::AlignCenter);
     QPushButton *raceStatsButton = new QPushButton("Race Stats");
     QPushButton *guildStatsButton = new QPushButton("Guild Stats");
     QPushButton *saveButton = new QPushButton("Save Character");
@@ -267,6 +266,7 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
     bottomLayout->addWidget(guildStatsButton);
     bottomLayout->addWidget(saveButton);
     bottomLayout->addWidget(tutorialButton);
+    bottomLayout->addStretch();
     bottomLayout->addWidget(exitButton);
     mainLayout->addLayout(bottomLayout);
     connect(exitButton, &QPushButton::clicked, this, &CreateCharacterDialog::onExitClicked);

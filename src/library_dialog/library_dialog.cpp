@@ -95,6 +95,7 @@ void LibraryDialog::setupUI()
     // Use the member pointer and the renamed string
     //closeButton->setStyleSheet(closeButtonStyle);
     closeButton->setCursor(Qt::PointingHandCursor);
+    buttonLayout->addStretch();
     buttonLayout->addWidget(closeButton); 
     bottomLayout->addLayout(buttonLayout);
     // 2. Count Label

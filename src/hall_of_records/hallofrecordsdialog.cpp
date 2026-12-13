@@ -99,13 +99,12 @@ HallOfRecordsDialog::HallOfRecordsDialog(QWidget *parent) : QDialog(parent)
     rootLayout->addWidget(scrollArea);
 
     // --- Footer ---
-    auto *exitButton = new QPushButton(tr("Close Hall"), this);
+    auto *exitButton = new QPushButton(tr("Exit"), this);
     exitButton->setFixedSize(160, 40);
 
     auto *btnLayout = new QHBoxLayout();
     btnLayout->addStretch();
     btnLayout->addWidget(exitButton);
-    btnLayout->addStretch();
     rootLayout->addLayout(btnLayout);
 
     connect(exitButton, &QPushButton::clicked, this, &QDialog::accept);

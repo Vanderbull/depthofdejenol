@@ -262,9 +262,10 @@ void AutomapDialog::setupUI() {
     legendButton->setCursor(Qt::PointingHandCursor);
     buttonLayout->addWidget(legendButton);
 
-    closeButton = new QPushButton("Close", this);
+    closeButton = new QPushButton("Exit", this);
     closeButton->setStyleSheet(buttonStyle);
     closeButton->setCursor(Qt::PointingHandCursor);
+    buttonLayout->addStretch();
     buttonLayout->addWidget(closeButton); 
     
     mainLayout->addLayout(buttonLayout);

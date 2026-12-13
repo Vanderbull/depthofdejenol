@@ -32,7 +32,7 @@ UpdateDialog::UpdateDialog(QWidget *parent)
     m_checkBtn = new QPushButton(tr("Check"), this);
     m_downloadBtn = new QPushButton(tr("Download & Apply"), this);
     m_downloadBtn->setEnabled(false);
-    m_closeBtn = new QPushButton(tr("Close"), this);
+    m_closeBtn = new QPushButton(tr("Exit"), this);
 
     QHBoxLayout *btnRow = new QHBoxLayout();
     btnRow->addWidget(m_checkBtn);
