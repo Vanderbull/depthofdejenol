@@ -714,17 +714,24 @@ int currentLevel = gsm->getGameValue("DungeonLevel").toInt();
         if (tp.first != -1) m_teleporterPositions.insert(tp);
     }
     // 3. General Population Loop
-    // Get thematic monsters for this floor's theme
+    // Depth-band pool (D-3..D+3) with the doc's offset weights; monsters outside
+    // the band are noted and skipped (never a whole-table fallback).
+    const QList<QVariantMap>& monsterTable = gameStateManager::instance()->getMonsterData();
     QStringList thematicMonsters = getThematicMonsters(currentLevel);
+    const QStringList outsideBand = EncounterBuilder::monstersOutsideBand(monsterTable, currentLevel);
+    if (!outsideBand.isEmpty())
+        logMessage(QString("%1 monster(s) fall outside this floor's depth band and are not spawned here.")
+                       .arg(outsideBand.size()));
     for (int i = 0; i < tileCount; ++i) {
         int roll = rng.bounded(100); // Using 100 for better percentage control
         QPair<int, int> pos;
         if (roll < 15) { // 15% Monsters
             pos = getAnyFloorTile();
             if (pos.first != -1) {
-                // Use thematic monster or fallback to "Orc"
-                QString monsterName = thematicMonsters.isEmpty() ? "Orc" 
-                    : thematicMonsters.at(rng.bounded(thematicMonsters.size()));
+                // Weighted pick by depth offset; fall back to "Orc" only if empty.
+                QString monsterName = thematicMonsters.isEmpty() ? "Orc"
+                    : EncounterBuilder::pickWeightedMonster(thematicMonsters, monsterTable, currentLevel, rng);
+                if (monsterName.isEmpty()) monsterName = "Orc";
                 m_monsterPositions.insert(pos, monsterName);
             }
         }
@@ -1268,8 +1275,10 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
 
         // Some of the cleared monsters have moved back in.
         QRandomGenerator respawnRng(static_cast<quint32>(level * 7919 + 13));
-        registry.respawnMonsters(level, 0.3, theme.monsterCount, respawnRng,
-                                 getThematicMonsters(level));
+        const QList<QVariantMap>& table = gameStateManager::instance()->getMonsterData();
+        const QStringList bandPool = EncounterBuilder::thematicMonstersForFloor(table, level);
+        const QList<QString> weightedPool = EncounterBuilder::weightedExpansion(bandPool, table, level);
+        registry.respawnMonsters(level, 0.3, theme.monsterCount, respawnRng, weightedPool);
         m_monsterPositions = registry.level(level)->monsterPositions;
 
         QPair<int, int> landing = movingUp ? m_stairsDownPosition : m_stairsUpPosition;

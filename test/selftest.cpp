@@ -3430,9 +3430,9 @@ int runSelfTest()
     }
 
     // ------------------------------------------- Themed floors (4.2)
-    section("[31] Fifteen themed floors");
+    section("[31] Sixteen themed floors");
     {
-        check(DungeonThemes::MAX_DEPTH == 15, "max depth is 15");
+        check(DungeonThemes::MAX_DEPTH == 16, "max depth is 16");
 
         FloorTheme f1 = DungeonThemes::forLevel(1);
         check(f1.name == "Abandoned Mines", "floor 1 is the Abandoned Mines", f1.name);
@@ -3446,26 +3446,34 @@ int runSelfTest()
         FloorTheme f15 = DungeonThemes::forLevel(15);
         check(f15.name == "The Devil's Threshold", "floor 15 name", f15.name);
 
+        FloorTheme f16 = DungeonThemes::forLevel(16);
+        check(f16.name == "The Prince's Throne", "floor 16 name", f16.name);
+        check(f16.monsterLevelBonus == 15, "floor 16 has +15 level bonus",
+              QString::number(f16.monsterLevelBonus));
+        check(f16.isBossFloor, "floor 16 is a boss floor");
+        check(f16.bossName == "The Prince of Devils", "floor 16 boss is the Prince",
+              f16.bossName);
+
         // Difficulty rises with depth.
-        check(DungeonThemes::forLevel(1).monsterCount < DungeonThemes::forLevel(15).monsterCount,
+        check(DungeonThemes::forLevel(1).monsterCount < DungeonThemes::forLevel(16).monsterCount,
               "deeper floors have more monsters");
-        check(DungeonThemes::forLevel(1).treasureCount < DungeonThemes::forLevel(15).treasureCount,
+        check(DungeonThemes::forLevel(1).treasureCount < DungeonThemes::forLevel(16).treasureCount,
               "deeper floors have more treasure");
-        check(DungeonThemes::forLevel(1).trapCount < DungeonThemes::forLevel(15).trapCount,
+        check(DungeonThemes::forLevel(1).trapCount < DungeonThemes::forLevel(16).trapCount,
               "deeper floors have more traps");
 
-        // All 15 floors are distinct.
+        // All 16 floors are distinct.
         QList<FloorTheme> themes = DungeonThemes::all();
-        check(themes.size() == 15, "15 themes defined",
+        check(themes.size() == 16, "16 themes defined",
               QString::number(themes.size()));
         QSet<QString> names;
         for (const FloorTheme& t : themes) names.insert(t.name);
-        check(names.size() == 15, "all 15 names unique",
+        check(names.size() == 16, "all 16 names unique",
               QString::number(names.size()));
 
         // Out-of-range clamps instead of crashing.
         check(DungeonThemes::forLevel(0).name == "Abandoned Mines", "level 0 clamps to floor 1");
-        check(DungeonThemes::forLevel(99).name == "The Devil's Threshold", "level 99 clamps to floor 15");
+        check(DungeonThemes::forLevel(99).name == "The Prince's Throne", "level 99 clamps to floor 16");
     }
 
     // ------------------------------------------- Boss encounters (4.3)
@@ -3474,13 +3482,17 @@ int runSelfTest()
         check(DungeonThemes::isBossFloor(5), "floor 5 is a boss floor");
         check(DungeonThemes::isBossFloor(10), "floor 10 is a boss floor");
         check(DungeonThemes::isBossFloor(15), "floor 15 is a boss floor");
+        check(DungeonThemes::isBossFloor(16), "floor 16 is a boss floor");
         check(!DungeonThemes::isBossFloor(4), "floor 4 is not a boss floor");
         check(!DungeonThemes::isBossFloor(11), "floor 11 is not a boss floor");
 
         check(BossEncounter::bossName(5) == "Grotto Warden", "floor 5 boss name",
               BossEncounter::bossName(5));
         check(BossEncounter::bossName(10) == "The Bone Tyrant", "floor 10 boss name");
-        check(BossEncounter::bossName(15) == "The Prince of Devils", "floor 15 boss name");
+        check(BossEncounter::bossName(15) == "The Prince of Devils", "floor 15 boss name",
+              BossEncounter::bossName(15));
+        check(BossEncounter::bossName(16) == "The Prince of Devils", "floor 16 boss name",
+              BossEncounter::bossName(16));
     }
     {
         // Boss floors block descent until the boss dies.
@@ -3489,6 +3501,9 @@ int runSelfTest()
 
         check(!BossEncounter::canDescend(15, false), "floor 15 blocks descent");
         check(BossEncounter::canDescend(15, true), "floor 15 opens");
+
+        check(!BossEncounter::canDescend(16, false), "floor 16 blocks descent before boss dies");
+        check(BossEncounter::canDescend(16, true), "floor 16 opens after boss dies");
 
         // Non-boss floors are always open.
         check(BossEncounter::canDescend(4, false), "floor 4 never blocks");
@@ -3514,6 +3529,121 @@ int runSelfTest()
 
         check(BossEncounter::bossXp(15) > BossEncounter::bossXp(5), "floor 15 boss worth more XP");
     }
+
+    // --------------------------------------- Monster level spans (depth coverage)
+    section("[32b] Monster level spans");
+    {
+        const QList<QVariantMap>& data = gameStateManager::instance()->getMonsterData();
+        check(!data.isEmpty(), "monster table loaded");
+
+        // levelFound -> names, plus the full name list (for fallback detection).
+        QMap<int, QStringList> byLevel;
+        QStringList allNames;
+        for (const QVariantMap& m : data) {
+            const int lf = m.value("levelFound").toInt();
+            byLevel[lf].append(m.value("name").toString());
+            allNames.append(m.value("name").toString());
+        }
+
+        // (a) Every monster is assigned to a real floor within 1..MAX_DEPTH.
+        for (const QVariantMap& m : data) {
+            const int lf = m.value("levelFound").toInt();
+            check(lf >= 1 && lf <= DungeonThemes::MAX_DEPTH,
+                  "monster assigned to a floor within 1..MAX_DEPTH",
+                  m.value("name").toString() + " (levelFound " + QString::number(lf) + ")");
+        }
+
+        // (b) Every floor 1..MAX_DEPTH: its in-band pool equals exactly the monsters
+        //     with home level in [D-3, D+3] clamped 1..MAX_DEPTH — never a
+        //     whole-table fallback — and out-of-band monsters are excluded
+        //     (noted/skipped, not spawned).
+        for (int floor = 1; floor <= DungeonThemes::MAX_DEPTH; ++floor) {
+            const int lo = qMax(1, floor - 3);
+            const int hi = qMin(DungeonThemes::MAX_DEPTH, floor + 3);
+            QStringList inBand;
+            for (const QVariantMap& m : data) {
+                const int lf = m.value("levelFound").toInt();
+                if (lf >= lo && lf <= hi) {
+                    const QString n = m.value("name").toString();
+                    if (!n.isEmpty() && !inBand.contains(n)) inBand << n;
+                }
+            }
+            inBand.sort();
+            const QStringList pool = EncounterBuilder::thematicMonstersForFloor(data, floor);
+            check(pool.size() == inBand.size(), "floor pool == its in-band set (D-3..D+3)",
+                  "floor " + QString::number(floor) + " pool=" + QString::number(pool.size())
+                  + " band=" + QString::number(inBand.size()));
+            QStringList p = pool; p.sort();
+            check(p == inBand, "floor pool equals its in-band level set",
+                  "floor " + QString::number(floor));
+            // No whole-table fallback for any real floor.
+            check(pool.size() < allNames.size(),
+                  "floor pool is not a whole-table fallback",
+                  "floor " + QString::number(floor) + " pool=" + QString::number(pool.size())
+                  + " total=" + QString::number(allNames.size()));
+            // Out-of-band monsters are reported as skipped and are not in the pool.
+            const QStringList outside = EncounterBuilder::monstersOutsideBand(data, floor);
+            for (const QString& n : outside)
+                check(!pool.contains(n), "out-of-band monster not in floor pool", n);
+            check(outside.size() + pool.size() == allNames.size(),
+                  "in-band + out-of-band covers the table exactly",
+                  "floor " + QString::number(floor));
+        }
+    }
+
+           // --------------------------------------- Depth-weighted spawn curve (32c)
+           section("[32c] Depth-weighted spawn curve");
+           {
+               const QList<QVariantMap>& data = gameStateManager::instance()->getMonsterData();
+               QMap<QString, int> levelByName;
+               for (const QVariantMap& m : data)
+                   levelByName[m.value("name").toString()] = m.value("levelFound").toInt();
+
+               // On a mid floor, on-depth (D) must dominate ~35% and out-of-depth
+               // (D+2/D+3) ~5%, over many deterministic picks (per-BAND weights).
+               const int D = 8;
+               const QStringList pool = EncounterBuilder::thematicMonstersForFloor(data, D);
+               check(!pool.isEmpty(), "floor 8 pool non-empty");
+               QRandomGenerator rng(12345);
+               const int total = 20000;
+               int onDepth = 0, ood = 0, fodder = 0;
+               for (int i = 0; i < total; ++i) {
+                   const QString n = EncounterBuilder::pickWeightedMonster(pool, data, D, rng);
+                   if (n.isEmpty()) { check(false, "weighted pick returned non-empty"); break; }
+                   const int off = levelByName.value(n, D) - D;
+                   if (off == 0) ++onDepth;
+                   else if (off >= 2) ++ood;
+                   else if (off <= -2) ++fodder;
+               }
+               check(onDepth > total * 0.30 && onDepth < total * 0.42,
+                     "on-depth (D) dominates ~35%", QString::number(onDepth) + "/" + QString::number(total));
+               check(ood > total * 0.03 && ood < total * 0.08,
+                     "out-of-depth (D+2/D+3) rare ~5%", QString::number(ood) + "/" + QString::number(total));
+               check(fodder > 0, "legacy fodder (D-3/D-2) present", QString::number(fodder));
+
+               // Respawn bag matches the same curve.
+               const QList<QString> bag = EncounterBuilder::weightedExpansion(pool, data, D, 1000);
+               check(bag.size() > pool.size(), "weighted bag larger than pool");
+               int bagOn = 0, bagOod = 0;
+               QRandomGenerator brng(999);
+               for (int i = 0; i < 5000; ++i) {
+                   const QString n = bag.at(brng.bounded(bag.size()));
+                   const int off = levelByName.value(n, D) - D;
+                   if (off == 0) ++bagOn; else if (off >= 2) ++bagOod;
+               }
+               check(bagOn > 0 && bagOod > 0 && bagOod < 5000 * 0.08,
+                     "respawn bag matches weighted curve",
+                     QString::number(bagOn) + "/" + QString::number(bagOod));
+
+               // In-band and out-of-band are disjoint and partition the table.
+               for (int floor = 1; floor <= DungeonThemes::MAX_DEPTH; ++floor) {
+                   const QStringList inB = EncounterBuilder::thematicMonstersForFloor(data, floor);
+                   const QStringList outB = EncounterBuilder::monstersOutsideBand(data, floor);
+                   bool overlap = false;
+                   for (const QString& n : inB) if (outB.contains(n)) { overlap = true; break; }
+                   check(!overlap, "in-band and out-of-band disjoint", "floor " + QString::number(floor));
+               }
+           }
 
     // ------------------------------------------- Locked doors and keys (4.4)
     section("[33] Locked doors and keys");

@@ -84,6 +84,15 @@ QList<FloorTheme> DungeonThemes::all() {
     f15.isBossFloor = true; f15.bossName = "The Prince of Devils";
     themes.append(f15);
 
+    // 16: the Prince's throne — the final floor beyond the Threshold. The
+    // Prince (Endgame::finalBossName, built via buildFinalBoss on floor 16)
+    // guards the stairs down; the sparse level-16 bestiary band spawns here.
+    FloorTheme f16 = make(16, "The Prince's Throne",
+                         "The inner dark where the Prince waits.", 75, 32, 24);
+    f16.fogChance = 15; f16.antimagicChance = 15; f16.pitChance = 10;
+    f16.isBossFloor = true; f16.bossName = "The Prince of Devils"; // == Endgame::finalBossName()
+    themes.append(f16);
+
     return themes;
 }
 
@@ -105,7 +114,7 @@ FloorTheme DungeonThemes::forLevel(int level) {
 }
 
 bool DungeonThemes::isBossFloor(int level) {
-    return level == 5 || level == 10 || level == 15;
+    return level == 5 || level == 10 || level == 15 || level == 16;
 }
 
 QString DungeonThemes::bossNameForLevel(int level) {

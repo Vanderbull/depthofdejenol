@@ -27,6 +27,19 @@ int readStat(const QVariantMap& m, const QString& legacyKey, const QString& stat
     return 0;
 }
 
+int offsetWeight(int offset)
+{
+    if (offset <= -2) return 20;   // D-3 / D-2 legacy fodder
+    if (offset == -1) return 25;   // D-1 sub-tier
+    if (offset == 0)  return 35;   // D on-depth standard
+    if (offset == 1)  return 15;   // D+1 deep scout
+    return 5;                      // D+2 / D+3 out-of-depth
+}
+
+int bandLow(int floorLevel)  { return qMax(1, floorLevel - 3); }
+int bandHigh(int floorLevel) { return qMin(DungeonThemes::MAX_DEPTH, floorLevel + 3); }
+int bandOf(int offset) { return offset <= -2 ? 0 : offset == -1 ? 1 : offset == 0 ? 2 : offset == 1 ? 3 : 4; }
+
 } // namespace
 
 QList<CombatParticipant> EncounterBuilder::buildEncounter(
@@ -183,35 +196,107 @@ QList<CombatParticipant> EncounterBuilder::buildEncounter(
     return result;
 }
 
-// The thematic monster pool for a floor: depth-keyed encounter composition.
-// Matches levelFound == floorLevel, widening ±3 while fewer than 4 distinct
-// monsters, and falls back to the whole table so a floor is never empty.
+// In-band thematic pool for a floor: home levels [D-3, D+3] clamped 1..MAX_DEPTH.
+// Never empty (the band includes floorLevel, which has monsters); no whole-table
+// fallback. Out-of-band monsters are reported by monstersOutsideBand.
 QStringList EncounterBuilder::thematicMonstersForFloor(const QList<QVariantMap>& monsterData,
                                                       int floorLevel)
 {
+    const int lo = bandLow(floorLevel);
+    const int hi = bandHigh(floorLevel);
     QStringList monsters;
-    auto collect = [&](int wantLevel) {
-        for (const QVariantMap& m : monsterData) {
-            if (m.value("levelFound").toInt() == wantLevel) {
-                const QString name = m.value("name").toString();
-                if (!name.isEmpty() && !monsters.contains(name)) {
-                    monsters << name;
-                }
-            }
+    for (const QVariantMap& m : monsterData) {
+        const int lf = m.value("levelFound").toInt();
+        if (lf >= lo && lf <= hi) {
+            const QString name = m.value("name").toString();
+            if (!name.isEmpty() && !monsters.contains(name))
+                monsters << name;
         }
-    };
-    collect(floorLevel);
-    for (int delta = 1; delta <= 3 && monsters.size() < 4; ++delta) {
-        if (floorLevel - delta >= 1) collect(floorLevel - delta);
-        collect(floorLevel + delta);
     }
     if (monsters.isEmpty()) {
+        // Defensive: the band includes floorLevel, which always has monsters in
+        // the shipped table. If it ever didn't, use exact floorLevel (never the
+        // whole table) so the floor is still spawnable.
         for (const QVariantMap& m : monsterData) {
-            const QString name = m.value("name").toString();
-            if (!name.isEmpty()) monsters << name;
+            if (m.value("levelFound").toInt() == floorLevel) {
+                const QString name = m.value("name").toString();
+                if (!name.isEmpty() && !monsters.contains(name))
+                    monsters << name;
+            }
         }
     }
     return monsters;
+}
+
+// Weighted pick by the doc's per-BAND depth offsets (each band totals its weight;
+// within a band monsters are equally likely).
+QString EncounterBuilder::pickWeightedMonster(const QStringList& pool,
+                                              const QList<QVariantMap>& monsterData,
+                                              int floorLevel, QRandomGenerator& rng)
+{
+    if (pool.isEmpty()) return {};
+    QMap<QString, int> levelByName;
+    QMap<int, int> countByBand;
+    for (const QVariantMap& m : monsterData)
+        levelByName[m.value("name").toString()] = m.value("levelFound").toInt();
+    for (const QString& n : pool)
+        countByBand[bandOf(levelByName.value(n, floorLevel) - floorLevel)] += 1;
+    QVector<double> weights;
+    weights.reserve(pool.size());
+    double total = 0.0;
+    for (const QString& n : pool) {
+        const int off = levelByName.value(n, floorLevel) - floorLevel;
+        const double w = offsetWeight(off) / double(countByBand.value(bandOf(off), 1));
+        weights.append(w);
+        total += w;
+    }
+    if (total <= 0.0) return pool.first();
+    double roll = rng.generateDouble() * total;
+    for (int i = 0; i < pool.size(); ++i) {
+        roll -= weights.at(i);
+        if (roll < 0.0) return pool.at(i);
+    }
+    return pool.last();
+}
+
+// Weighted bag so a uniform pick over the result matches pickWeightedMonster
+// (used for respawnMonsters, which uniform-picks from its pool).
+QList<QString> EncounterBuilder::weightedExpansion(const QStringList& pool,
+                                                   const QList<QVariantMap>& monsterData,
+                                                   int floorLevel, int scale)
+{
+    QList<QString> out;
+    if (pool.isEmpty()) return out;
+    QMap<QString, int> levelByName;
+    QMap<int, int> countByBand;
+    for (const QVariantMap& m : monsterData)
+        levelByName[m.value("name").toString()] = m.value("levelFound").toInt();
+    for (const QString& n : pool)
+        countByBand[bandOf(levelByName.value(n, floorLevel) - floorLevel)] += 1;
+    for (const QString& n : pool) {
+        const int off = levelByName.value(n, floorLevel) - floorLevel;
+        const int reps = qMax(1, qRound(offsetWeight(off) * double(scale)
+                                       / double(countByBand.value(bandOf(off), 1)) / 100.0));
+        for (int r = 0; r < reps; ++r) out.append(n);
+    }
+    return out;
+}
+
+// Monsters outside [D-3, D+3] clamped 1..MAX_DEPTH — "doesn't fit this floor".
+QStringList EncounterBuilder::monstersOutsideBand(const QList<QVariantMap>& monsterData,
+                                                  int floorLevel)
+{
+    const int lo = bandLow(floorLevel);
+    const int hi = bandHigh(floorLevel);
+    QStringList out;
+    for (const QVariantMap& m : monsterData) {
+        const int lf = m.value("levelFound").toInt();
+        if (lf < lo || lf > hi) {
+            const QString name = m.value("name").toString();
+            if (!name.isEmpty() && !out.contains(name)) out << name;
+        }
+    }
+    return out;
 }
 
 // Calibrate the monster's "Swordsmanship" skill level so its skill mod equals
