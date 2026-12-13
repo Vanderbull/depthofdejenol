@@ -39,7 +39,6 @@ private slots:
     void quitGame();
     void onOptionsClicked();
     void onAboutClicked();
-    void onHelpClicked();
     void onContinueClicked();
     void enterCity();
     void onEventTriggered(const GameEvent& event);
@@ -61,7 +60,6 @@ private:
     void positionNewButton();
     void positionLoadButton();
     void positionSaveButton();
-    void positionHelpButton();
     void positionOptionsButton();
     void positionRecordsButton();
 
@@ -86,7 +84,6 @@ private:
     QPushButton *m_saveButton = nullptr;
     QPushButton *m_loadButton = nullptr;
     QPushButton *m_recordsButton = nullptr;
-    QPushButton *m_helpButton = nullptr;
     QPushButton *m_optionsButton = nullptr;
     QPushButton *m_aboutButton = nullptr;
     QPushButton *m_exitButton = nullptr;
