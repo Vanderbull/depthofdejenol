@@ -1,6 +1,7 @@
 
 #include "src/character_dialog/CharacterDialog.h"
 #include "DungeonDialog.h"
+#include <QSettings>
 #include "DungeonHandlers.h"
 #include "../core/gameStateManager.h"
 #include "../core/audioManager.h"
@@ -221,6 +222,26 @@ void DungeonDialog::updateTorchState()
     int level = gameStateManager::instance()->getGameValue("DungeonLevel").toInt();
     if (registry.hasLevel(level)) {
         registry.levelForEdit(level).torchTurnsRemaining = m_torchFuel;
+    }
+
+    // Caveat 5: bind decay — a companion's bond wears off during dungeon
+    // exploration. When it reaches 0 the companion breaks free and turns hostile.
+    {
+        gameStateManager* gsm = gameStateManager::instance();
+        const int decay = 2; // bind points lost per dungeon move (tunable)
+        const QMap<QString, int> owned = gsm->getOwnedCompanions();
+        for (auto it = owned.cbegin(); it != owned.cend(); ++it) {
+            const QString& name = it.key();
+            if (it.value() <= 0)
+                continue;
+            const int bind = gsm->getCompanionBindLevel(name);
+            if (bind > 0) {
+                const int nb = qMax(0, bind - decay);
+                if (nb == 0)
+                    logMessage(QString("<font color='red'>%1 has broken free of its bind and is now hostile!</font>").arg(name));
+                gsm->setCompanionBindLevel(name, nb);
+            }
+        }
     }
 }
 
@@ -1621,23 +1642,24 @@ bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
         }
     }
 
-    // Add owned companions as friendly allies: they auto-attack and can be
-    // damaged/poisoned by monsters (isPlayer side), and their HP/status sync
-    // back to the companion model after each action for the Confinement Heal.
-    const QMap<QString, int> owned = gsm->getOwnedCompanions();
+    // Caveat 3: optional participation — if the setting is off, companions stay
+    // stowaways and don't join the fight.
+    const QSettings settings("src/game_settings.ini", QSettings::IniFormat);
+    const bool companionsFight = settings.value("Game/companionsFight", true).toBool();
+    const QMap<QString, int> owned = companionsFight ? gsm->getOwnedCompanions()
+                                                     : QMap<QString, int>();
     for (auto it = owned.cbegin(); it != owned.cend(); ++it) {
         const QString& name = it.key();
         if (it.value() <= 0)
             continue;
         const int storedHp = gsm->getCompanionHp(name);
         if (storedHp == 0)
-            continue; // downed companion doesn't fight (Heal revives)
+            continue; // downed companion doesn't fight (revives on return to city / Heal)
         const int maxHp = gsm->companionMaxHp(name);
         const int curHp = (storedHp < 0) ? maxHp : qMin(storedHp, maxHp);
 
         CombatParticipant p;
         p.name = name;
-        p.isPlayer = true;      // player side: monsters target/poison them
         p.isCompanion = true;   // auto-act (not UI-driven)
         p.isAlive = curHp > 0;
         p.hp = curHp;
@@ -1653,7 +1675,18 @@ bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
             p.att = 5; p.def = 5; p.speed = 5; p.dex = 5; p.level = 1;
         }
         p.statusFlags = gsm->getCompanionStatus(name);
-        p.poisonDuration = p.blindDuration = p.fireDuration = p.confusionDuration = 0;
+        // Restore persisted status durations (caveat 2).
+        const QVariantMap durs = gsm->companionStatusDurations(name);
+        p.poisonDuration    = durs.value("poison", 0).toInt();
+        p.blindDuration     = durs.value("blind", 0).toInt();
+        p.fireDuration      = durs.value("fire", 0).toInt();
+        p.confusionDuration = durs.value("confusion", 0).toInt();
+        p.slowDuration      = durs.value("slow", 0).toInt();
+        p.stunDuration      = durs.value("stun", 0).toInt();
+        // Caveat 5: a companion whose bind broke (explicitly 0) fights the party
+        // as a hostile enemy; otherwise it's a friendly ally.
+        p.hostile = gsm->companionBindBroken(name);
+        p.isPlayer = !p.hostile; // hostile companions are enemies, not ally targets
         p.row = CombatRow::Front;
         m_combatState->addParticipant(p);
     }
@@ -2277,9 +2310,18 @@ void DungeonDialog::syncCombatToGameState()
     for (int i = 0; i < m_combatState->participantCount(); ++i) {
         const auto& p = m_combatState->participant(i);
         if (p.isCompanion) {
-            // Persist companion HP/status so the Confinement Heal can restore them.
+            // Persist companion HP/status/durations so the Confinement Heal can
+            // restore them and re-entering combat keeps remaining conditions.
             gsm->setCompanionHp(p.name, qMax(0, p.hp));
             gsm->setCompanionStatus(p.name, p.statusFlags);
+            QVariantMap durs;
+            durs["poison"] = p.poisonDuration;
+            durs["blind"] = p.blindDuration;
+            durs["fire"] = p.fireDuration;
+            durs["confusion"] = p.confusionDuration;
+            durs["slow"] = p.slowDuration;
+            durs["stun"] = p.stunDuration;
+            gsm->setCompanionStatusDurations(p.name, durs);
             continue;
         }
         if (p.isPlayer && memberIdx < members.size()) {
@@ -2309,17 +2351,27 @@ QString DungeonDialog::autoActCombatTurn()
         return QString();
     const int idx = m_turnEngine->currentParticipantIndex();
     const CombatParticipant& cur = m_combatState->participant(idx);
+    if (cur.isCompanion && cur.hostile) {
+        // Broken companion: fight the party like an enemy (MonsterAI targets players).
+        return m_monsterAI->takeTurn();
+    }
     if (cur.isCompanion) {
-        // Companion ally: auto-attack the first living monster.
+        // Friendly ally: target the lowest-HP living monster (finish kills).
         const auto monsters = m_combatState->livingMonsterIndices();
         if (monsters.isEmpty())
             return QStringLiteral("%1 has no target!").arg(cur.name);
+        int target = monsters.first();
+        int lowest = m_combatState->participant(target).hp;
+        for (int mi : monsters) {
+            const CombatParticipant& m = m_combatState->participant(mi);
+            if (m.hp < lowest) { lowest = m.hp; target = mi; }
+        }
         QString result;
-        m_combatActions->attack(monsters.first(), result, false);
+        m_combatActions->attack(target, result, false);
         m_turnEngine->markCurrentActed();
         return result;
     }
-    return m_monsterAI->takeTurn(); // monster
+    return m_monsterAI->takeTurn(); // normal monster
 }
 
 void DungeonDialog::updatePartyPanel()

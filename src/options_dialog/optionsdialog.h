@@ -48,6 +48,7 @@ private:
     QCheckBox *noStretchBltCheckBox;
     QCheckBox *noLoadAutomapCheckBox;
     QCheckBox *noAutosaveCheckBox;
+    QCheckBox *companionsFightCheckBox; // companions join dungeon combat (positive option, default on)
     // Music Settings
     QSlider *musicVolSlider;
     QCheckBox *noMusicCheckBox;

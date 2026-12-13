@@ -150,6 +150,14 @@ OptionsDialog::OptionsDialog(QWidget *parent) : QDialog(parent) {
     wireOption(noLoadAutomapCheckBox, "NoLoadAutomap");
     wireOption(noAutosaveCheckBox, "NoAutosave");
 
+    // Companions fight in dungeon combat (positive option, default on).
+    {
+        QSettings settings("src/game_settings.ini", QSettings::IniFormat);
+        companionsFightCheckBox->setChecked(settings.value("Game/companionsFight", true).toBool());
+        QObject::connect(companionsFightCheckBox, &QCheckBox::toggled, companionsFightCheckBox,
+            [](bool checked) { saveOption("companionsFight", checked); });
+    }
+
     // --- Connect Audio Settings Checkboxes ---
     // Note: noMusicCheckBox is already connected to onNoMusicToggled in your original code
 
@@ -175,6 +183,7 @@ void OptionsDialog::setupUi()
     noStretchBltCheckBox = new QCheckBox("No StretchBlt");
     noLoadAutomapCheckBox = new QCheckBox("No Load Automap");
     noAutosaveCheckBox = new QCheckBox("No Autosave");
+    companionsFightCheckBox = new QCheckBox("Companions Fight in Dungeon");
 
     gameSettingsLayout->addWidget(noPartySoundCheckBox, 0, 0);
     gameSettingsLayout->addWidget(no3DCheckBox, 0, 1);
@@ -185,6 +194,7 @@ void OptionsDialog::setupUi()
     gameSettingsLayout->addWidget(noToolbarCheckBox, 3, 0);
     gameSettingsLayout->addWidget(noAutosaveCheckBox, 3, 1);
     gameSettingsLayout->addWidget(noAutomapCursorBlinkCheckBox, 4, 0);
+    gameSettingsLayout->addWidget(companionsFightCheckBox, 5, 0);
     topGrid->addWidget(gameSettingsBox, 0, 0);
 
     // Font Settings Group

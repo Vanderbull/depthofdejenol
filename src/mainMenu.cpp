@@ -432,6 +432,10 @@ void GameMenu::onDungeonExitToCity() {
     } else {
         enterCity();
     }
+    // Caveat 4: auto-revive downed companions when back in the city (safe point).
+    const int revived = gameStateManager::instance()->reviveDownedCompanions();
+    if (revived > 0)
+        qDebug() << "Revived" << revived << "downed companion(s) on return to the city.";
     refreshContinueState();
 }
 

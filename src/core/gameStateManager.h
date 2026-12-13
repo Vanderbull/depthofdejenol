@@ -325,8 +325,17 @@ public:
     void setCompanionHp(const QString& name, int hp);
     uint getCompanionStatus(const QString& name) const;
     void setCompanionStatus(const QString& name, uint flags);
-    void healCompanion(const QString& name, int maxHp);        // full HP + clear status; no aging
+    void healCompanion(const QString& name, int maxHp);        // full HP + clear status/durations; no aging
     int companionMaxHp(const QString& name);                  // max HP from monster data (hits), fallback 300
+    // Persisted per-companion status durations (rounds remaining per condition).
+    QVariantMap companionStatusDurations(const QString& name) const;  // poison/blind/fire/confusion/slow/stun
+    void setCompanionStatusDurations(const QString& name, const QVariantMap& durations);
+    // Bind level (0-100). A companion is "broken/hostile" only when bind is
+    // explicitly 0; an absent entry (legacy save) counts as intact (friendly).
+    void setCompanionBindLevel(const QString& name, int level);
+    bool companionBindBroken(const QString& name) const;
+    // Revive any companion at 0 HP to full (clears status + durations). Returns count.
+    int reviveDownedCompanions();
 
     // Per-character spell hotkey buffers (slot "1".."9" -> spell name), persisted.
     QMap<QString, QString> getSpellBuffers(const QString& characterName) const;

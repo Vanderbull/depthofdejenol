@@ -222,6 +222,12 @@ void gameStateManager::addOwnedCompanion(const QString& name, int count)
     QVariantMap raw = m_gameStateData.value("OwnedCompanions").toMap();
     raw[name] = raw.value(name, 0).toInt() + count;
     setGameValue("OwnedCompanions", QVariant::fromValue(raw));
+    // A newly acquired companion starts bound (100); an existing one keeps its
+    // (possibly decayed) bind. Absent bind entries read as intact (not broken).
+    QVariantMap binds = m_gameStateData.value("CompanionBindLevels").toMap();
+    if (!binds.contains(name))
+        binds[name] = 100;
+    setGameValue("CompanionBindLevels", QVariant::fromValue(binds));
 }
 
 bool gameStateManager::removeOwnedCompanion(const QString& name, int count)
@@ -324,6 +330,58 @@ void gameStateManager::healCompanion(const QString& name, int maxHp)
         return;
     setCompanionHp(name, qMax(0, maxHp));
     setCompanionStatus(name, 0);
+    setCompanionStatusDurations(name, {}); // clear per-condition durations
+}
+
+QVariantMap gameStateManager::companionStatusDurations(const QString& name) const
+{
+    if (name.isEmpty())
+        return {};
+    return m_gameStateData.value("CompanionStatusDurations").toMap().value(name).toMap();
+}
+
+void gameStateManager::setCompanionStatusDurations(const QString& name, const QVariantMap& durations)
+{
+    if (name.isEmpty())
+        return;
+    QVariantMap byName = m_gameStateData.value("CompanionStatusDurations").toMap();
+    byName[name] = durations;
+    setGameValue("CompanionStatusDurations", QVariant::fromValue(byName));
+}
+
+void gameStateManager::setCompanionBindLevel(const QString& name, int level)
+{
+    if (name.isEmpty())
+        return;
+    QVariantMap binds = m_gameStateData.value("CompanionBindLevels").toMap();
+    binds[name] = qBound(0, level, 100);
+    setGameValue("CompanionBindLevels", QVariant::fromValue(binds));
+}
+
+bool gameStateManager::companionBindBroken(const QString& name) const
+{
+    // Broken only when the bind level is explicitly 0. An absent entry (legacy
+    // save / never bound) counts as intact so old saves stay friendly allies.
+    const QVariantMap binds = m_gameStateData.value("CompanionBindLevels").toMap();
+    return binds.contains(name) && binds.value(name).toInt() <= 0;
+}
+
+int gameStateManager::reviveDownedCompanions()
+{
+    int revived = 0;
+    const QMap<QString, int> owned = getOwnedCompanions();
+    for (auto it = owned.cbegin(); it != owned.cend(); ++it) {
+        const QString& name = it.key();
+        if (it.value() <= 0)
+            continue;
+        if (getCompanionHp(name) == 0) { // tracked at 0 == downed (-1 == never tracked/full)
+            setCompanionHp(name, companionMaxHp(name));
+            setCompanionStatus(name, 0);
+            setCompanionStatusDurations(name, {});
+            ++revived;
+        }
+    }
+    return revived;
 }
 
 int gameStateManager::companionMaxHp(const QString& name)
