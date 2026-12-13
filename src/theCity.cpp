@@ -299,6 +299,7 @@ void theCity::setupUi()
     connect(npcButton,            &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(exitButton,           &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(abyssButton,           &QToolButton::clicked, this, &theCity::on_abyssButton_clicked);
+    connect(seerButton,            &QToolButton::clicked, this, &theCity::on_seerButton_clicked);
     
 
     connect(sendButton,        &QPushButton::clicked, this, &theCity::sendChatMessage);
@@ -493,13 +494,14 @@ void theCity::on_confinementButton_clicked() {
 }
 
 void theCity::on_seerButton_clicked() {
-    // Alignment gate: evil barred from holy places.
+    // Alignment gate on the Seer's own location (Seer's Tower), not the
+    // Temple — they are distinct places and evil is not barred from the tower.
     QString alignmentName = gameStateManager::instance()->getGameValue("CurrentCharacterAlignment").toString();
     auto alignment = AlignmentSystem::alignmentFromName(alignmentName);
-    if (!AlignmentSystem::canEnterLocation(alignment, "Temple")) {
+    if (!AlignmentSystem::canEnterLocation(alignment, "Seer's Tower")) {
         QStringList barred = AlignmentSystem::barredLocations(alignment);
         QMessageBox::warning(this, "Barred by Alignment",
-            QString("Your %1 alignment bars you from the Temple.\n\nBarred locations: %2")
+            QString("Your %1 alignment bars you from the Seer's Tower.\n\nBarred locations: %2")
                 .arg(alignmentName, barred.join(", ")));
         return;
     }
