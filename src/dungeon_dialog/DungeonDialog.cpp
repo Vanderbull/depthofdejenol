@@ -1151,24 +1151,6 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     m_combatTargetList->setToolTip("Select the monster to attack, cast at, or use an item on.");
     combatLayout->addWidget(m_combatTargetList);
 
-    m_combatPartyHpLabel = new QLabel("Party: -", m_combatGroup);
-    m_combatPartyHpLabel->setStyleSheet("font-weight: bold; color: green;");
-    combatLayout->addWidget(m_combatPartyHpLabel);
-
-    // Active/controlling character indicator + switcher (tick mode).
-    QHBoxLayout* activeRow = new QHBoxLayout();
-    m_combatActiveLabel = new QLabel("Active: -", m_combatGroup);
-    m_activePrevBtn = new QPushButton("\u25C0", m_combatGroup);
-    m_activeNextBtn = new QPushButton("\u25B6", m_combatGroup);
-    m_activePrevBtn->setFocusPolicy(Qt::NoFocus);
-    m_activeNextBtn->setFocusPolicy(Qt::NoFocus);
-    m_activePrevBtn->setToolTip("Previous active character (Shift+Tab)");
-    m_activeNextBtn->setToolTip("Next active character (Tab)");
-    activeRow->addWidget(m_combatActiveLabel);
-    activeRow->addWidget(m_activePrevBtn);
-    activeRow->addWidget(m_activeNextBtn);
-    combatLayout->addLayout(activeRow);
-
     QHBoxLayout* combatBtnLayout = new QHBoxLayout();
     m_combatAttackBtn = new QPushButton("Attack", m_combatGroup);
     m_combatDefendBtn = new QPushButton("Defend", m_combatGroup);
@@ -1228,8 +1210,6 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
         updateCombatUI();
     });
     connect(m_combatAutoBtn, &QPushButton::clicked, this, &DungeonDialog::toggleAutoAttack);
-    connect(m_activePrevBtn, &QPushButton::clicked, this, [this]() { switchActiveCharacter(-1); });
-    connect(m_activeNextBtn, &QPushButton::clicked, this, [this]() { switchActiveCharacter(1); });
 }
 
 void DungeonDialog::updateExperienceLabel()
@@ -1954,20 +1934,10 @@ void DungeonDialog::ensureActiveCharacterAlive()
 
 void DungeonDialog::updateCombatActiveUI()
 {
-    if (!m_combatActiveLabel) return;
-    if (!m_combatState || m_activeCharParticipant < 0 || m_activeCharParticipant >= m_combatState->participantCount()) {
-        m_combatActiveLabel->setText("Active: -");
-        if (m_activePrevBtn) m_activePrevBtn->setEnabled(false);
-        if (m_activeNextBtn) m_activeNextBtn->setEnabled(false);
-        return;
-    }
-    const CombatParticipant& p = m_combatState->participant(m_activeCharParticipant);
-    m_combatActiveLabel->setText(QString("Active: %1 (%2/%3)").arg(p.name).arg(p.hp).arg(p.maxHp));
-    int living = 0;
-    for (int i = 0; i < m_combatState->participantCount(); ++i)
-        if (m_combatState->participant(i).isPlayer && m_combatState->participant(i).isAlive) ++living;
-    if (m_activePrevBtn) m_activePrevBtn->setEnabled(living > 1);
-    if (m_activeNextBtn) m_activeNextBtn->setEnabled(living > 1);
+    // The active/controlling character is shown by the always-visible Party Status
+    // (▶ marker on the active member); refresh that. The combat panel no longer
+    // carries its own party/active lines.
+    updatePartyPanel();
 }
 
 void DungeonDialog::updateCombatUI()
@@ -2016,20 +1986,6 @@ void DungeonDialog::updateCombatUI()
             m_combatTargetList->setCurrentRow(0);
         }
     }
-
-    // Party HP
-    QStringList hpList;
-    for (int i = 0; i < m_combatState->participantCount(); ++i) {
-        const auto& p = m_combatState->participant(i);
-        if (p.isPlayer) {
-            // Show the row so the player can see who is exposed to melee.
-            hpList << QString("%1 [%2]: %3/%4")
-                          .arg(p.name)
-                          .arg(p.row == CombatRow::Front ? "front" : "back")
-                          .arg(p.hp).arg(p.maxHp);
-        }
-    }
-    m_combatPartyHpLabel->setText("Party: " + hpList.join(" | "));
 }
 
 int DungeonDialog::selectedMonsterIndex() const
@@ -2329,6 +2285,7 @@ void DungeonDialog::stopCombatTick() {
 void DungeonDialog::onCombatTickTimeout() {
     const QString out = resolveCombatTick(true);
     if (!out.isEmpty()) logMessage(out);
+    updatePartyPanel(); // live combat HP/row in the always-visible party status
 }
 
 void DungeonDialog::setPendingAction(PendingAction a, int target) {
@@ -2734,15 +2691,50 @@ void DungeonDialog::updatePartyPanel()
     m_partyStatusList->clear();
 
     gameStateManager* gsm = gameStateManager::instance();
+    if (!gsm) return;
     auto& members = gsm->getPartyMembers();
-    for (int i = 0; i < members.size(); ++i) {
-        const Character& c = members[i];
-        QString text = partyMemberStatusText(c);
-        if (i == gsm->getCurrentCharacterIndex()) text = QStringLiteral("\u25B6 ") + text; // active/current marker
+    const bool inCombat = m_inCombat && m_combatState;
+    const int activeChar = inCombat ? m_activeCharIdx : gsm->getCurrentCharacterIndex();
+
+    const auto rowText = [](CombatRow r) { return r == CombatRow::Front ? QStringLiteral("front") : QStringLiteral("back"); };
+    auto addMember = [&](const QString& name, bool isPlayer, int charIdx, bool alive,
+                         int hp, int maxHp, int hunger, int maxHunger, bool showRow, CombatRow row) {
+        const bool active = isPlayer && charIdx == activeChar;
+        const QString hpText = (alive && hp > 0) ? QString("%1/%2").arg(hp).arg(maxHp) : QStringLiteral("DEAD");
+        QString text = QString("%1%2%3: %4")
+                           .arg(active ? QStringLiteral("▶ ") : QString())
+                           .arg(name)
+                           .arg(showRow ? QString(" [%1]").arg(rowText(row)) : QString())
+                           .arg(hpText);
+        if (hunger >= 0) text += QString(" — Hunger %1/%2").arg(hunger).arg(maxHunger);
         QListWidgetItem* item = new QListWidgetItem(text);
-        item->setData(Qt::UserRole, i); // party index; click to switch active
-        item->setForeground(partyMemberColor(c));
+        item->setData(Qt::UserRole, (isPlayer && charIdx >= 0) ? charIdx : -1);
+        QColor color;
+        if (!alive || hp <= 0) color = QColor(Qt::red);
+        else if (hp * 100 / qMax(1, maxHp) < 30 || (hunger >= 0 && hunger * 100 / qMax(1, maxHunger) <= 30)) color = QColor(Qt::yellow);
+        else color = QColor(Qt::green);
+        item->setForeground(color);
         m_partyStatusList->addItem(item);
+    };
+
+    if (inCombat) {
+        // Live fighting view: party participants (players + companions) with the
+        // current formation row and per-instance HP. Players are clickable to
+        // switch the active character; companions act on their own.
+        for (int i = 0; i < m_combatState->participantCount(); ++i) {
+            const CombatParticipant& p = m_combatState->participant(i);
+            if (!p.isPlayer && !p.isCompanion) continue; // party only (skip monsters)
+            const Character* c = (p.isPlayer && p.charIdx >= 0 && p.charIdx < members.size()) ? &members[p.charIdx] : nullptr;
+            addMember(p.name, p.isPlayer, p.charIdx, p.isAlive, p.hp, p.maxHp,
+                      c ? c->hunger : -1, c ? c->maxHunger : -1, true, p.row);
+        }
+    } else {
+        // Out of combat: all party members (no reliable formation row outside a fight).
+        for (int i = 0; i < members.size(); ++i) {
+            const Character& c = members[i];
+            addMember(c.name, true, i, c.isAlive && c.hp > 0, c.hp, c.maxHp,
+                      c.hunger, c.maxHunger, false, CombatRow::Front);
+        }
     }
 }
 

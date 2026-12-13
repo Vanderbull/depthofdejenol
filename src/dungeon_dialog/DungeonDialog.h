@@ -259,11 +259,7 @@ public:
     QPushButton* m_combatRowBtn = nullptr;   // v3.0.0 slice 3.3: front/back toggle
     QPushButton* m_combatAutoBtn = nullptr;  // tick mode: toggle auto-attack (F)
     QLabel* m_combatGroupLabel = nullptr;    // tick mode: selected monster group (Z/X/C/V)
-    QLabel* m_combatActiveLabel = nullptr; // tick mode: active/controlling character
-    QPushButton* m_activePrevBtn = nullptr; // tick mode: previous active character
-    QPushButton* m_activeNextBtn = nullptr; // tick mode: next active character
     QLabel* m_combatMonsterHpLabel = nullptr;
-    QLabel* m_combatPartyHpLabel = nullptr;
     QGroupBox* m_combatGroup = nullptr;
 
     // --- v3.0.0 slice 3.1: target selection ---
