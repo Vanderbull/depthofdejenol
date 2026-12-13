@@ -39,6 +39,7 @@ private slots:
     int monsterBuyCost(const QString& name) const;
     int monsterSellValue(const QString& name) const;
     QString monsterStatsText(const QString& name) const;
+    void showCompanionDetails(const QString& name, const QString& title);
 
 private:
     // Initialization Helpers
@@ -57,10 +58,8 @@ private:
     QWidget* createLeftColumn();
     QWidget* createRightColumn();
 
-    // UI Controls - Bind Section
-    QLineEdit *bindCompLineEdit = nullptr;
-    QLineEdit *bindCostLineEdit = nullptr;
-    QPushButton *bindButton = nullptr;
+    // UI Controls - Bind Selected (in Your Companions)
+    QPushButton *bindSelectedCompanionButton = nullptr;
 
     // UI Controls - Identify Section
     QLineEdit *identifyCompLineEdit = nullptr;
