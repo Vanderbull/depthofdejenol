@@ -161,6 +161,10 @@ public:
     void toggleAutoAttack();
     void selectGroup(int index);
     void updateCombatTickUI();
+    int participantForCharacter(int charIdx) const;
+    void switchActiveCharacter(int dir);
+    void ensureActiveCharacterAlive();
+    void updateCombatActiveUI();
 
 private:
     void awardBattleLoot();
@@ -254,6 +258,9 @@ public:
     QPushButton* m_combatRowBtn = nullptr;   // v3.0.0 slice 3.3: front/back toggle
     QPushButton* m_combatAutoBtn = nullptr;  // tick mode: toggle auto-attack (F)
     QLabel* m_combatGroupLabel = nullptr;    // tick mode: selected monster group (Z/X/C/V)
+    QLabel* m_combatActiveLabel = nullptr; // tick mode: active/controlling character
+    QPushButton* m_activePrevBtn = nullptr; // tick mode: previous active character
+    QPushButton* m_activeNextBtn = nullptr; // tick mode: next active character
     QLabel* m_combatMonsterHpLabel = nullptr;
     QLabel* m_combatPartyHpLabel = nullptr;
     QGroupBox* m_combatGroup = nullptr;
@@ -273,6 +280,8 @@ public:
     bool m_autoAttack = false;
     QRandomGenerator m_rng;                 // aggression rolls (seeded at combat start)
     int m_currentCharParticipant = -1;      // combat participant index of the current character (acting player in tick mode)
+    int m_activeCharParticipant = -1;     // active/controlling character's participant (switchable in combat)
+    int m_activeCharIdx = -1;             // active/controlling character's party index
     float m_tickDt = 0.0f;
 
     void buildMonsterGroups();                          // group flat monsters by template (Hostile)

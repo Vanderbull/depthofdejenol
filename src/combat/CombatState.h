@@ -26,6 +26,7 @@ struct CombatParticipant {
     bool isCompanion = false; // owned companion ally: auto-acts, targetable by monsters
     bool hostile = false;     // broken companion: fights the party as an enemy
     bool isAlive = true;
+    int charIdx = -1;      // party index for players (0-based); -1 for monsters/companions
     bool hasActed = false;  // true once this participant has acted this round
     bool isDefending = false;  // true after Defend; halves incoming damage this round
     bool hasFled = false;      // true once this monster has fled the fight

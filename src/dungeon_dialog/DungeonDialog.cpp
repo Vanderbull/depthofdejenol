@@ -1149,6 +1149,20 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     m_combatPartyHpLabel->setStyleSheet("font-weight: bold; color: green;");
     combatLayout->addWidget(m_combatPartyHpLabel);
 
+    // Active/controlling character indicator + switcher (tick mode).
+    QHBoxLayout* activeRow = new QHBoxLayout();
+    m_combatActiveLabel = new QLabel("Active: -", m_combatGroup);
+    m_activePrevBtn = new QPushButton("\u25C0", m_combatGroup);
+    m_activeNextBtn = new QPushButton("\u25B6", m_combatGroup);
+    m_activePrevBtn->setFocusPolicy(Qt::NoFocus);
+    m_activeNextBtn->setFocusPolicy(Qt::NoFocus);
+    m_activePrevBtn->setToolTip("Previous active character (Shift+Tab)");
+    m_activeNextBtn->setToolTip("Next active character (Tab)");
+    activeRow->addWidget(m_combatActiveLabel);
+    activeRow->addWidget(m_activePrevBtn);
+    activeRow->addWidget(m_activeNextBtn);
+    combatLayout->addLayout(activeRow);
+
     QHBoxLayout* combatBtnLayout = new QHBoxLayout();
     m_combatAttackBtn = new QPushButton("Attack", m_combatGroup);
     m_combatDefendBtn = new QPushButton("Defend", m_combatGroup);
@@ -1208,6 +1222,8 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
         updateCombatUI();
     });
     connect(m_combatAutoBtn, &QPushButton::clicked, this, &DungeonDialog::toggleAutoAttack);
+    connect(m_activePrevBtn, &QPushButton::clicked, this, [this]() { switchActiveCharacter(-1); });
+    connect(m_activeNextBtn, &QPushButton::clicked, this, [this]() { switchActiveCharacter(1); });
 }
 
 void DungeonDialog::updateExperienceLabel()
@@ -1572,6 +1588,7 @@ bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
         p.name = c.name;
         p.isPlayer = true;
         p.isAlive = true;
+        p.charIdx = i;
         p.hp = c.hp;
         p.maxHp = c.maxHp;
         p.level = c.level;
@@ -1617,6 +1634,9 @@ bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
                 break;
             }
     }
+    // Active character starts as the current character.
+    m_activeCharParticipant = m_currentCharParticipant;
+    m_activeCharIdx = gsm->getCurrentCharacterIndex();
 
     // Add monsters
     if (isBoss) {
@@ -1858,10 +1878,102 @@ void DungeonDialog::updateCombatTickUI()
         m_combatGroupLabel->setText(QString("Group: %1").arg(m_combatState->selectedGroup()));
 }
 
+int DungeonDialog::participantForCharacter(int charIdx) const
+{
+    if (!m_combatState || charIdx < 0) return -1;
+    for (int i = 0; i < m_combatState->participantCount(); ++i) {
+        const CombatParticipant& p = m_combatState->participant(i);
+        if (p.isPlayer && p.charIdx == charIdx && p.isAlive) return i;
+    }
+    return -1;
+}
+
+void DungeonDialog::switchActiveCharacter(int dir)
+{
+    if (!m_combatState) return;
+    QList<int> living; // player participant indices, alive
+    for (int i = 0; i < m_combatState->participantCount(); ++i) {
+        const CombatParticipant& p = m_combatState->participant(i);
+        if (p.isPlayer && p.isAlive) living.append(i);
+    }
+    if (living.isEmpty()) return;
+    if (living.size() == 1) {
+        m_activeCharParticipant = living.first();
+        m_activeCharIdx = m_combatState->participant(living.first()).charIdx;
+        gameStateManager::instance()->setCurrentCharacterIndex(m_activeCharIdx);
+        updateCombatActiveUI();
+        return;
+    }
+    int curIdx = m_activeCharIdx;
+    if (m_activeCharParticipant >= 0 && m_activeCharParticipant < m_combatState->participantCount())
+        curIdx = m_combatState->participant(m_activeCharParticipant).charIdx;
+    int pos = -1;
+    for (int k = 0; k < living.size(); ++k)
+        if (m_combatState->participant(living[k]).charIdx == curIdx) { pos = k; break; }
+    if (pos < 0) pos = 0;
+    int nxt = (pos + dir) % living.size();
+    if (nxt < 0) nxt += living.size();
+    const int pick = living[nxt];
+    m_activeCharParticipant = pick;
+    m_activeCharIdx = m_combatState->participant(pick).charIdx;
+    // Keep the game's current character in sync so item/spell/flee use the active.
+    gameStateManager::instance()->setCurrentCharacterIndex(m_activeCharIdx);
+    updateCombatActiveUI();
+    logMessage(QString("Active character: %1").arg(m_combatState->participant(pick).name));
+}
+
+void DungeonDialog::ensureActiveCharacterAlive()
+{
+    if (!m_combatState) return;
+    if (m_activeCharParticipant >= 0 && m_activeCharParticipant < m_combatState->participantCount()) {
+        const CombatParticipant& p = m_combatState->participant(m_activeCharParticipant);
+        if (p.isPlayer && p.isAlive) return; // active still fine
+    }
+    // Active died/is invalid: switch to the next living player (by charIdx, wrap).
+    QList<int> living;
+    for (int i = 0; i < m_combatState->participantCount(); ++i) {
+        const CombatParticipant& p = m_combatState->participant(i);
+        if (p.isPlayer && p.isAlive) living.append(i);
+    }
+    if (living.isEmpty()) { m_activeCharParticipant = -1; m_activeCharIdx = -1; updateCombatActiveUI(); return; }
+    int startChar = -1;
+    if (m_activeCharParticipant >= 0 && m_activeCharParticipant < m_combatState->participantCount())
+        startChar = m_combatState->participant(m_activeCharParticipant).charIdx;
+    int pick = living.first();
+    for (int i = 0; i < living.size(); ++i) {
+        const int ci = m_combatState->participant(living[i]).charIdx;
+        if (startChar < 0 || ci > startChar) { pick = living[i]; break; }
+    }
+    m_activeCharParticipant = pick;
+    m_activeCharIdx = m_combatState->participant(pick).charIdx;
+    gameStateManager::instance()->setCurrentCharacterIndex(m_activeCharIdx);
+    updateCombatActiveUI();
+    logMessage(QString("Active character (switched): %1").arg(m_combatState->participant(pick).name));
+}
+
+void DungeonDialog::updateCombatActiveUI()
+{
+    if (!m_combatActiveLabel) return;
+    if (!m_combatState || m_activeCharParticipant < 0 || m_activeCharParticipant >= m_combatState->participantCount()) {
+        m_combatActiveLabel->setText("Active: -");
+        if (m_activePrevBtn) m_activePrevBtn->setEnabled(false);
+        if (m_activeNextBtn) m_activeNextBtn->setEnabled(false);
+        return;
+    }
+    const CombatParticipant& p = m_combatState->participant(m_activeCharParticipant);
+    m_combatActiveLabel->setText(QString("Active: %1 (%2/%3)").arg(p.name).arg(p.hp).arg(p.maxHp));
+    int living = 0;
+    for (int i = 0; i < m_combatState->participantCount(); ++i)
+        if (m_combatState->participant(i).isPlayer && m_combatState->participant(i).isAlive) ++living;
+    if (m_activePrevBtn) m_activePrevBtn->setEnabled(living > 1);
+    if (m_activeNextBtn) m_activeNextBtn->setEnabled(living > 1);
+}
+
 void DungeonDialog::updateCombatUI()
 {
     if (!m_combatState) return;
     updateCombatTickUI();
+    updateCombatActiveUI();
 
     // Monster HP
     QStringList monsterHp;
@@ -2017,6 +2129,10 @@ int DungeonDialog::selectFirstLivingMonster()
 // --- Tick-based combat engine (design §1/§4/§6) ---
 int DungeonDialog::activePlayerIndex() const {
     if (!m_combatState) return -1;
+    if (m_activeCharParticipant >= 0 && m_activeCharParticipant < m_combatState->participantCount()
+        && m_combatState->participant(m_activeCharParticipant).isPlayer
+        && m_combatState->participant(m_activeCharParticipant).isAlive)
+        return m_activeCharParticipant;
     if (m_currentCharParticipant >= 0 && m_currentCharParticipant < m_combatState->participantCount()
         && m_combatState->participant(m_currentCharParticipant).isAlive)
         return m_currentCharParticipant;
@@ -2092,6 +2208,7 @@ void DungeonDialog::buildMonsterGroups() {
 QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
     if (!m_inCombat || !m_combatState || !m_combatActions || !m_monsterAI) return "";
     QString out;
+    ensureActiveCharacterAlive();
     const int active = activePlayerIndex();
 
     // 1. Aggression roll (§6): per non-hostile group. A flip grants a free
@@ -2973,6 +3090,8 @@ void DungeonDialog::keyPressEvent(QKeyEvent *event)
             case Qt::Key_C: selectGroup(2); event->accept(); return;
             case Qt::Key_V: selectGroup(3); event->accept(); return;
             case Qt::Key_S: on_combatSpellButton_clicked(); event->accept(); return;
+            case Qt::Key_Tab: switchActiveCharacter(1); event->accept(); return;
+            case Qt::Key_Backtab: switchActiveCharacter(-1); event->accept(); return;
             case Qt::Key_Up: case Qt::Key_Down: case Qt::Key_Left: case Qt::Key_Right:
             case Qt::Key_Q: case Qt::Key_E: case Qt::Key_T: case Qt::Key_R: case Qt::Key_O:
             case Qt::Key_H: case Qt::Key_U: case Qt::Key_I: case Qt::Key_1:
