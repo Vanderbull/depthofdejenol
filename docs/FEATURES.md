@@ -26,7 +26,7 @@ Dungeon Exploration & Mechanics
     First-Person View & Automap: A real-time 3D corridor view paired with an automatic dungeon mapper that fills in walls, doors, stairs, pits, chutes, and special tiles as you explore.
        
 
-    Environmental Hazards & Traps: Teleporters, rotators (spinning your facing direction), anti-magic zones, fog/darkness tiles, extinguisher tiles (putting out light sources), quicksand (which can drown characters or swallow dropped items), and chest/room traps.
+    Environmental Hazards & Traps: Teleporters, rotators (spinning your facing direction), anti-magic zones, fog/darkness tiles, extinguisher tiles (putting out light sources), and chest/room traps.
        
 
     Fixed Monster Lairs: Specific tiles that spawn fixed boss/named monsters and regenerate over time after being cleared.

@@ -387,7 +387,6 @@ public:
     QSet<QPair<int, int>> m_studPositions; // implemented
     QSet<QPair<int, int>> m_chutePositions; // implemeted
     QSet<QPair<int, int>> m_waterPositions; // implemented
-    QSet<QPair<int, int>> m_quicksandPositions; // implemented
     QSet<QPair<int, int>> m_teleporterPositions; // implemented
     QMap<QPair<int, int>, DoorState> m_hiddenDoorPositions;
     // Map data
@@ -445,7 +444,6 @@ public:
     void drawTeleporter(int d, int xL, int xR, int yB, int nxL, int nxR, int nyB);
     void drawSpinner(int d, int xL, int xR, int yB, int nxL, int nxR, int nyB);
     void drawWater(int d, int xL, int xR, int yB, int nxL, int nxR, int nyB);
-    void drawQuicksand(int d, int xL, int xR, int yB, int nxL, int nxR, int nyB);
     void drawAntimagic(int d, int xL, int xR, int yB, int nxL, int nxR, int nyB);
 
 protected:

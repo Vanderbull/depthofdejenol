@@ -67,7 +67,6 @@ enum class DungeonTileFlag
     StairsDown       = 1 << 13,
     Teleporter       = 1 << 14,
     Water            = 1 << 15,
-    Quicksand        = 1 << 16,
     Rotator          = 1 << 17,
     Antimagic        = 1 << 18,
     Rock             = 1 << 19,
