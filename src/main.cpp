@@ -67,14 +67,7 @@ public:
 };
 
 int main(int argc, char *argv[]) {
-    // Determine platform based on command line argument
     QString platform = "xcb"; // default for normal run
-    for (int i = 0; i < argc; ++i) {
-        if (QString::fromLocal8Bit(argv[i]) == "--selftest") {
-            platform = "offscreen";
-            break;
-        }
-    }
     qputenv("QT_QPA_PLATFORM", qPrintable(platform));
     QApplication a(argc, argv);
 

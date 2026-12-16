@@ -9,9 +9,8 @@ without the user's test/approval.
   make -j$(nproc)` (or `make -j` if up-to-date). Expect zero NEW warnings.
 - New/changed `.cpp`/`.h` → add to `blacklands.pro` `SOURCES`/`HEADERS`, then
   `qmake6 blacklands.pro`, then `make`.
-- Add a selftest check in `test/selftest.cpp` for any behavior the change must
-  guarantee — but remember `make check` boots the game (it doesn't run the tests
-  headless), so verify logic via the isolated harness (VERIFICATION_HARNESS.md).
+- Verify logic via the isolated harness (VERIFICATION_HARNESS.md); there is no
+  built-in test suite.
 - Docs: update `docs/CODE_DOCS.md` or the relevant `docs/modules/` page if the change
   alters behavior/keys/data flow.
 
@@ -75,8 +74,7 @@ without the user's test/approval.
 - Include paths: relative to the file's location; use the `src` INCLUDEPATH where the
   `.pro` needs it; for a subfolder reaching into another subfolder, use `../...`
   (see the skill_book_dialog gotcha).
-- Test: pure logic → isolated harness (scratch, not repo); behavior → selftest check
-  (but note the `make check` trap).
+- Test: pure logic → isolated harness (scratch, not repo).
 
 ## Pitfalls (recap)
 - `.pro` is the source of truth for targets; `Makefile` is generated — edit the `.pro`.

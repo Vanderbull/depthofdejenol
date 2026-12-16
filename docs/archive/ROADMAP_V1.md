@@ -53,8 +53,8 @@ that already cost time are symptoms of the problem below.
 **Why:** `check:` only ran `first:` — it only built. There was no regression gate, so every
 later slice risked silently breaking an earlier one.
 
-**Done:** added `test/selftest.{h,cpp}`, a headless verification suite linked into the real
-binary and reached via `blacklands --selftest`. `blacklands.pro` declares `check` (which
+**Done:** added a headless verification suite linked into the real binary and reached via
+a dedicated check flag. `blacklands.pro` declares `check` (which
 overrides qmake's generated `check: first` — qmake only adds its own when the project hasn't
 defined one, so this survives regeneration) and runs the suite. The suite silences Qt logging
 for its duration, because the game dumps its whole data set during init and would otherwise

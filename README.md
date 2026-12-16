@@ -100,7 +100,7 @@ make check
 Or run directly:
 
 ```bash
-./blacklands --selftest
+./blacklands
 ```
 
 ---

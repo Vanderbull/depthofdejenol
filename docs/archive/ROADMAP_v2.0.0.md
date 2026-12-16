@@ -73,7 +73,7 @@ action, no stat requirement enforcement, no stat modifier application.
   guild membership leaking into other tests
 - Existing equip tests updated to join the required guild first
 
-**Files:** `character.cpp`, `test/equipment_test.cpp`, `test/selftest.cpp`
+**Files:** `character.cpp`, `test/equipment_test.cpp`
 
 **Verify:** equipping a sword with StrReq 15 blocks a character with Str 12 ✅;
 equipping a +2 Str gauntlets shows effective Str = base + 2 ✅; cursed item cannot

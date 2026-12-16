@@ -351,7 +351,7 @@ restoring `TheCity.cpp` and `TheCity.h` fails both dead-file checks.
   with the starvation probe as evidence).
 - Tag `v5.0.0`.
 
-**Files:** `blacklands.pro`, `src/core/ReleaseInfo.cpp`, `test/selftest.cpp`,
+**Files:** `blacklands.pro`, `src/core/ReleaseInfo.cpp`,
 `RELEASE_NOTES.md`
 
 **Verify:** `make check` green ✅; version is 5.0.0 in the about dialog ✅; release

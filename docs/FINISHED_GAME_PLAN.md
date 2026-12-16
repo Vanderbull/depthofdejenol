@@ -103,10 +103,8 @@ confirmed** (see §5).
 - **Quests/guilds/endgame:** `QuestChain`/`QuestChainDriver`/board, `GuildsDialog`
   (+ ranks/quests/benefits in 6.2f), `Endgame`, `BossEncounter`, `AbyssThemes`,
   `DeathRecovery`, `AchievementSystem`.
-- **Tests:** `test/selftest.cpp` (`runSelfTest`/`runEquipmentTest`/`runSkillTest`) +
-  isolated harnesses (e.g. DoorAndSearch) — the behavioral spec / parity oracle.
-  `make check` = selftest + orphaned-systems check (note: `--selftest` wiring hangs in
-  practice — known; use isolated harness / `make` for verification).
+- **Tests:** isolated harnesses (e.g. DoorAndSearch) — the behavioral spec / parity oracle.
+  `make check` = orphaned-systems check; use `make` + isolated harness for verification.
 
 ### 2.2 Target (same base, no rewrite)
 The C++/Qt6 app is primary and evolves incrementally (LVC); no rewrite/strangler is
@@ -123,7 +121,7 @@ Target seams that make the finished game reachable and safe to extend:
   path; explicit NG+ carry-over.
 - **Endgame integration:** `Endgame`/`BossEncounter`/`AbyssThemes`/`Recovery`/NG+
   wired into a real, beatable arc with a defined win state (Phase 2).
-- **Test-as-contract:** selftest/harnesses mirror behavior; port to Bevy as parity
+- **Test-as-contract:** isolated harnesses mirror behavior; port to Bevy as parity
   oracle; keep `make check` green; removed features become regressions (orphaned-
   systems check).
 - **Hygiene:** resolve ongoing `FIXLIST.md` debt (dead code, `SIGNAL/SLOT` →

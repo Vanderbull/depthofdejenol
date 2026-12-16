@@ -2,7 +2,7 @@
 """Orphaned-system check.
 
 A recurring failure mode in this codebase was: a system gets written, tested
-against directly in test/selftest.cpp, and then never called by the game. The
+against directly in an isolated test, and then never called by the game. The
 tests pass, the feature does not exist. This script guards against that.
 
 For every class listed below it asserts that at least one reference to

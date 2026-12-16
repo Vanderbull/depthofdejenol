@@ -16,7 +16,7 @@ This version fixes all three and adds proper party building from individual char
 
 ### 5.1 Autosave fix `S` ✅ DONE
 
-**Files:** `gameStateManager.cpp`, `gameStateManager.h`, `test/selftest.cpp`
+**Files:** `gameStateManager.cpp`, `gameStateManager.h`
 
 **What changed:**
 - `handleAutosave()` now calls `saveFullGameState("autosave")` instead of `saveCharacterToFile(0)`
@@ -27,7 +27,7 @@ This version fixes all three and adds proper party building from individual char
 
 ### 5.2 Party building from individual characters `S` ✅ DONE
 
-**Files:** `gameStateManager.cpp`, `gameStateManager.h`, `src/characterlist_dialog/characterlistdialog.cpp`, `test/selftest.cpp`
+**Files:** `gameStateManager.cpp`, `gameStateManager.h`, `src/characterlist_dialog/characterlistdialog.cpp`
 
 **What changed:**
 - New `addCharacterFromFile()` method — loads a character and ADDS to the party (doesn't replace)
@@ -40,13 +40,13 @@ This version fixes all three and adds proper party building from individual char
 
 ### 5.3 CharacterListDialog UI update `S`
 
-**Files:** `src/characterlist_dialog/characterlistdialog.cpp`, `src/characterlist_dialog/characterlistdialog.h`, `test/selftest.cpp`
+**Files:** `src/characterlist_dialog/characterlistdialog.cpp`, `src/characterlist_dialog/characterlistdialog.h`
 
 **Verify:** dialog shows selected characters with preview, party size indicator, clear selection button.
 
 ### 5.4 LoadPartyDialog preview `S` ✅ DONE
 
-**Files:** `src/load_party_dialog/LoadPartyDialog.cpp`, `src/load_party_dialog/LoadPartyDialog.h`, `test/selftest.cpp`
+**Files:** `src/load_party_dialog/LoadPartyDialog.cpp`, `src/load_party_dialog/LoadPartyDialog.h`
 
 **What changed:**
 - `m_partyList` and `m_previewLabel` made public for testability
@@ -59,7 +59,7 @@ This version fixes all three and adds proper party building from individual char
 
 ### 5.5 Save format migration `S` ✅ DONE
 
-**Files:** `gameStateManager.cpp`, `gameStateManager.h`, `test/selftest.cpp`
+**Files:** `gameStateManager.cpp`, `gameStateManager.h`
 
 **What changed:**
 - `loadCharacterFromFile()` — only `.json` supported; `.lua` and `.txt` rejected

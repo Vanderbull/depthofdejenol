@@ -25,11 +25,10 @@ tag + push. Never commit before `make` is clean and the user has tested/approved
 - Edit `blacklands.pro`, never the generated `Makefile`. After adding `.cpp`/`.h`,
   add to `SOURCES`/`HEADERS` and run `qmake6`.
 
-## Verify (READ THIS — the `make check` trap)
-- `make check` runs `./blacklands --selftest`, but the current `--selftest` path does
-  **not** call `runSelfTest()` — it launches the game (offscreen) and hangs on the
-  welcome loop. So `make check` does not run the tests; it boots the game. Do **not**
-  run the game or `make check` unless explicitly asked.
+## Verify
+- `make check` runs the static guard scripts (orphaned systems, arena symbols,
+  content coverage, theme). There is no built-in test binary and no test flag.
+  Do **not** run the game unless explicitly asked.
 - Verify a change with: `make` (compile/link; zero new warnings) + an isolated
   headless harness for pure logic (recipe in VERIFICATION_HARNESS.md; keep it in the
   scratch dir). A harness like the DoorAndSearch one must pass (`PASS=* FAIL=0`).
@@ -53,10 +52,9 @@ tag + push. Never commit before `make` is clean and the user has tested/approved
   `blacklands.pro` `SOURCES`/`HEADERS` and run `qmake6`.
 
 ## Key gotchas
-- `make check` is NOT a headless test runner (it boots the game) — see Verify.
-- There is **no `make test` target** (agents.md/GEMINI.md claims here are stale).
-- The selftest (`test/selftest.cpp`) hangs at the welcome/init loop before reaching
-  sections; verify logic via isolated harness instead.
+- `make check` runs the static guard scripts (no game boot) — see Verify.
+- There is **no `make test` target** and no built-in test binary (agents.md/GEMINI.md
+  claims here are stale).
 - `DoorAndSearch`: `DungeonCheckResult` is a **global** enum (use
   `DungeonCheckResult::X`, not `DoorAndSearch::DungeonCheckResult::X`);
   `skillCheckRoll`/`checkSkill`/`tryPickLock` are the primitives;
@@ -77,5 +75,5 @@ tag + push. Never commit before `make` is clean and the user has tested/approved
 - Module map / deep docs: `docs/CODE_DOCS.md`, `docs/modules/`.
 - Architecture: `docs/ARCHITECTURE.md`.
 - Siblings: `ADDING_FEATURES.md` (how to add), `VERIFICATION_HARNESS.md` (how to verify).
-- Stale notes to ignore: claims that `make check` is a headless selftest, or that a
-  `make test` target exists, are wrong (see Verify).
+- Stale notes to ignore: claims that `make check` runs a headless test suite, or
+  that a `make test` target exists, are wrong (see Verify).

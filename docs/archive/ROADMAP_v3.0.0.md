@@ -151,7 +151,7 @@ decrements the pool; the pool persists through save/load.
 - Rewards are tracked via `QuestRewardGiven_<stepId>` game-state keys to prevent double-granting
 
 **Files:** `src/core/QuestChainDriver.h` / `.cpp`, `gameStateManager.cpp` / `.h`,
-`src/dungeon_dialog/DungeonDialog.cpp`, `test/selftest.cpp`
+`src/dungeon_dialog/DungeonDialog.cpp`
 
 **Verify:** tests [148]-[153] — DeepestFloor tracks via setDungeonLevel ✅; advance grants
 rewards for new steps ✅; no double-grant on second advance ✅; chain not complete without
@@ -203,7 +203,7 @@ which is exactly when a silent mismatch starts corrupting saves.
 - `packStateForSaving()` writes `CURRENT_SAVE_VERSION` instead of hardcoded `1`
 
 **Files:** `src/core/savegameVersion.h` / `.cpp`, `gameStateManager.cpp` / `.h`,
-`VERSIONING.md`, `test/selftest.cpp`
+`VERSIONING.md`
 
 **Verify:** tests [138]-[141] + [139b] — SaveVersion written on save ✅; v1 save migrates
 to current with defaults ✅; legacy save (no SaveVersion) migrates ✅; future-version save

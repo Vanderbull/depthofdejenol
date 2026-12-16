@@ -28,9 +28,8 @@ Grounded facts about the C++/Qt6 original (`src/`):
   guilds, confinement, etc.).
 - Content/data: `data/*.json`, `gamedata.json`, `resources/` (images/audio). Saves are
   handled in `gameStateManager` (existing format).
-- Tests: `test/selftest.cpp` (`runSelfTest`/`runEquipmentTest`/`runSkillTest`) plus
-  isolated harnesses (e.g., the DoorAndSearch harness) — these are the behavioral spec
-  / parity oracle.
+- Tests: isolated harnesses (e.g., the DoorAndSearch harness) — these are the behavioral
+  spec / parity oracle.
 
 ## 3. Core principle
 The C++/Qt6 codebase is the contract: its behavior, data, and tests define "same." The
@@ -50,7 +49,7 @@ the parity oracle; differential testing where feasible.
 - **Port pure logic first**: skills/locks/traps (`DoorAndSearch`), combat math
   (`CombatActions`/`TurnEngine`/`EncounterBuilder`/`MonsterAI`), seeded dungeon-gen
   (`DungeonFloorGenerator`), items (`ItemDatabase`), spells (`spell_casting`) — into
-  Rust with tests mirroring the C++ selftest/harness. Establishes a rules core with
+  Rust with tests mirroring the C++ harnesses. Establishes a rules core with
   parity tests before UI.
 - **Differential testing**: same seed/inputs → C++ harness vs Rust, compare outputs
   (combat rolls, gen layouts). Requires aligning RNG + determinism (match
@@ -121,4 +120,4 @@ differential tests limit behavior-drift. Accept UI/UX may diverge by design.
 | Qt network (`NetworkManager`) | `bevy_replicon`/lightyear if multiplayer; drop/simplify if IPC |
 | QSettings/save files | serde + file IO (keep/convert existing save format) |
 | `data/*.json`, `resources/` | Bevy asset loader (filesystem) |
-| C++ core (combat, skills, AI, gen, items, spells) | Rust systems/libs — port rules; C++ selftest/harness = spec |
+| C++ core (combat, skills, AI, gen, items, spells) | Rust systems/libs — port rules; C++ harnesses = spec |

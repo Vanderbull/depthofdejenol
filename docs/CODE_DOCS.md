@@ -17,11 +17,11 @@ Guilds dialog deep-dive: [`GUILDS_DIALOG.md`](GUILDS_DIALOG.md).
   items, traps/locks/doors, game values/save fields, and new files.
 - [`VERIFICATION_HARNESS.md`](VERIFICATION_HARNESS.md) — how to verify: the
   `make check` trap, the isolated g++ harness recipe (GC flags, scratch dir, the
-  DoorAndSearch 41/41 example), adding a selftest check, determinism.
+  DoorAndSearch 41/41 example), determinism.
 - Root `agents.md` — corrected short entry point (build/verify + links).
 
-Note: `make check` boots the game (it does not run the selftest headless), and there
-is no `make test` target — verify logic with `make` + an isolated harness instead.
+Note: `make check` runs the static guard scripts (no game boot, and
+no `make test` target) — verify logic with `make` + an isolated harness instead.
 
 ---
 

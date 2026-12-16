@@ -339,9 +339,8 @@ VERSION_INT  = \"v$$VERSION_INT\"
 #--------------------------------------------------
 # Declaring `check` here overrides the default generated target (qmake only
 # adds `check: first` when the project has not defined it), so `make check`
-# builds and then runs the headless self-test suite, followed by the
-# orphaned-system guard (a system reachable only from the tests is not wired
-# into the game).
+# runs the static guard scripts (orphaned systems, arena symbols, content
+# coverage, theme). There is no built-in test binary built or run.
 QMAKE_EXTRA_TARGETS += check
 check.target = check
 check.depends = first

@@ -17,7 +17,6 @@
 #include "src/race_data/RaceData.h"
 #include "src/core/DungeonLevelState.h"
 #include "src/core/ResolutionScaler.h"
-#include "test/selftest.h"
 #include "src/dungeon_dialog/DungeonDialog.h"
 #include <QPushButton>
 // Qt Includes

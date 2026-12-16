@@ -16,7 +16,6 @@ IGNORE_DIRS = {
 # Specific repo-relative or filename targets to exclude from packing
 IGNORE_FILES = {
     "game_context.txt",
-    "test/selftest.cpp",
 }
 
 # Text/code file extensions whose contents should be included

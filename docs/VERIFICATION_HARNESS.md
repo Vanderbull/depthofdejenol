@@ -4,15 +4,11 @@ The agent does not run the game (the user runs it). Verification = compile + iso
 logic harnesses + (when permitted) the user running the game. `make check` is **not**
 a usable headless gate (see below).
 
-## The `make check` trap (read first)
-- `make check` = `check: first` → `./blacklands --selftest`.
-- The current `--selftest` path sets `QT_QPA_PLATFORM=offscreen` but does **not** call
-  `runSelfTest()`; it launches the game (LoadingScreen → `welcome_message` → main loop
-  → timer ticks/autosave) and hangs. So `make check` boots the game, not the tests.
-  (Pre-existing: it hangs on the clean baseline too.)
-- Therefore: do not run the game binary or `make check` unless the user explicitly
-  asks. There is also **no `make test` target** (agents.md/GEMINI.md notes this are
-  stale).
+## `make check`
+- `make check` runs the static guard scripts (orphaned systems, arena symbols,
+  content coverage, theme). There is no built-in test binary, no test flag, and no
+  `make test` target.
+- Therefore: do not run the game binary unless the user explicitly asks.
 
 ## What to run instead
 1. **Build**: `make clean && qmake6 blacklands.pro && make -j$(nproc)` (or
@@ -53,7 +49,7 @@ g++ -std=c++20 -fPIC \
   the save system — those need the live game (the user runs it).
 
 ## Example: the DoorAndSearch harness (41/41, exit 0)
-Re-runs the exact selftest DoorAndSearch cases — canOpen/tryOpen table,
+Re-runs the DoorAndSearch cases — canOpen/tryOpen table,
 `secretDoorDifficulty` 10/14/24, `trapDetectionDifficulty` 9/12/16, the seeded
 high/low (4242) + distant (seed 1) + adjacent (seed 99) tests, `searchRoll` range,
 `count==size`, 3×3 range filter — **plus** the new paths: `skillCheckRoll` range,
@@ -64,13 +60,7 @@ as the template: include the game `.cpp` + a `main` that asserts invariants and 
 non-zero on failure. It proved the DoorAndSearch rewrite didn't regress the tested
 functions and the new skill/pick/search-level paths work.
 
-## Adding a selftest check (test/selftest.cpp)
-- Add `check(condition, "name", optional detail)` in the relevant section; the suite
-  reports "N passed, M failed" and exits non-zero on failure.
-- Limitation: you generally can't run it headless via `make check` (that boots the
-  game). So for logic you can't exercise in-game, prefer the isolated harness; add
-  the selftest check as the durable regression for when the user runs the suite (or
-  after the `--selftest` wiring is fixed to call `runSelfTest()`).
+## Determinism
 - Deterministic RNG: pin seeds (e.g. `QRandomGenerator rng(4242)`) for
   reproducibility; for rate/turn-order tests set a fixed order (high speed, e.g.
   `part.speed = 20`).

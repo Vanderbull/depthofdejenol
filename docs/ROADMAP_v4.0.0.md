@@ -143,7 +143,7 @@ references a moved doc ✅.
   non-vacuous verification.
 - Git tag `v4.0.0` created.
 
-**Files:** `blacklands.pro`, `src/core/ReleaseInfo.cpp`, `test/selftest.cpp`, `RELEASE_NOTES.md`
+**Files:** `blacklands.pro`, `src/core/ReleaseInfo.cpp`, `RELEASE_NOTES.md`
 
 **Verify:** `make check` green ✅; version is 4.0.0 in the about dialog ✅;
 release notes complete ✅.

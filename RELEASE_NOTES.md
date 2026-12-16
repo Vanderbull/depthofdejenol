@@ -54,7 +54,7 @@ Turns the dungeon from a flat floor into a depth-layered experience: themed biom
 - Fog-of-war snapshot preserved on floor/level transitions
 - T key triggers stairs; solo death → game over; multi-character wipe → bodies remain, party returns to city
 - Tavern Recruit: create new OR add existing (lists characters not already in the current party)
-- Removed the C++ selftest harness; green build is the verification gate
+- Removed the built-in test harness; green build is the verification gate
 
 **Verified:** build green (`make` exit 0, no errors/undefined refs); arena-symbol regression check PASS (no ArenaDialog/Arena::/ArenaRecords/ArenaWavesCleared/arenaButton/on_arenaButton in src/, test/, or .pro); guild quests persist and grant rewards on complete (playtested).
 

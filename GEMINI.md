@@ -7,17 +7,13 @@
 ## Build and Verify
 
     make -j$(nproc)      # build; expect zero new warnings
-    # NOTE: there is no `make test` target. `make check` runs `./blacklands --selftest`,
-    # but that path boots the game (it does not run the tests headless) and hangs —
-    # do not run the game or `make check` unless asked. Verify with `make` (compile)
-    # + an isolated harness for pure logic (docs/VERIFICATION_HARNESS.md).
+    # NOTE: there is no `make test` target and no built-in test binary. `make check` runs
+    # the static guard scripts (no game boot). Verify with `make` (compile) + an
+    # isolated harness for pure logic (docs/VERIFICATION_HARNESS.md).
 
-`make check` is therefore NOT a headless gate: the current `--selftest` path sets
-QT_QPA_PLATFORM=offscreen but does not call `runSelfTest()`, so it launches the game
-and hangs on the welcome loop (pre-existing — hangs on the clean baseline too). Add
-a `check(...)` in `test/selftest.cpp` for behavior you must guarantee; the user runs
-it (or after the `--selftest` wiring is fixed to call `runSelfTest()`). For logic you
-can't exercise in-game, use the isolated harness instead.
+`make check` runs the static guard scripts (orphaned systems, arena symbols,
+content coverage, theme); it is not a headless test gate and does not boot the game.
+For logic you can't exercise in-game, use the isolated harness instead.
 
 `blacklands.pro` declares the `check` target explicitly. qmake only generates its
 own `check: first` when the project has not defined one, so declaring it here
