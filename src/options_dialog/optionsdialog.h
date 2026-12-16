@@ -32,10 +32,6 @@ private slots:
     void onSelectProportionalFont();
     void onSelectFixedFont();
 
-public:
-    void onBackupClicked();
-    void onRestoreClicked();
-
 private:
     void setupUi();
     // Game Settings
@@ -61,10 +57,6 @@ private:
     QPushButton *fixedFontButton;
     QFont currentPropFont;
     QFont currentFixedFont;
-    // File Backups
-    QLabel *lastBackupLabel;
-    QPushButton *backupButton;
-    QPushButton *restoreButton;
     // Action Buttons
     QPushButton *okButton;
     QPushButton *cancelButton;

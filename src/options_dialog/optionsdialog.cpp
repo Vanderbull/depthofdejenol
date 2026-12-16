@@ -227,70 +227,7 @@ void OptionsDialog::onNoMusicToggled(bool checked)
     }
 }
 
-/**
- * @brief Copies all files from a source directory to a "backup/YYYY-MM-DD" subfolder within it.
- * * It ignores subdirectories within the source folder and only copies individual files.
- * If a file with the same name already exists in the backup destination, it is overwritten.
- * * @param sourceDirPath The absolute or relative path to the directory to backup.
- * @return true if the operation was completely successful, false if errors occurred.
- */
-bool backupFilesToDateSubfolder(const QString& sourceDirPath) {
-    QDir sourceDir(sourceDirPath);
-    // 1. Validate the source directory
-    if (!sourceDir.exists()) {
-        qDebug() << "Error: Source directory does not exist:" << sourceDirPath;
-        return false;
-    }
-    // 2. Get the current date formatted as "YYYY-MM-DD"
-    QString dateString = QDate::currentDate().toString("yyyy-MM-dd");
-    // 3. Define the full destination path: sourceDir/backup/YYYY-MM-DD
-    QString backupBaseDirPath = sourceDir.absoluteFilePath("backup");
-    QString finalBackupDirPath = backupBaseDirPath + QDir::separator() + dateString;
-    QDir finalBackupDir(finalBackupDirPath);
-    // 4. Create the full directory path (backup/YYYY-MM-DD)
-    // QDir::mkpath will create the entire path structure recursively.
-    if (!finalBackupDir.mkpath(".")) {
-        qDebug() << "Error: Could not create date-stamped backup directory:" << finalBackupDirPath;
-        return false;
-    }
-    qDebug() << "Destination folder path:" << finalBackupDirPath;
-    // 5. Get a list of files from the source directory
-    // QDir::Files | QDir::NoDotAndDotDot ensures we only process files and ignore "." and ".."
-    QStringList files = sourceDir.entryList(QDir::Files | QDir::NoDotAndDotDot);
 
-    bool allSuccessful = true;
-    if (files.isEmpty()) {
-        qDebug() << "No files found to backup in:" << sourceDirPath;
-    }
-    // 6. Iterate through the files and copy them
-    for (const QString& fileName : files) {
-        QString sourceFilePath = sourceDir.absoluteFilePath(fileName);
-        QString destFilePath = finalBackupDir.absoluteFilePath(fileName);
-
-        // Remove existing file in destination before copying to ensure a fresh copy (overwrite)
-        if (QFile::exists(destFilePath)) {
-            if (!QFile::remove(destFilePath)) {
-                qDebug() << "Warning: Could not remove existing file (will not copy):" << destFilePath;
-                allSuccessful = false;
-                continue;
-            }
-        }
-        // The core copying operation
-        if (QFile::copy(sourceFilePath, destFilePath)) {
-            qDebug() << "Copied:" << fileName;
-        } else {
-            qDebug() << "Error copying file:" << fileName;
-            allSuccessful = false;
-        }
-    }
-    // 7. Final status message
-    if (allSuccessful) {
-        qDebug() << "\n✅ File backup operation completed successfully to " << dateString << " folder!";
-    } else {
-        qDebug() << "\n⚠️ File backup operation completed with some errors.";
-    }
-    return allSuccessful;
-}
 
 OptionsDialog::OptionsDialog(QWidget *parent) : QDialog(parent) {
     setWindowTitle("Options");
@@ -304,8 +241,6 @@ OptionsDialog::OptionsDialog(QWidget *parent) : QDialog(parent) {
     connect(cancelButton, &QPushButton::clicked, this, &OptionsDialog::onCancelClicked);
     connect(noMusicCheckBox, &QCheckBox::toggled, this, &OptionsDialog::onNoMusicToggled);
     connect(defaultButton, &QPushButton::clicked, this, &OptionsDialog::onDefaultClicked);
-    // Connect the new Backup/Restore buttons
-    connect(backupButton, &QPushButton::clicked, this, &OptionsDialog::onBackupClicked);
     // --- Connect Game Settings Checkboxes ---
     // Each checkbox persists its state to game_settings.ini and restores it on
     // open, so the choice actually survives a restart.
@@ -341,7 +276,6 @@ OptionsDialog::OptionsDialog(QWidget *parent) : QDialog(parent) {
     connect(noSoundFxCheckBox, &QCheckBox::toggled, this, [](bool checked) {
         audioManager::instance()->setSfxVolume(checked ? 0.0f : 0.75f);
     });
-    connect(restoreButton, &QPushButton::clicked, this, &OptionsDialog::onRestoreClicked);
 }
 
 void OptionsDialog::setupUi()
@@ -453,16 +387,6 @@ void OptionsDialog::setupUi()
     sfxRow->addWidget(noSoundFxCheckBox);
     audioLayout->addLayout(sfxRow);
 
-    // File Backups Group
-    QGroupBox *fileBackupsBox = new QGroupBox("File Backups");
-    QVBoxLayout *fileBackupsLayout = new QVBoxLayout(fileBackupsBox);
-    lastBackupLabel = new QLabel(""); // Placeholder date
-    backupButton = new QPushButton("Backup");
-    restoreButton = new QPushButton("Restore");
-    fileBackupsLayout->addWidget(lastBackupLabel, 0, Qt::AlignCenter);
-    fileBackupsLayout->addWidget(backupButton);
-    fileBackupsLayout->addWidget(restoreButton);
-
     // --- Tabs ---
     QWidget *gameTab = new QWidget;
     auto *gameLayout = new QVBoxLayout(gameTab);
@@ -471,7 +395,6 @@ void OptionsDialog::setupUi()
     tabs->addTab(gameTab, "Game");
 
     tabs->addTab(audioBox, "Audio");
-    tabs->addTab(fileBackupsBox, "Backups");
 
     // Keybindings tab (live rebinding, single source of truth)
     QWidget *kbTab = new QWidget;
@@ -515,52 +438,7 @@ void OptionsDialog::onDefaultClicked() {
     qDebug() << "Fonts reset to default: MS Sans Serif and Courier New";
 }
 
-/**
- * @brief Restores files from the "backup/YYYY-MM-DD" subfolder back to the source directory.
- */
-bool restoreFilesFromDateSubfolder(const QString& sourceDirPath) {
-    QString dateString = QDate::currentDate().toString("yyyy-MM-dd");
-    QString backupPath = sourceDirPath + "/backup/" + dateString;
-    QDir backupDir(backupPath);
 
-    if (!backupDir.exists()) {
-        qDebug() << "Error: No backup found for today at" << backupPath;
-        return false;
-    }
-
-    QStringList files = backupDir.entryList(QDir::Files | QDir::NoDotAndDotDot);
-    bool allSuccessful = true;
-
-    for (const QString& fileName : files) {
-        QString src = backupDir.absoluteFilePath(fileName);
-        QString dest = QDir(sourceDirPath).absoluteFilePath(fileName);
-
-        if (QFile::exists(dest)) QFile::remove(dest);
-        if (QFile::copy(src, dest)) {
-            qDebug() << "Restored:" << fileName;
-        } else {
-            allSuccessful = false;
-        }
-    }
-    return allSuccessful;
-}
-
-// --- New Slot Implementations ---
-
-void OptionsDialog::onBackupClicked() {
-    qDebug() << "--- Starting Backup ---";
-    if (backupFilesToDateSubfolder(".")) {
-        lastBackupLabel->setText("Last Backup: " + QDate::currentDate().toString("yyyy-MM-dd"));
-    }
-}
-
-void OptionsDialog::onRestoreClicked() {
-    qDebug() << "--- Starting Restore ---";
-    if (restoreFilesFromDateSubfolder(".")) {
-        lastBackupLabel->setText("Last Backup: " + QDate::currentDate().toString("yyyy-MM-dd"));
-        qDebug() << "Restore complete.";
-    }
-}
 
 void OptionsDialog::onSelectProportionalFont() {
     bool ok;
