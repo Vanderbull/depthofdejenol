@@ -85,11 +85,7 @@ data/characters/*
 bankpane/moc_*.cpp
 bankpane/moc_predefs.h
 
-# graphify build artifacts
-/graphify-out/
-graphify-out/
-**/graphify-out/
-graphify-out/**
+
 
 # Operating System Files
 .DS_Store

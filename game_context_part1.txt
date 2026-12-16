@@ -41327,8 +41327,7 @@ IGNORE_DIRS = {
     ".git", ".svn", ".hg",
     "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
     "node_modules", "venv", ".venv", "env",
-    "graphify-out",                 # Generated graph & AST cache
-    ".godot", ".import",           # Godot
+        ".godot", ".import",           # Godot
     "Library", "Temp", "Obj", "Logs", "UserSettings",  # Unity
     "Binaries", "Intermediate", "Saved", "DerivedDataCache",  # Unreal
     "build", "dist", "target", "out", ".idea", ".vscode"
@@ -54138,6 +54137,21 @@ public static class StaticValues
                 "level": 1,
                 "lightRadius": 2,
                 "monsters": [
+                    {
+                        "name": "Morloch",
+                        "x": 5,
+                        "y": 2
+                    },
+                    {
+                        "name": "Shape Shifter",
+                        "x": 5,
+                        "y": 10
+                    },
+                    {
+                        "name": "Large Rat",
+                        "x": 27,
+                        "y": 15
+                    }
                 ],
                 "openedChests": [
                 ],
@@ -54153,7 +54167,7 @@ public static class StaticValues
                     "x": 17,
                     "y": 11
                 },
-                "torchTurns": 39,
+                "torchTurns": 22,
                 "trapPositions": [
                     {
                         "name": "Snare",
@@ -54673,7 +54687,7 @@ public static class StaticValues
         ]
     },
     "DungeonX": 16,
-    "DungeonY": 11,
+    "DungeonY": 17,
     "GameStates": [
         {
             "ActiveCharacterIndex": 0,
@@ -55074,7 +55088,7 @@ public static class StaticValues
                     "Thief": 1
                 },
                 "HP": 12,
-                "Hunger": 89,
+                "Hunger": 72,
                 "Intelligence": 4,
                 "Inventory": [
                 ],
@@ -55129,7 +55143,7 @@ public static class StaticValues
                     "Mage": 1
                 },
                 "HP": 22,
-                "Hunger": 89,
+                "Hunger": 72,
                 "Intelligence": 4,
                 "Inventory": [
                 ],
@@ -55160,14 +55174,14 @@ public static class StaticValues
         "PLUTTEN": "PLUTTEN",
         "SharedGold": 11500
     },
-    "PlayTimeSeconds": 13,
+    "PlayTimeSeconds": 37,
     "PlayerGold": 11500,
     "ResourcesLoaded": true,
     "SaveVersion": 3,
     "confinementStock": null,
     "currentLocation": 0,
     "currentMode": 0,
-    "lastSaved": "Sun Dec 13 19:10:59 2026"
+    "lastSaved": "Wed Dec 16 14:31:54 2026"
 }
 
 === FILE: data/saves/fifth.json ===

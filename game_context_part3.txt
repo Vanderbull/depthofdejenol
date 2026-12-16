@@ -7972,7 +7972,7 @@ namespace GameConstants {
     // concatenate the git hash here — v6421ed6b1a fails to parse and silently
     // disables the update check. The hash is separate metadata.
     static const char* const GIT_HASH = "c0ed611";
-    static const char* const BUILD_TIMESTAMP = "2026-12-16_14:02:01";
+    static const char* const BUILD_TIMESTAMP = "2026-12-16_14:29:44";
     static const char* const FULL_VERSION = "v887";
     // Semantic version for the release. Format: v<major>.<minor>.<patch>
     static const char* const SEMANTIC_VERSION = "7.19.1";

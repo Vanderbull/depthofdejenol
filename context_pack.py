@@ -6,8 +6,7 @@ IGNORE_DIRS = {
     ".git", ".svn", ".hg",
     "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
     "node_modules", "venv", ".venv", "env",
-    "graphify-out",                 # Generated graph & AST cache
-    ".godot", ".import",           # Godot
+        ".godot", ".import",           # Godot
     "Library", "Temp", "Obj", "Logs", "UserSettings",  # Unity
     "Binaries", "Intermediate", "Saved", "DerivedDataCache",  # Unreal
     "build", "dist", "target", "out", ".idea", ".vscode"
