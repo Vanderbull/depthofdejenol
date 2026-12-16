@@ -9,11 +9,14 @@
 #include "gameStateManager.h"
 #include <QObject>
 
+class DungeonDialog;
+
 class InventoryDialog : public QDialog {
     Q_OBJECT
 public:
     explicit InventoryDialog(QWidget *parent = nullptr);
     ~InventoryDialog();
+    void setDungeon(DungeonDialog* d) { m_dungeon = d; }
 private slots:
     void onEquipButtonClicked();
     void onUnequipButtonClicked();
@@ -38,6 +41,7 @@ private:
     QPushButton *infoButton;
     QPushButton *identifyButton;
     QLabel *effectiveStatsLabel;
+    DungeonDialog *m_dungeon = nullptr;
     // A map to store item descriptions and stats
     QMap<QString, QString> itemInfoMap;
 };

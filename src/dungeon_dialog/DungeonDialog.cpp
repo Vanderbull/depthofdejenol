@@ -346,6 +346,52 @@ void DungeonDialog::updatePartyMemberHealth(int row, int damage)
     }
 }
 // --- Dungeon Management (Movement, Drawing, Encounters) ---
+// 6.4e: dropped-item persistence + quicksand hazards.
+void DungeonDialog::dropItemOnFloor(int characterIndex, int inventoryIndex)
+{
+    gameStateManager* gsm = gameStateManager::instance();
+    auto& members = gsm->getPartyMembers();
+    if (characterIndex < 0 || characterIndex >= members.size()) return;
+    if (inventoryIndex < 0 || inventoryIndex >= members[characterIndex].inventory.size()) return;
+
+    const HeldItem item = members[characterIndex].inventory[inventoryIndex];
+    // Remove from inventory and place on the floor at the current tile.
+    QString reason;
+    if (!gsm->removeItemFromInventory(characterIndex, inventoryIndex, reason)) {
+        logMessage(QString("<font color='red'>Cannot drop %1: %2</font>").arg(item.name, reason));
+        return;
+    }
+    QPair<int, int> pos = getCurrentPosition();
+    m_droppedItems[pos].append(item.name);
+    logMessage(QString("<font color='gold'>Dropped %1 on the floor at (%2, %3).</font>")
+                   .arg(item.name).arg(pos.first).arg(pos.second));
+    drawMinimap();
+}
+
+void DungeonDialog::pickUpDroppedItemsAt(QPair<int, int> pos)
+{
+    gameStateManager* gsm = gameStateManager::instance();
+    if (!m_droppedItems.contains(pos)) return;
+    int activeIdx = gsm->getGameValue("ActiveCharacterIndex").toInt();
+    const QStringList items = m_droppedItems.value(pos);
+    for (const QString& itemName : items) {
+        HeldItem item;
+        item.name = itemName;
+        item.identified = false;  // dropped loot starts unidentified
+        if (const ItemDef* def = ItemDatabase::instance().byName(itemName)) {
+            item.M4E97 = static_cast<int16_t>(def->id);
+        }
+        gsm->addItemToCharacter(activeIdx, item);
+    }
+    m_droppedItems.remove(pos);
+    drawMinimap();
+}
+
+bool DungeonDialog::isQuicksand(QPair<int, int> pos) const
+{
+    return m_quicksandPositions.contains(pos);
+}
+
 void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
 {
     Q_UNUSED(dz);
@@ -417,6 +463,7 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
                 }
             }
         }
+        spawnWanderingMonster(); // locked door opened/passed: wandering monsters stir
     }
     // Record current position as a breadcrumb before moving
     m_breadcrumbPath.append({currentX, currentY});
@@ -470,7 +517,23 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
     DungeonHandlers::handleTrap(this, newX, newY);
     DungeonHandlers::handleChute(this, newX, newY);
     DungeonHandlers::handleExtinguisher(this, newX, newY);
+
+    // 6.4e: quicksand destroys dropped items on this tile (permanent);
+    // otherwise stepping on dropped items picks them up.
+    if (m_quicksandPositions.contains(newPos)) {
+        if (m_droppedItems.contains(newPos)) {
+            logMessage("<font color='orange'>Quicksand swallows the dropped items here!</font>");
+            m_droppedItems.remove(newPos);
+            drawMinimap();
+        }
+    } else if (m_droppedItems.contains(newPos)) {
+        pickUpDroppedItemsAt(newPos);
+    }
+
     DungeonHandlers::handleEncounters(this, newX, newY);
+    // Wandering monsters stir as the player moves (dynamic spawns, indefinite
+    // respawn — a level is never permanently cleared).
+    spawnWanderingMonster();
     DungeonHandlers::handlePit(this, newX, newY); // Added pit check
     
     // v6.2.0 slice 6.2c: stepping on a rune-lever activates it (skill-gated).
@@ -491,6 +554,67 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
     drawMinimap();
     renderWireframeView();
     updatePartyPanel();
+}
+
+// Wandering monsters (dynamic spawns). Triggered by movement, door-opening and
+// rest; respawn indefinitely so a level is never permanently cleared. Each
+// trigger has a chance (~30%) to stir a pack: up to 4 groups of up to 4
+// (pack enemies), capped at 12 bodies for encounter fairness. They never occupy
+// a wall/water/pit/stairs/treasure/existing-monster tile.
+void DungeonDialog::spawnWanderingMonster()
+{
+    if (m_isInCombat) return;
+    QRandomGenerator rng(QRandomGenerator::global()->generate());
+    if (rng.bounded(100) >= 30) return; // ~30% per trigger
+
+    const QPair<int, int> playerPos = getCurrentPosition();
+    // Gather free floor tiles within 2 of the player (never a lair/wall/etc.).
+    QList<QPair<int, int>> candidates;
+    for (int dx = -2; dx <= 2; ++dx) {
+        for (int dy = -2; dy <= 2; ++dy) {
+            if (dx == 0 && dy == 0) continue;
+            QPair<int, int> p(playerPos.first + dx, playerPos.second + dy);
+            if (p.first < 0 || p.first >= MAP_SIZE || p.second < 0 || p.second >= MAP_SIZE) continue;
+            if (m_obstaclePositions.contains(p)) continue;
+            if (m_waterPositions.contains(p) || m_pitPositions.contains(p)) continue;
+            if (p == m_stairsUpPosition || p == m_stairsDownPosition) continue;
+            if (m_treasurePositions.contains(p)) continue;
+            if (m_monsterPositions.contains(p)) continue;
+            candidates.append(p);
+        }
+    }
+    if (candidates.isEmpty()) return;
+    const QPair<int, int> spawnPos = candidates.at(rng.bounded(candidates.size()));
+
+    // Pick a wandering monster (weighted by the floor's depth band).
+    gameStateManager* gsm = gameStateManager::instance();
+    const int level = qMax(1, gsm->getGameValue("DungeonLevel").toInt());
+    const QList<QVariantMap>& monsterTable = gsm->getMonsterData();
+    QStringList thematic = getThematicMonsters(level);
+    QString monsterName = thematic.isEmpty() ? "Orc"
+        : EncounterBuilder::pickWeightedMonster(thematic, monsterTable, level, rng);
+    if (monsterName.isEmpty()) monsterName = "Orc";
+
+    // Up to 4 groups of up to 4 (pack enemies), capped at 12 bodies.
+    const int groupCount = 1 + rng.bounded(4);   // 1-4 groups
+    const int perGroup = 1 + rng.bounded(4);      // 1-4 per group
+    const int total = qMin(groupCount * perGroup, 12);
+    static const QPair<int, int> ringOffsets[] = {
+        {1, 0}, {-1, 0}, {0, 1}, {0, -1},
+        {1, 1}, {-1, -1}, {1, -1}, {-1, 1}
+    };
+    int spawned = 0;
+    for (int i = 0; i < total && i < 8; ++i) {
+        const QPair<int, int> p(spawnPos.first + ringOffsets[i].first,
+                                spawnPos.second + ringOffsets[i].second);
+        if (p.first < 0 || p.first >= MAP_SIZE || p.second < 0 || p.second >= MAP_SIZE) continue;
+        if (m_monsterPositions.contains(p)) continue;
+        m_monsterPositions.insert(p, monsterName);
+        ++spawned;
+    }
+    if (spawned > 0)
+        logMessage(QString("<font color='yellow'>Wandering monsters stir nearby: %1 x%2!</font>")
+                       .arg(monsterName).arg(spawned));
 }
 
 int DungeonDialog::distanceBetween(QPair<int, int> a, QPair<int, int> b)
@@ -717,17 +841,12 @@ int currentLevel = gsm->getGameValue("DungeonLevel").toInt();
     for (int i = 0; i < tileCount; ++i) {
         int roll = rng.bounded(100); // Using 100 for better percentage control
         QPair<int, int> pos;
-        if (roll < 15) { // 15% Monsters
-            pos = getAnyFloorTile();
-            if (pos.first != -1) {
-                // Weighted pick by depth offset; fall back to "Orc" only if empty.
-                QString monsterName = thematicMonsters.isEmpty() ? "Orc"
-                    : EncounterBuilder::pickWeightedMonster(thematicMonsters, monsterTable, currentLevel, rng);
-                if (monsterName.isEmpty()) monsterName = "Orc";
-                m_monsterPositions.insert(pos, monsterName);
-            }
-        }
-        else if (roll < 30) { // 15% Treasures
+        // No fixed monster spawn here (no single cap). Laired monsters (fixed
+        // coordinates) are generated after this loop; wandering monsters spawn
+        // dynamically on movement/door-opening/rest and respawn indefinitely.
+        if (roll < 15) {
+            // Intentionally empty: monsters are no longer spawned at a fixed rate.
+        } else if (roll < 30) { // 15% Treasures
             pos = getAnyFloorTile();
             if (pos.first != -1) m_treasurePositions.insert(pos, "Gold Pouch");
         } 
@@ -756,7 +875,36 @@ int currentLevel = gsm->getGameValue("DungeonLevel").toInt();
                 m_trapPositions.insert(pos, trapTypes[idx]);
             }
         }
+        else if (roll < 90) { // 5% Quicksand — destroys dropped items on it
+            pos = getAnyFloorTile();
+            if (pos.first != -1) m_quicksandPositions.insert(pos);
+        }
         
+    }
+    // Laired monsters (fixed locations): a fixed number of lairs at
+    // predetermined coordinates (room centers / chest tiles) with specific
+    // monster types (weighted by the floor's depth band). Their presence is
+    // still subject to spawn/respawn chances: leaving, resting in town and
+    // returning can repopulate a lair (see the registry respawn).
+    {
+        const int lairCount = 3;
+        const QPair<int, int> playerPos = getCurrentPosition();
+        for (int i = 0; i < lairCount; ++i) {
+            QPair<int, int> lairPos = getValidRoomTile();
+            if (lairPos.first == -1 || m_monsterPositions.contains(lairPos)
+                || m_treasurePositions.contains(lairPos)
+                || lairPos == m_stairsUpPosition || lairPos == m_stairsDownPosition
+                || lairPos == playerPos) {
+                lairPos = getAnyFloorTile();
+            }
+            if (lairPos.first == -1) continue;
+            if (m_monsterPositions.contains(lairPos)) continue;
+            if (lairPos == m_stairsUpPosition || lairPos == m_stairsDownPosition) continue;
+            QString monsterName = thematicMonsters.isEmpty() ? "Orc"
+                : EncounterBuilder::pickWeightedMonster(thematicMonsters, monsterTable, currentLevel, rng);
+            if (monsterName.isEmpty()) monsterName = "Orc";
+            m_monsterPositions.insert(lairPos, monsterName);
+        }
     }
     if (currentLevel == 1) {
         QList<QPair<int, int>> wallList = m_obstaclePositions.values();
@@ -1120,6 +1268,7 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     m_turnEngine = new TurnEngine();
     m_combatActions = new CombatActions(m_combatState, m_turnEngine);
     m_monsterAI = new MonsterAI(m_combatState, m_turnEngine, m_combatActions);
+    m_monsterAI->setGameState(gameStateManager::instance());
     m_deathHandler = new CombatDeathHandler(m_combatState, m_turnEngine, m_combatActions);
     m_turnEngine->setCombatState(m_combatState);
 
@@ -1250,6 +1399,9 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
         const LevelSnapshot* snap = registry.level(level);
         m_monsterPositions = snap->monsterPositions;
         m_treasurePositions = snap->treasurePositions;
+        m_lootChests = snap->lootChests;
+        m_droppedItems = snap->droppedItems;
+        m_chestTraps = snap->chestTraps;
         m_visitedTiles = snap->visitedTiles;
         m_stairsUpPosition = snap->stairsUp;
         m_stairsDownPosition = snap->stairsDown;
@@ -1267,7 +1419,7 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
         const QList<QVariantMap>& table = gameStateManager::instance()->getMonsterData();
         const QStringList bandPool = EncounterBuilder::thematicMonstersForFloor(table, level);
         const QList<QString> weightedPool = EncounterBuilder::weightedExpansion(bandPool, table, level);
-        registry.respawnMonsters(level, 0.3, theme.monsterCount, respawnRng, weightedPool);
+        registry.respawnMonsters(level, 0.3, theme.monsterCount, respawnRng, weightedPool, m_obstaclePositions);
         m_monsterPositions = registry.level(level)->monsterPositions;
 
         QPair<int, int> landing = movingUp ? m_stairsDownPosition : m_stairsUpPosition;
@@ -1561,6 +1713,7 @@ bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
 
     // Build combat encounter
     m_combatState->clear();
+    m_combatState->resetStolenGold();
 
     // Add party members
     auto& members = gsm->getPartyMembers();
@@ -2354,8 +2507,8 @@ void DungeonDialog::handleVictory()
     int xp = VictoryReward::calculateXp(m_combatMonsterName, monsters, level, gsm->getNgPlusLevel());
     // Pass the NG+ cycle so the reward multiplier actually applies: without it
     // New Game Plus was all cost and no reward.
-    int gold = VictoryReward::calculateGold(m_combatMonsterName, monsters, gsm->getNgPlusLevel());
-    QStringList loot = VictoryReward::calculateLoot(m_combatMonsterName, monsters, level);
+    int gold = VictoryReward::calculateGold(m_combatMonsterName, monsters, level, gsm->getNgPlusLevel());
+    QStringList loot = VictoryReward::calculateLoot(m_combatMonsterName, monsters, level, gsm->getNgPlusLevel());
 
     // Boss bonus (NG+ reward multiplier applies to boss XP too, 7.0b)
     if (m_combatIsBoss) {
@@ -2365,6 +2518,16 @@ void DungeonDialog::handleVictory()
     // Award rewards
     gsm->addExperienceToParty(xp);
     gsm->addPartyGold(gold);
+
+    // 6.4c: return gold stolen by thieves during the fight, on top of payout.
+    if (m_combatState) {
+        const int stolen = m_combatState->stolenGold();
+        if (stolen > 0) {
+            gsm->addPartyGold(stolen);
+            logMessage(QString("<font color='gold'>💰 Stolen gold returned: +%1 (thieves defeated).</font>").arg(stolen));
+            m_combatState->resetStolenGold();
+        }
+    }
 
     // Award guild experience to living party members
     for (int i = 0; i < gsm->getParty().members.size(); ++i) {
@@ -2390,21 +2553,21 @@ void DungeonDialog::handleVictory()
                 .arg(m_combatMonsterName).arg(level));
     }
 
-    // Add loot items to the first living party member's inventory
-    for (const QString& itemName : loot) {
-        HeldItem lootItem;
-        lootItem.name = itemName;
-        lootItem.identified = false;  // dungeon loot starts unidentified
-        if (const ItemDef* def = ItemDatabase::instance().byName(itemName)) {
-            lootItem.M4E97 = static_cast<int16_t>(def->id);
-        }
-        // Find first living party member
-        for (int i = 0; i < gsm->getParty().members.size(); ++i) {
-            if (gsm->getPartyMember(i).isAlive) {
-                gsm->addItemToCharacter(i, lootItem);
-                logMessage(QString("<font color='gold'>💰 Loot: %1 (unidentified)</font>").arg(itemName));
-                break;
-            }
+    // Loot is handed out via a post-combat treasure chest on the defeat tile
+    // (6.4a) instead of being dumped directly into inventory. Gold was already
+    // paid out above (addPartyGold). The chest is opened later via the existing
+    // Chest/Open flow and awards its contents unidentified.
+    const QPair<int, int> lootPos = { gsm->getGameValue("DungeonX").toInt(),
+                                     gsm->getGameValue("DungeonY").toInt() };
+    if (!loot.isEmpty()) {
+        m_treasurePositions.insert(lootPos, "Loot Chest");
+        m_lootChests.insert(lootPos, loot);
+        logMessage(QString("<font color='gold'>📦 A treasure chest holds %1 loot item(s). Open it to claim.</font>").arg(loot.size()));
+        // 6.4b: rig the chest with a trap (45% chance).
+        if (QRandomGenerator::global()->bounded(100) < 45) {
+            static const QStringList trapTypes = {"Teleporter", "Blackout", "Fate", "Item Destroyer"};
+            m_chestTraps.insert(lootPos, trapTypes.at(QRandomGenerator::global()->bounded(trapTypes.size())));
+            logMessage(QString("<font color='orange'>The chest is rigged with a %1 trap! Disarm it or cast Charm of Opening before opening.</font>").arg(m_chestTraps.value(lootPos)));
         }
     }
 
@@ -2600,6 +2763,9 @@ void DungeonDialog::storeCurrentFloorSnapshot()
     snap.trapPositions = m_trapPositions;
     snap.triggeredTraps = m_triggeredTraps;
     snap.openedChests = m_openedChests;
+    snap.lootChests = m_lootChests;
+    snap.droppedItems = m_droppedItems;
+    snap.chestTraps = m_chestTraps;
     // v6.2.0 slice 6.2c: persist lever puzzles on save/exit.
     snap.puzzleLeverPositions = m_puzzleLeverPositions;
     snap.puzzleLeverChest = m_puzzleLeverChest;
@@ -3113,6 +3279,7 @@ void DungeonDialog::dispatchAction(const QString& actionId, QKeyEvent* event)
     else if (actionId == "inventory") {
         logMessage("Inventory Key Pressed");
         InventoryDialog *inventory = new InventoryDialog(this);
+        inventory->setDungeon(this);
         inventory->setAttribute(Qt::WA_DeleteOnClose);
         inventory->show(); inventory->raise(); inventory->activateWindow();
         accept();
@@ -3243,6 +3410,8 @@ void DungeonDialog::on_restButton_clicked()
     // Resting also relights the torch.
     restForTorch();
     SoundEffects::instance()->play(SoundEffects::Type::Rest);
+    // Wandering monsters stir while resting (dynamic spawns, indefinite respawn).
+    spawnWanderingMonster();
 }
 
 void DungeonDialog::on_stairsButton_clicked()
@@ -3443,6 +3612,57 @@ void DungeonDialog::processTreasureOpening()
         QString treasure = m_treasurePositions.value(pos);
         int activeIdx = gsm->getGameValue("ActiveCharacterIndex").toInt(); //
 
+        // Post-combat loot chest (6.4a): award the whole bundle, unidentified.
+        if (m_lootChests.contains(pos)) {
+            for (const QString& itemName : m_lootChests.value(pos)) {
+                HeldItem lootItem;
+                lootItem.name = itemName;
+                lootItem.identified = false;  // dungeon loot starts unidentified
+                if (const ItemDef* def = ItemDatabase::instance().byName(itemName)) {
+                    lootItem.M4E97 = static_cast<int16_t>(def->id);
+                }
+                gsm->addItemToCharacter(activeIdx, lootItem);
+                logMessage(QString("<font color='gold'>💰 Loot: %1 (unidentified)</font>").arg(itemName));
+            }
+            m_lootChests.remove(pos);
+            m_treasurePositions.remove(pos);
+            m_openedChests.insert(pos);
+            DungeonLevelRegistry::instance().levelForEdit(gsm->getGameValue("DungeonLevel").toInt()).openedChests = m_openedChests;
+            drawMinimap();
+            return;
+        }
+
+        // 6.4b: chest trap — disarm via Thievery/DisarmTrap (traps_calculations)
+        // before opening; failure triggers the effect instead of awarding loot.
+        if (m_chestTraps.contains(pos)) {
+            const QString trapType = m_chestTraps.value(pos);
+            const Character actor = gsm->getCurrentCharacter();
+            const QString disarmSkillName =
+                (actor.skillLevel("DisarmTrap") > 0) ? QString("DisarmTrap") : QString("Thievery");
+            const int disarmSkill = actor.skillLevel(disarmSkillName);
+            const int dexMod = qMax(0, (actor.dexterity - 10) / 2);
+            const int floorLevel = gsm->getGameValue("DungeonLevel").toInt();
+            // Wire traps_calculations: the disarm chance informs the check DC.
+            const double disarmPct = disarmTrapChance(actor.dexterity, actor.wisdom,
+                    floorLevel,
+                    disarmSkillName == "Thievery" ? 1.0 : 0.0,
+                    /*mLvl*/ 1, floorLevel);
+            const int difficulty = qBound(2, static_cast<int>(disarmPct), 98);
+            QRandomGenerator rng(QRandomGenerator::global()->generate());
+            const auto checkResult = DoorAndSearch::checkSkill(disarmSkill, dexMod, difficulty, rng);
+            if (checkResult == DungeonCheckResult::Success) {
+                m_chestTraps.remove(pos);
+                logMessage(QString("<font color='green'>You disarm the %1 trap on the chest!</font>").arg(trapType));
+            } else {
+                // Trigger the trap instead of awarding the loot.
+                logMessage(QString("<font color='red'>The %1 trap triggers as you open the chest!</font>").arg(trapType));
+                applyChestTrapEffect(pos, trapType);
+                m_chestTraps.remove(pos);
+                drawMinimap();
+                return;
+            }
+        }
+
         // Locked chest: requires a specific key item, or a successful PickLock.
         if (m_lockedChests.contains(pos)) {
             QString requiredKey = m_chestKeys.value(pos);
@@ -3510,6 +3730,48 @@ void DungeonDialog::processTreasureOpening()
         m_openedChests.insert(pos);
         DungeonLevelRegistry::instance().levelForEdit(gsm->getGameValue("DungeonLevel").toInt()).openedChests = m_openedChests;
         drawMinimap();
+    }
+}
+
+// 6.4b: apply the effect of a chest trap when a trapped chest is opened
+// without being disarmed (teleporter/blackout/fate/item-destroy).
+void DungeonDialog::applyChestTrapEffect(const QPair<int, int>& pos, const QString& trapType)
+{
+    Q_UNUSED(pos);
+    gameStateManager* gsm = gameStateManager::instance();
+    auto& members = gsm->getPartyMembers();
+    if (members.isEmpty()) return;
+    QRandomGenerator rng(QRandomGenerator::global()->generate());
+
+    if (trapType == "Teleporter") {
+        const int nx = 1 + rng.bounded(28);
+        const int ny = 1 + rng.bounded(28);
+        gsm->setGameValue("DungeonX", nx);
+        gsm->setGameValue("DungeonY", ny);
+        logMessage(QString("<font color='magenta'>The chest's teleporter flings you to (%1, %2)!</font>").arg(nx).arg(ny));
+        revealAroundPlayer(nx, ny);
+        drawMinimap();
+    } else if (trapType == "Blackout") {
+        for (auto& m : members) {
+            if (m.isAlive) m.addStatus(StatusFlag::Blinded);
+        }
+        logMessage("<font color='magenta'>A blinding flash erupts from the chest — you are all Blinded!</font>");
+    } else if (trapType == "Fate") {
+        const int lost = rng.bounded(50, 500);
+        const int before = gsm->getPartyGold();
+        const int after = qMax(0, before - lost);
+        gsm->setGold(after);
+        logMessage(QString("<font color='magenta'>Fate strikes: the chest drains %1 gold (now %2).</font>").arg(lost).arg(after));
+    } else if (trapType == "Item Destroyer") {
+        const int idx = rng.bounded(members.size());
+        auto& inv = members[idx].inventory;
+        if (!inv.isEmpty()) {
+            const int slot = rng.bounded(inv.size());
+            logMessage(QString("<font color='magenta'>An item-destroying trap consumes '%1'!</font>").arg(inv[slot].name));
+            inv.removeAt(slot);
+        }
+    } else {
+        logMessage(QString("The chest's %1 trap misfires (no effect).").arg(trapType));
     }
 }
 // v6.2.0 slice 6.2c: place a rune-lever linked to a locked chest. The lever
@@ -4029,6 +4291,22 @@ void DungeonDialog::on_spellButton_clicked()
 void DungeonDialog::applySpellCastResult(const QString& spellName, const SpellResult& result)
 {
     logMessage(QString("<font color='cyan'>%1</font>").arg(result.message));
+
+    // 6.4b: Charm of Opening disarms a chest trap on/adjacent to the player.
+    if (spellName == "Charm of Opening") {
+        const QPair<int, int> cur = getCurrentPosition();
+        const QPair<int, int> nb[4] = { {cur.first+1,cur.second},{cur.first-1,cur.second},{cur.first,cur.second+1},{cur.first,cur.second-1} };
+        QPair<int, int> target = {-1, -1};
+        if (m_chestTraps.contains(cur)) target = cur;
+        else for (const auto& n : nb) { if (m_chestTraps.contains(n)) { target = n; break; } }
+        if (target.first >= 0) {
+            m_chestTraps.remove(target);
+            logMessage(QString("<font color='green'>Charm of Opening dispels the chest trap at (%1, %2)!</font>").arg(target.first).arg(target.second));
+        } else {
+            logMessage("Charm of Opening: no trapped chest in sight.");
+        }
+        return;
+    }
 
     // Handle damage to a monster if in combat (tick engine: the spell was the
     // player action; resolve the rest of the round without a second player step).

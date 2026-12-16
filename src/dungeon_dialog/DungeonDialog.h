@@ -198,6 +198,10 @@ public:
     PartyInfoDialog *m_charSheet = nullptr; // Track the window here
     QMap<QPair<int, int>, QString> m_monsterPositions; // public for tests
     QPair<int, int> getCurrentPosition(); // The helper function
+    // 6.4e: dropped-item persistence + quicksand hazards.
+    void dropItemOnFloor(int characterIndex, int inventoryIndex);
+    void pickUpDroppedItemsAt(QPair<int, int> pos);
+    bool isQuicksand(QPair<int, int> pos) const;
     // --- Phase 4: Torch / Light ---
     int m_torchFuel = 0;              // turns of light remaining on the current floor
     static const int DEFAULT_TORCH_FUEL = 50;
@@ -393,7 +397,23 @@ public:
     // In the private section of DungeonDialog class
     QSet<QPair<int, int>> m_visitedTiles; // Tracks which (x, y) coordinates have been seen
     QMap<QPair<int, int>, QString> m_treasurePositions;
+    // Post-combat loot chests (6.4a): tile -> the loot item names inside the
+    // chest spawned on defeat. The tile is also marked in m_treasurePositions
+    // with "Loot Chest" so the existing Open/Chest flow detects it; the items
+    // live here and are awarded (unidentified) when the chest is opened.
+    QMap<QPair<int, int>, QStringList> m_lootChests;
+    // 6.4e: persistent dropped items on the floor (tile -> item names). The
+    // inventory Drop places items here; they persist across leaving/returning
+    // and vanish only in hazards (quicksand destroys them). Stepping on a tile
+    // with dropped items picks them up (unless the tile is quicksand).
+    QMap<QPair<int, int>, QStringList> m_droppedItems;
+    QSet<QPair<int, int>> m_quicksandPositions;
     QMap<QPair<int, int>, QString> m_trapPositions;
+    // Chest traps (6.4b): tile -> trap type rigged on a chest (post-combat loot
+    // chest or room chest). Must be disarmed (Thievery/DisarmTrap, using
+    // traps_calculations) before opening; failure triggers the effect instead
+    // of awarding the loot. "Charm of Opening" can disarm it instead.
+    QMap<QPair<int, int>, QString> m_chestTraps;
     QSet<QPair<int, int>> m_lockedChests;      // chests that need a key
     QMap<QPair<int, int>, QString> m_chestKeys; // chest pos -> key name
     QSet<QPair<int, int>> m_openedChests;      // chests already opened
@@ -428,9 +448,16 @@ public:
     // Helper functions
     void logMessage(const QString& message); 
     void spawnMonsters(const QString& monsterType, int count);
+    // Wandering monsters (dynamic spawns): spawned on movement/door-opening/rest
+    // and respawn indefinitely, so a level is never permanently cleared. Group
+    // size capped at 4 groups of up to 4 (pack enemies).
+    void spawnWanderingMonster();
     void revealAroundPlayer(int x, int y, int z);
     void populateRandomTreasures(int level, QRandomGenerator& rng);
     void processTreasureOpening();
+    // 6.4b: apply the effect of a chest trap (teleporter/blackout/fate/
+    // item-destroy) when a trapped chest is opened without being disarmed.
+    void applyChestTrapEffect(const QPair<int, int>& pos, const QString& trapType);
     void keyPressEvent(QKeyEvent *event) override;
     // Main first-person wireframe view (fills the left panel).
     QGraphicsView* m_graphicsView;

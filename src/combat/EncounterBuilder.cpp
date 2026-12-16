@@ -97,10 +97,12 @@ QList<CombatParticipant> EncounterBuilder::buildEncounter(
     else if (bestiaryShape)  perGroup = 1;
     else                     perGroup = qMax(1, monsterInfo.value("hits").toInt());
 
+    // Group sizes: up to 4 groups per encounter; pack groups up to 4 members.
+    numGroups = qBound(1, numGroups, 4);
+    perGroup = qBound(1, perGroup, 4);
     // Total monsters in the encounter.
     int totalMonsters = numGroups * perGroup;
     if (totalMonsters < 1) totalMonsters = 1;
-    if (totalMonsters > 10) totalMonsters = 10;  // Cap at 10 for sanity
 
     // Base HP. MDATA5 and bestiary rows carry it directly in "hits"; legacy
     // rows build it from Constitution.
@@ -180,6 +182,14 @@ QList<CombatParticipant> EncounterBuilder::buildEncounter(
             lowerName.contains("sorcerer") || lowerName.contains("enchanter") ||
             category == "mages") {
             p.canCastSpells = true;
+        }
+        // 6.4c: thieves steal gold from the party (tracked, returned on victory).
+        if (lowerName.contains("thief") || lowerName.contains("rogue") ||
+            lowerName.contains("bandit") || lowerName.contains("spy") ||
+            lowerName.contains("assassin") || lowerName.contains("cutpurse") ||
+            lowerName.contains("scoundrel") ||
+            monsterInfo.value("abilitiesText").toString().contains("Can Steal")) {
+            p.canStealGold = true;
         }
 
         // Ranged: a spellcaster or a fire-breather can strike the back row.

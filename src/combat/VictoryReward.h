@@ -22,18 +22,27 @@ public:
                            int ngPlusLevel = 0);
 
     // Calculate gold reward for a defeated monster.
-    // gold = goldFactor * random(1, 10) * NG+ reward multiplier
+    // gold = goldFactor * random(1, 10) * difficulty multiplier (floor depth + NG+)
     static int calculateGold(const QString& monsterName,
                              const QList<QVariantMap>& monsterData,
+                             int dungeonLevel = 0,
                              int ngPlusLevel = 0);
 
     // Calculate loot drops for a defeated monster.
-    // Rolls on Item0-Item9, each has a chance to drop.
-    // Filters by item's floor vs current dungeon depth.
+    // Rolls on Item0-Item9, each has a chance to drop. Filters by item's floor
+    // vs current dungeon depth, and by ItemProgression tier availability.
+    // The explicit difficulty multiplier (6.4d) scales drop chance — deeper or
+    // harder floors drop loot more, raising the effective loot tier/rarity.
     // Returns a list of item names.
     static QStringList calculateLoot(const QString& monsterName,
                                      const QList<QVariantMap>& monsterData,
-                                     int currentDungeonDepth);
+                                     int currentDungeonDepth,
+                                     int ngPlusLevel = 0);
+
+    // 6.4d: explicit encounter-difficulty multiplier = NG+ reward multiplier
+    // scaled by floor depth (grows +5%/floor beyond the first). Applied to gold
+    // and to loot drop chance (raising effective loot tier/rarity with depth).
+    static double difficultyMultiplier(int dungeonLevel, int ngPlusLevel);
 
     // Get the monster's level for XP calculation.
     static int getMonsterLevel(const QString& monsterName,

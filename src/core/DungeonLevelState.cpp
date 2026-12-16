@@ -47,6 +47,48 @@ QMap<QPair<int, int>, QString> listToMonsterMap(const QVariantList& list) {
     return map;
 }
 
+QVariantList lootChestsToList(const QMap<QPair<int, int>, QStringList>& map) {
+    QVariantList list;
+    for (auto it = map.constBegin(); it != map.constEnd(); ++it) {
+        QVariantMap m;
+        m["x"] = it.key().first;
+        m["y"] = it.key().second;
+        m["items"] = it.value();
+        list.append(m);
+    }
+    return list;
+}
+
+QMap<QPair<int, int>, QStringList> listToLootChests(const QVariantList& list) {
+    QMap<QPair<int, int>, QStringList> map;
+    for (const QVariant& v : list) {
+        QVariantMap m = v.toMap();
+        map.insert(qMakePair(m["x"].toInt(), m["y"].toInt()), m.value("items").toStringList());
+    }
+    return map;
+}
+
+QVariantList droppedItemsToList(const QMap<QPair<int, int>, QStringList>& map) {
+    QVariantList list;
+    for (auto it = map.constBegin(); it != map.constEnd(); ++it) {
+        QVariantMap m;
+        m["x"] = it.key().first;
+        m["y"] = it.key().second;
+        m["items"] = it.value();
+        list.append(m);
+    }
+    return list;
+}
+
+QMap<QPair<int, int>, QStringList> listToDroppedItems(const QVariantList& list) {
+    QMap<QPair<int, int>, QStringList> map;
+    for (const QVariant& v : list) {
+        QVariantMap m = v.toMap();
+        map.insert(qMakePair(m["x"].toInt(), m["y"].toInt()), m.value("items").toStringList());
+    }
+    return map;
+}
+
 } // namespace
 
 QVariantMap LevelSnapshot::toMap() const {
@@ -55,6 +97,8 @@ QVariantMap LevelSnapshot::toMap() const {
     m["generated"] = generated;
     m["monsters"] = monsterMapToList(monsterPositions);
     m["treasures"] = monsterMapToList(treasurePositions);
+    m["lootChests"] = lootChestsToList(lootChests);
+    m["droppedItems"] = droppedItemsToList(droppedItems);
     m["openedChests"] = positionsToList(openedChests);
     m["visitedTiles"] = positionsToList(visitedTiles);
     m["collectedItems"] = positionsToList(collectedItems);
@@ -85,6 +129,7 @@ QVariantMap LevelSnapshot::toMap() const {
     m["unlockedDoors"] = positionsToList(unlockedDoors);
     m["triggeredTraps"] = positionsToList(triggeredTraps);
     m["trapPositions"] = monsterMapToList(trapPositions);
+    m["chestTraps"] = monsterMapToList(chestTraps);
 
     // v6.2.0 slice 6.2c: lever puzzles (lever -> linked chest).
     QVariantList puzzles;
@@ -105,6 +150,8 @@ void LevelSnapshot::loadFromMap(const QVariantMap& map) {
     generated = map.value("generated", false).toBool();
     monsterPositions = listToMonsterMap(map.value("monsters").toList());
     treasurePositions = listToMonsterMap(map.value("treasures").toList());
+    lootChests = listToLootChests(map.value("lootChests").toList());
+    droppedItems = listToDroppedItems(map.value("droppedItems").toList());
     openedChests = listToPositions(map.value("openedChests").toList());
     visitedTiles = listToPositions(map.value("visitedTiles").toList());
     collectedItems = listToPositions(map.value("collectedItems").toList());
@@ -126,6 +173,7 @@ void LevelSnapshot::loadFromMap(const QVariantMap& map) {
     unlockedDoors = listToPositions(map.value("unlockedDoors").toList());
     triggeredTraps = listToPositions(map.value("triggeredTraps").toList());
     trapPositions = listToMonsterMap(map.value("trapPositions").toList());
+    chestTraps = listToMonsterMap(map.value("chestTraps").toList());
 
     // v6.2.0 slice 6.2c: lever puzzles (lever -> linked chest).
     puzzleLeverPositions.clear(); puzzleLeverChest.clear(); solvedPuzzles.clear();
@@ -171,7 +219,8 @@ void DungeonLevelRegistry::store(const LevelSnapshot& snapshot) {
 int DungeonLevelRegistry::respawnMonsters(int level, double fraction,
                                           int originalMonsterCount,
                                           QRandomGenerator& rng,
-                                          const QStringList& monsterPool) {
+                                          const QStringList& monsterPool,
+                                          const QSet<QPair<int, int>>& walls) {
     auto it = m_levels.find(level);
     if (it == m_levels.end() || !it.value().generated) return 0;
     if (monsterPool.isEmpty()) return 0;  // no pool to draw from
@@ -192,6 +241,7 @@ int DungeonLevelRegistry::respawnMonsters(int level, double fraction,
         if (snap.monsterPositions.contains(pos)) continue;
         if (snap.treasurePositions.contains(pos)) continue;
         if (pos == snap.stairsUp || pos == snap.stairsDown) continue;
+        if (walls.contains(pos)) continue;  // never spawn a monster on a wall/rock tile
 
         const QString monster = monsterPool.at(rng.bounded(monsterPool.size()));
         snap.monsterPositions.insert(pos, monster);

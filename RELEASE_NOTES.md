@@ -157,15 +157,9 @@ New skills: combat (Swordsmanship, Archery, Stealth, Parry, Dodge, DualWield, Sh
 - Label hidden instead of showing placeholder
 - Non-vacuous: restoring the placeholder fails the test
 
-### Slice 6.1 — Options backup timestamp
-- `lastBackupLabel` was never updated after backup/restore
-- Now shows actual date after both operations
-- Non-vacuous: removing the update fails the test
-
 ### Slice 6.2 — Release
 - Version bumped to 5.6.0
 - ReleaseInfo updated
-- backup/ untracked from git
 - Clean build, 1762 tests pass, game runs clean
 
 ### Slice 5.1 — Arena status effects

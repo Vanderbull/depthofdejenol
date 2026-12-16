@@ -525,6 +525,18 @@
         "is_combat_spell": false,
         "damage": null
       }
+    ],
+    "Thieving": [
+      {
+        "name": "Charm of Opening",
+        "mana": 20,
+        "description": "Disarms a chest trap on your tile, letting you open the chest safely.",
+        "base_level": 4,
+        "guilds": ["Thieves Guild", "Mages Guild"],
+        "required_stats": { "intelligence": 12, "dexterity": 12 },
+        "is_combat_spell": false,
+        "damage": null
+      }
     ]
   }
 }

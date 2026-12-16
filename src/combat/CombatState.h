@@ -73,6 +73,8 @@ struct CombatParticipant {
     bool canRegenerate = false;
     int regenerateAmount = 0;
     bool canCastSpells = false;
+    // 6.4c: thieves steal gold from the party (tracked, returned on victory).
+    bool canStealGold = false;
 
     // Skill levels: skill name -> level. Populated by the UI when building a
     // combat participant from a Character. Used by skillMod()/skillCheck().
@@ -200,6 +202,12 @@ public:
     // aggression for every Neutral/Friendly group and reset the timer.
     // Returns the per-group results (empty until the interval elapses).
     QList<AggressionResult> advanceTick(float dt, QRandomGenerator& rng);
+
+    // 6.4c: gold stolen by thieves this combat, returned on victory.
+    int stolenGoldThisCombat = 0;
+    int stolenGold() const { return stolenGoldThisCombat; }
+    void addStolenGold(int g) { stolenGoldThisCombat += g; }
+    void resetStolenGold() { stolenGoldThisCombat = 0; }
 
 private:
     QList<CombatParticipant> m_participants;

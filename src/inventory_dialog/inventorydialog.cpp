@@ -6,6 +6,7 @@
 #include <QLabel>
 #include <QDebug>
 #include <QMessageBox>
+#include "../dungeon_dialog/DungeonDialog.h"
 
 InventoryDialog::InventoryDialog(QWidget *parent) : QDialog(parent)
 {
@@ -200,6 +201,14 @@ void InventoryDialog::onDropButtonClicked()
     gameStateManager* gsm = gameStateManager::instance();
     int activeIdx = gsm->getCurrentCharacterIndex();
     int invRow = inventoryList->currentRow();
+
+    // 6.4e: when opened from the dungeon, drop the item onto the floor as a
+    // persistent dropped item (vanishes only in hazards); otherwise just remove.
+    if (m_dungeon) {
+        m_dungeon->dropItemOnFloor(activeIdx, invRow);
+        loadInventoryData();
+        return;
+    }
     QString reason;
     if (gsm->removeItemFromInventory(activeIdx, invRow, reason)) {
         loadInventoryData();

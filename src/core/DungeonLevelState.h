@@ -7,6 +7,7 @@
 #include <QPair>
 #include <QVariantMap>
 #include <QVariantList>
+#include <QStringList>
 #include <QRandomGenerator>
 
 // A snapshot of everything that changes on one dungeon floor.
@@ -19,6 +20,12 @@ struct LevelSnapshot {
     // Where things are.
     QMap<QPair<int, int>, QString> monsterPositions;
     QMap<QPair<int, int>, QString> treasurePositions;
+    // Post-combat loot chests (6.4a): tile -> loot item names in the chest.
+    QMap<QPair<int, int>, QStringList> lootChests;
+    // 6.4e: persistent dropped items on the floor: tile -> dropped item names.
+    // They stay on the floor (persist across leaving/returning) and vanish only
+    // in hazards (quicksand destroys them permanently).
+    QMap<QPair<int, int>, QStringList> droppedItems;
     QSet<QPair<int, int>> openedChests;
     QSet<QPair<int, int>> visitedTiles;
     QSet<QPair<int, int>> collectedItems;
@@ -46,6 +53,8 @@ struct LevelSnapshot {
 
     // Trap positions with their type (e.g. "Spike", "Dart").
     QMap<QPair<int, int>, QString> trapPositions;
+    // 6.4b: chest traps (tile -> trap type rigged on a chest).
+    QMap<QPair<int, int>, QString> chestTraps;
 
     QVariantMap toMap() const;
     void loadFromMap(const QVariantMap& map);
@@ -76,7 +85,8 @@ public:
     // floor's thematic monsters); when empty the respawn is skipped, because
     // this pure-logic layer has no access to the bestiary.
     int respawnMonsters(int level, double fraction, int originalMonsterCount,
-                        QRandomGenerator& rng, const QStringList& monsterPool = {});
+                        QRandomGenerator& rng, const QStringList& monsterPool = {},
+                        const QSet<QPair<int, int>>& walls = {});
 
     // Serialize every floor (for the save file).
     QVariantMap toMap() const;

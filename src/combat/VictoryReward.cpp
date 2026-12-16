@@ -45,22 +45,35 @@ int VictoryReward::calculateXp(const QString& monsterName,
     return qRound(base * Endgame::ngPlusRewardMultiplier(ngPlusLevel));
 }
 
+// 6.4d: explicit encounter-difficulty multiplier = NG+ reward multiplier
+// scaled by floor depth (+5%/floor beyond the first). Applied to gold and to
+// loot drop chance (raising effective loot tier/rarity on deeper floors).
+double VictoryReward::difficultyMultiplier(int dungeonLevel, int ngPlusLevel)
+{
+    const double ngMult = Endgame::ngPlusRewardMultiplier(ngPlusLevel);
+    const double depthMult = 1.0 + qMax(0, dungeonLevel - 1) * 0.05;
+    return ngMult * depthMult;
+}
+
 int VictoryReward::calculateGold(const QString& monsterName,
                                  const QList<QVariantMap>& monsterData,
+                                 int dungeonLevel,
                                  int ngPlusLevel)
 {
     int goldFactor = getGoldFactor(monsterName, monsterData);
     if (goldFactor <= 0) return 0;
-    const double ngMult = Endgame::ngPlusRewardMultiplier(ngPlusLevel);
-    return qRound(goldFactor * (1 + QRandomGenerator::global()->bounded(10)) * ngMult);
+    return qRound(goldFactor * (1 + QRandomGenerator::global()->bounded(10))
+                  * difficultyMultiplier(dungeonLevel, ngPlusLevel));
 }
 
 QStringList VictoryReward::calculateLoot(const QString& monsterName,
                                          const QList<QVariantMap>& monsterData,
-                                         int currentDungeonDepth)
+                                         int currentDungeonDepth,
+                                         int ngPlusLevel)
 {
     QStringList loot;
     QList<int> dropTable = getDropTable(monsterName, monsterData);
+    const double diff = difficultyMultiplier(currentDungeonDepth, ngPlusLevel);
 
     for (int itemId : dropTable) {
         if (itemId <= 0) continue;
@@ -90,9 +103,10 @@ QStringList VictoryReward::calculateLoot(const QString& monsterName,
         }
         if (!hasTierPrefix) continue;
 
-        // Roll for drop chance: base 10% + rarity bonus
-        // Higher rarity = lower drop chance
-        int dropChance = 10 + (5 - qMin(item->rarity, 5)) * 2;
+        // Roll for drop chance: base 10% + rarity bonus, scaled by the explicit
+        // difficulty multiplier (6.4d) — deeper/harder floors drop loot more,
+        // raising the effective loot tier/rarity on higher floors.
+        int dropChance = qMin(100, static_cast<int>((10 + (5 - qMin(item->rarity, 5)) * 2) * diff));
         if (QRandomGenerator::global()->bounded(100) < dropChance) {
             loot.append(item->name);
         }
