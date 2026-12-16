@@ -1,10 +1,31 @@
 #include "MonsterAI.h"
 #include "src/core/GameConstants.h"
 #include "src/spell_casting/SpellBook.h"
+#include "src/core/gameStateManager.h"
 #include <QRandomGenerator>
 
 MonsterAI::MonsterAI(CombatState* state, TurnEngine* engine, CombatActions* actions)
     : m_state(state), m_engine(engine), m_actions(actions) {}
+
+// 6.4c: a thief steals gold from a random living party member (deducted now,
+// tracked, and returned on top of the payout on victory).
+QString MonsterAI::stealGold(int actorIdx) {
+    if (!m_state || !m_engine) return "No combat";
+    CombatParticipant& monster = m_state->participant(actorIdx);
+    const QList<int> players = m_state->livingPlayerIndices();
+    if (players.isEmpty()) return QString("%1 has no one to steal from!").arg(monster.name);
+    const int targetIdx = players.at(QRandomGenerator::global()->bounded(players.size()));
+    CombatParticipant& target = m_state->participant(targetIdx);
+    const int amount = 10 + monster.level * 5 + QRandomGenerator::global()->bounded(25);
+    int stolen = amount;
+    if (m_gsm && target.charIdx >= 0) {
+        const int have = m_gsm->getGold(target.charIdx);
+        stolen = qMin(amount, have);
+        m_gsm->setGold(have - stolen, target.charIdx);
+    }
+    m_state->addStolenGold(stolen);
+    return QString("%1 steals %2 gold from %3!").arg(monster.name).arg(stolen).arg(target.name);
+}
 
 bool MonsterAI::isMonsterTurn() const {
     if (!m_state || !m_engine) return false;
@@ -42,6 +63,12 @@ MonsterAI::Decision MonsterAI::decide(int actorIdx) const {
         if (QRandomGenerator::global()->bounded(100) < 40) {
             return Decision::CastSpell;
         }
+    }
+
+    // 6.4c: thieves may steal gold from the party instead of attacking.
+    if (monster.canStealGold && m_state->livingPlayerCount() > 0 &&
+        QRandomGenerator::global()->bounded(100) < 30) {
+        return Decision::Steal;
     }
 
     // Otherwise attack
@@ -98,17 +125,12 @@ int MonsterAI::skillCheckAttackFor(int monsterIdx, int targetIdx, QString& resul
     // the target's armor class. A success resolves the hit; a failure whiffs.
     const int difficulty = CombatActions::targetArmorClass(target);
     QString checkResult;
-    const auto res = m_actions->skillCheck(QStringLiteral("Swordsmanship"), targetIdx, difficulty, checkResult);
+    const auto res = m_actions->skillCheck(QStringLiteral("Swordsmanship"), monsterIdx, targetIdx, difficulty, checkResult);
     if (res != CombatActions::SkillCheckResult::Success) {
         result = QStringLiteral("%1's strike falters. %2").arg(monsterName, checkResult);
         return -1;
     }
     return m_actions->attackFor(monsterIdx, targetIdx, result, /*hitResolved=*/true);
-}
-
-int MonsterAI::skillCheckAttack(int targetIdx, QString& result)
-{
-    return skillCheckAttackFor(m_engine->currentParticipantIndex(), targetIdx, result);
 }
 
 // Explicit-actor turn (tick engine, §4): same decisions/targets as takeTurn()
@@ -187,7 +209,7 @@ QString MonsterAI::takeTurnFor(int actorIdx) {
                 int targetIdx = chooseTarget(actorIdx);
                 if (targetIdx >= 0) {
                     QString result;
-                    m_actions->castSpellBySchool(targetIdx, spell.name, result);
+                    m_actions->castSpellBySchool(monsterIdx, targetIdx, spell.name, result);
                     m_state->markActed(actorIdx);
                     return result;
                 }
@@ -199,6 +221,11 @@ QString MonsterAI::takeTurnFor(int actorIdx) {
         skillCheckAttackFor(actorIdx, targetIdx, result);
         m_state->markActed(actorIdx);
         return result;
+    }
+    case Decision::Steal: {
+        QString r = stealGold(actorIdx);
+        m_state->markActed(actorIdx);
+        return r;
     }
     }
     m_state->markActed(actorIdx);
@@ -230,7 +257,7 @@ QString MonsterAI::takeTurn() {
         QString result;
         // Enemy attack via the 6.1b skill-check path (depth-scaled; the
         // monster's combat skill is calibrated at encounter build).
-        int dmg = skillCheckAttack(targetIdx, result);
+        int dmg = skillCheckAttackFor(monsterIdx, targetIdx, result);
         // Apply poison only when the attack actually landed.
         if (dmg >= 0 && monster.canPoison && m_state->participant(targetIdx).isAlive) {
             QString poisonResult;
@@ -290,7 +317,7 @@ QString MonsterAI::takeTurn() {
                 int targetIdx = chooseTarget();
                 if (targetIdx >= 0) {
                     QString result;
-                    m_actions->castSpellBySchool(targetIdx, spell.name, result);
+                    m_actions->castSpellBySchool(monsterIdx, targetIdx, spell.name, result);
                     m_engine->markCurrentActed();
                     return result;
                 }
@@ -303,9 +330,14 @@ QString MonsterAI::takeTurn() {
             return QString("%1 has no target!").arg(monsterName);
         }
         QString result;
-        skillCheckAttack(targetIdx, result);
+        skillCheckAttackFor(monsterIdx, targetIdx, result);
         m_engine->markCurrentActed();
         return result;
+    }
+    case Decision::Steal: {
+        QString r = stealGold(m_engine->currentParticipantIndex());
+        m_engine->markCurrentActed();
+        return r;
     }
     }
 

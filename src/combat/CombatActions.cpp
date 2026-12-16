@@ -588,8 +588,15 @@ int CombatActions::applySpellDamageBySchool(int targetIndex, const QString& spel
 }
 
 int CombatActions::castSpellBySchool(int targetIndex, const QString& spellName, QString& result) {
+    const int casterIdx = m_engine ? m_engine->currentParticipantIndex() : -1;
+    return castSpellBySchool(casterIdx, targetIndex, spellName, result);
+}
+
+// Explicit-caster cast spell: uses the passed caster instead of the turn
+// engine's current participant (which may be -1 when the tick engine hasn't
+// advanced). Used by the monster AI, which knows its own index.
+int CombatActions::castSpellBySchool(int casterIdx, int targetIndex, const QString& spellName, QString& result) {
     if (!m_state || !m_engine) { result = "No combat"; return -1; }
-    int casterIdx = m_engine->currentParticipantIndex();
     if (casterIdx < 0) { result = "No caster"; return -1; }
 
     const SpellDef* spell = SpellBook::instance().byName(spellName);
@@ -974,6 +981,60 @@ CombatActions::SkillCheckResult CombatActions::skillCheck(const QString& skillNa
         return CombatActions::SkillCheckResult::Failure;
     }
     return skillCheck(skillId, targetIndex, difficulty, result);
+}
+
+// Explicit-actor skill check: uses the passed actor instead of the turn
+// engine's current participant (which may be -1 when the tick engine hasn't
+// advanced). Used by the monster AI, which knows its own index.
+CombatActions::SkillCheckResult CombatActions::skillCheck(int skillId, int actorIdx, int targetIndex,
+                                            int difficulty, QString& result) const {
+    if (!m_state || !m_engine) {
+        result = QStringLiteral("No combat");
+        return CombatActions::SkillCheckResult::Failure;
+    }
+    if (actorIdx < 0 || actorIdx >= m_state->participantCount()) {
+        result = QStringLiteral("No actor");
+        return CombatActions::SkillCheckResult::Failure;
+    }
+    const CombatParticipant& actor = m_state->participant(actorIdx);
+    int mod = m_state->skillMod(skillId, actorIdx);
+    int roll = QRandomGenerator::global()->bounded(1, 21);
+    int total = roll + mod;
+    bool success = total >= difficulty;
+    bool partial = total >= (difficulty - 5);
+    CombatActions::SkillCheckResult res = success ? CombatActions::SkillCheckResult::Success
+                                   : (partial ? CombatActions::SkillCheckResult::PartialSuccess
+                                             : CombatActions::SkillCheckResult::Failure);
+    result = QStringLiteral("%1 makes a %2 check (skill level %3, dex mod %4) — roll %5 "
+                            "vs difficulty %6: %7")
+                 .arg(actor.name)
+                 .arg(m_state->skillNameForId(skillId))
+                 .arg(mod)
+                 .arg(qMax(0, (actor.dex - 10) / 2))
+                 .arg(roll)
+                 .arg(difficulty)
+                 .arg(res == CombatActions::SkillCheckResult::Success ? QStringLiteral("SUCCESS")
+                        : (res == CombatActions::SkillCheckResult::PartialSuccess
+                               ? QStringLiteral("PARTIAL SUCCESS")
+                               : QStringLiteral("FAILURE")));
+    return res;
+}
+
+CombatActions::SkillCheckResult CombatActions::skillCheck(const QString& skillName, int actorIdx, int targetIndex,
+                                           int difficulty, QString& result) const {
+    const QVector<SkillDef>& defs = skillDefs();
+    int skillId = -1;
+    for (int i = 0; i < defs.size(); ++i) {
+        if (defs[i].name == skillName) {
+            skillId = i;
+            break;
+        }
+    }
+    if (skillId < 0) {
+        result = QStringLiteral("Unknown skill: %1").arg(skillName);
+        return CombatActions::SkillCheckResult::Failure;
+    }
+    return skillCheck(skillId, actorIdx, targetIndex, difficulty, result);
 }
 
 bool CombatActions::disarmTrap(int targetIndex, int difficulty, QString& result) const {

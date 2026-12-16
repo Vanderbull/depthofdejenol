@@ -22,8 +22,16 @@ public:
                                 QString& result) const;
 
     // Convenience overload taking a skill name.
-    SkillCheckResult skillCheck(const QString& skillName, int targetIndex,
-                                int difficulty, QString& result) const;
+        SkillCheckResult skillCheck(const QString& skillName, int targetIndex,
+                                   int difficulty, QString& result) const;
+
+        // Explicit-actor overloads: use the passed actor instead of the turn
+        // engine's current participant (which may be -1 when the tick engine
+        // hasn't advanced). Used by the monster AI, which knows its own index.
+        SkillCheckResult skillCheck(const QString& skillName, int actorIdx, int targetIndex,
+                                   int difficulty, QString& result) const;
+        SkillCheckResult skillCheck(int skillId, int actorIdx, int targetIndex,
+                                   int difficulty, QString& result) const;
 
     // Attempt to disarm a trap. Uses the Thievery skill (skill id from
     // src/skill/SkillDatabase). Returns true on success. Sets result message.
@@ -99,6 +107,11 @@ public:
     // checks and deducts mana, rolls damage from the spell's own range, then
     // applies the school mechanic. Returns total damage dealt, or -1 on failure.
     int castSpellBySchool(int targetIndex, const QString& spellName, QString& result);
+
+    // Explicit-caster overload: uses the passed caster instead of the turn
+    // engine's current participant (which may be -1 when the tick engine
+    // hasn't advanced). Used by the monster AI, which knows its own index.
+    int castSpellBySchool(int casterIdx, int targetIndex, const QString& spellName, QString& result);
 
     // Heal spell: current participant heals target.
     // healAmount: base healing amount
