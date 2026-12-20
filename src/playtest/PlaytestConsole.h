@@ -8,6 +8,7 @@
 class QLineEdit;
 class QPlainTextEdit;
 class QEvent;
+class QShowEvent;
 class PlaytestOverlay;
 
 // Human playtest console (DEBUG builds only, ENABLE_DEBUG_TOOLS). In-game
@@ -26,6 +27,7 @@ public:
     void append(const QString &line);
 protected:
     bool eventFilter(QObject *obj, QEvent *e) override;
+    void showEvent(QShowEvent *e) override;
 private slots:
     void onSubmit();
     void onExit();
