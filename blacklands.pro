@@ -52,6 +52,7 @@ SOURCES += \
     src/character_dialog/CharacterDialog.cpp \
     src/character_dialog/CharacterSheetDialog.cpp \
     src/library_dialog/library_dialog.cpp \
+    src/library_dialog/Library.cpp \
     src/fontManager.cpp \
     src/automap/automap_dialog.cpp \
     src/game_controller/game_controller.cpp \
@@ -94,6 +95,7 @@ SOURCES += \
 # Typed, indexed view of MDATA3. Loaded once; consumers look items up by id or
 # name instead of scanning QVariantMaps.
 HEADERS += src/items/ItemDatabase.h
+HEADERS += src/library_dialog/Library.h
 HEADERS += src/input/ActionRegistry.h
 SOURCES += src/items/ItemDatabase.cpp
 HEADERS += src/victory_dialog/VictoryDialog.h

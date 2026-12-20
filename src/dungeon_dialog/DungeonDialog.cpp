@@ -8,6 +8,8 @@
 #include "../core/gameStateManager.h"
 #include "../core/audioManager.h"
 #include "src/items/ItemDatabase.h"
+#include "src/library_dialog/Library.h"
+#include "src/library_dialog/BestiaryDialog.h"
 #include "character.h"
 #include "src/core/DungeonThemes.h"
 #include "src/core/DungeonFloorGenerator.h"
@@ -2510,6 +2512,13 @@ void DungeonDialog::handleVictory()
     int gold = VictoryReward::calculateGold(m_combatMonsterName, monsters, level, gsm->getNgPlusLevel());
     QStringList loot = VictoryReward::calculateLoot(m_combatMonsterName, monsters, level, gsm->getNgPlusLevel());
 
+    // Persistent Guild Encyclopedia: record the defeat (loot drops are
+    // recorded when the chest is opened).
+    {
+        const QVariantMap be = BestiaryDialog::entry(m_combatMonsterName);
+        Library::recordCreatureKilled(m_combatMonsterName, be.isEmpty() ? -1 : be.value("id").toInt());
+    }
+
     // Boss bonus (NG+ reward multiplier applies to boss XP too, 7.0b)
     if (m_combatIsBoss) {
         xp = qRound(BossEncounter::bossXp(level) * Endgame::ngPlusRewardMultiplier(gsm->getNgPlusLevel()));
@@ -3618,6 +3627,11 @@ void DungeonDialog::processTreasureOpening()
                 HeldItem lootItem;
                 lootItem.name = itemName;
                 lootItem.identified = false;  // dungeon loot starts unidentified
+
+                // Persistent Guild Encyclopedia: loot is seen (unidentified;
+                // stats stay hidden until identified).
+                const ItemDef* lootDef = ItemDatabase::instance().byName(itemName);
+                Library::recordItemSeen(itemName, lootDef ? lootDef->id : -1);
                 if (const ItemDef* def = ItemDatabase::instance().byName(itemName)) {
                     lootItem.M4E97 = static_cast<int16_t>(def->id);
                 }

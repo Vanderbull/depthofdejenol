@@ -4,6 +4,7 @@
 #include "src/core/SoundEffects.h"
 #include "src/core/DoorAndSearch.h"
 #include "src/library_dialog/BestiaryDialog.h"
+#include "src/library_dialog/Library.h"
 
 void DungeonHandlers::handlePit(DungeonDialog* dialog, int x, int y)
 {
@@ -137,6 +138,11 @@ void DungeonHandlers::handleEncounters(DungeonDialog* dialog, int x, int y)
 
         // Meeting a monster is what unlocks its bestiary entry.
         BestiaryDialog::recordEncounter(monster);
+
+        // Persistent Guild Encyclopedia: record the sighting (shared across
+        // all characters, survives permadeath).
+        const QVariantMap be = BestiaryDialog::entry(monster);
+        Library::recordCreatureSeen(monster, be.isEmpty() ? -1 : be.value("id").toInt());
 
         // Start combat automatically when stepping onto a hostile monster.
         // Neutral and friendly monsters do not trigger combat.

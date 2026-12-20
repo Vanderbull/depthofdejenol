@@ -4,6 +4,7 @@
 #include "src/core/DungeonLevelState.h"
 #include "src/core/AgingRules.h"
 #include "src/journal_dialog/JournalDialog.h"
+#include "src/library_dialog/Library.h"
 #include "src/core/Endgame.h"
 #include "src/spell_casting/SpellBook.h"
 #include "src/items/ItemDatabase.h"
@@ -2347,6 +2348,7 @@ bool gameStateManager::identifyItem(int characterIndex, int inventoryIndex, QStr
         return false;
     }
     inv[inventoryIndex].identified = true;
+    Library::recordItemIdentified(inv[inventoryIndex].name, inv[inventoryIndex].M4E97);
     result = QString("Identified: %1").arg(inv[inventoryIndex].name);
     refreshUI();
     return true;
@@ -2478,6 +2480,7 @@ bool gameStateManager::loadFullGameState(const QString& saveName) {
     }
 
     m_gameStateData = loaded;
+    Library::loadFromSaveMap(loaded.value("Library").toMap());
     m_currentSaveName = saveName;  // track which save is current
 
     // unpackStateAfterLoading() restores the Party from m_gameStateData; doing
@@ -2502,6 +2505,7 @@ void gameStateManager::packStateForSaving() {
 
     // 4. Persist dungeon floor state (monsters, traps, visited tiles, torch).
     m_gameStateData["DungeonLevels"] = DungeonLevelRegistry::instance().toMap();
+    m_gameStateData["Library"] = Library::toSaveMap();
 
     // 5. Version for save schema compatibility.
     m_gameStateData["SaveVersion"] = SavegameVersion::CURRENT_SAVE_VERSION;
