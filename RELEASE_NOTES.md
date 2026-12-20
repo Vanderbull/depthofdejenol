@@ -1,6 +1,19 @@
 # Release Notes
 
-**Latest:** v7.19.1 — Tick Combat, Companion/Party UI & Input/Options Polish
+**Latest:** v7.19.2 — Playtest Console Focus/Input Fix & Guild Encyclopedia (Section 4) Docs
+
+## v7.19.2 — Playtest Console Focus/Input Fix & Guild Encyclopedia (Section 4) Docs (2026-12-20)
+
+Cumulative release since v7.19.1. Fixes the in-game Playtest Console losing keyboard input when any city sub-window/dialog opens (all 12 city dialogs switched from modal `exec()` to non-modal `show()`, preserving parent + `finished` hooks), and makes the console window reliably interactive (always-on-top keeps `Qt::Window`, refocuses input on window activation and on click). Also documents the persistent Guild Library (Section 4) reached from the city button.
+
+### Playtest console
+- Non-modal city subwindows (store, temple, bank, tavern, library, quest board, quest chain, bestiary, journal, NPC, inventory, location sub-dialog) — `exec()`→`show()`; each keeps its parent and `finished→processLocation(Street)` hook.
+- Console always-on-top window keeps `Qt::Window` (fixes dead close/focus/type); refocuses input on `WindowActivate` and on any console click.
+
+### Guild Encyclopedia (Section 4)
+- Persistent `GuildLibraryDialog` (Creatures/Items tabs) documented: creatures tier-masked stats (??→stats@1→full@5), unidentified items leak no stats, tiers monotonic from the real encounter/loot/identify hooks.
+
+**Verified:** clean debug + release builds (0 errors); `make check` PASS. Release tagged v7.19.2.
 
 ## v7.19.1 — Tick Combat, Companion/Party UI & Input/Options Polish (2026-12-20)
 
