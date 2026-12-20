@@ -1,6 +1,31 @@
 # Release Notes
 
-**Latest:** v7.0.0 — Content Completeness & Scope
+**Latest:** v7.19.1 — Tick Combat, Companion/Party UI & Input/Options Polish
+
+## v7.19.1 — Tick Combat, Companion/Party UI & Input/Options Polish (2026-12-20)
+
+Cumulative release since v7.0.0 (44 commits, 7.2–7.19). Delivers the tick-based semi-auto real-time combat engine, companion participation in dungeon combat, a full Confinement companion-management pass, party-status/active-member UI, a central input-action registry with help overlay and Options keybindings, weighted depth-band spawning, hazard/cleanup removals, and the battle "No actor"/"No caster" fix.
+
+### Combat & party
+- 7.16.0 tick-based semi-auto real-time combat engine (design §1–§6) + fighting design/playtest docs; 7.16.2 Load Party dialog per-member alive/dead; 7.17.0 switch the active party member during tick combat; 7.17.1 party-status mark + click-to-switch active/current character; 7.17.2 single fighting-party status by default.
+- 7.14.0 companions fight in dungeon combat (auto-attack, damage/poison, HP/status sync for Confinement Heal) + Heal button/list/details; 7.15.0 companions: lowest-HP targeting, persisted status durations, optional-participation toggle, downed-revive on return to city, bind-decay turns companion hostile; 7.15.1 align all dialog exits lower-right, relabel Close/EXIT as Exit.
+- Battle fix — monster AI resolves attacks/spells with explicit actor/caster indices (not the unadvanced turn-engine index), removing "No actor"/"No caster" from the log; regression test added (`test/combat_ai_test.cpp` + `tools/test_combat_ai.sh`).
+
+### Confinement & companions
+- 7.9–7.11.2 Confinement pass — Your Companions list + party gold header, bind renews bond level/timer, ID on Your Companions, realign/grid-aligned/full-width-header buttons, extended companion list, dedupe info/ID, show bind level; 7.13.1 wire the live Seer signal (gate on 'Seer's Tower') + TODO.md; 7.14.1 fix Seer/Confinement Exit returning to the city.
+
+### Input, options & UI
+- 7.18.0 central input-action registry, help overlay, Options keybindings; 7.18.1 remove main-menu Help button + add docs/CONTROLS.md; 7.18.2 align Options/Hall-of-Records button spacing.
+- theCity: color all location buttons (accents for the 10 unaccented), fix objectNames (dead accent rules) + min-width; Character Sheet dialog wired and fullscreen; city sub-windows uniform size/fullscreen; rename dialog close buttons to Exit; GameConstants ODR + blacklands.h guard fix.
+
+### Spawning, content, integration & hardening
+- 7.19.0 weighted depth-band spawning; 7.19.1 remove the quicksand hazard. Earlier: 7.2.0 coordinate-based rescuer dispatch (morgue), 7.3.0 corpse icons on the dungeon map, 7.5.0 quicksand drowning terrain hazard (now removed), spell buffers/quick hotkeys + confinement-all-monsters + Prince to floor 16; GeneralStore shop/inventory split + charge counts on inventory rows + combine fee; debug/cheat Ctrl+Shift+G grants 10000 gold; steammanager update.
+- Integration bundle — combat state/encounter/victory/dungeon-level state, inventory dialog, and dungeon dialog updates (state/sync/refactor).
+
+### Removals & cleanup
+- Remove the C++ selftest harness (sweep selftest refs from docs/build); remove graphify generated context packs (ignore entries); remove the Options Backup tab and file backup/restore code.
+
+**Verified:** build green (clean `qmake6`+`make -j` exit 0, 0 errors); `make check` lint gates PASS (orphaned systems, arena symbols, content coverage, theme); battle regression test ALL PASS. Release tagged v7.19.1.
 
 ## v7.0.0 — Content Completeness & Scope (2026-12-11)
 
