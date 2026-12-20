@@ -472,7 +472,7 @@ void theCity::on_generalStoreButton_clicked() {
         this->processLocation(GameConstants::CityLocation::Street);
     });
 
-    store->exec();
+    store->show();
 }
 
 void theCity::on_morgueButton_clicked() {
@@ -547,7 +547,7 @@ void theCity::on_templeButton_clicked() {
     connect(temple, &QDialog::finished, this, [this]() {
         processLocation(GameConstants::CityLocation::Street);
     });
-    temple->exec();
+    temple->show();
 }
 
 void theCity::on_bankButton_clicked() {
@@ -562,7 +562,7 @@ void theCity::on_bankButton_clicked() {
         this->processLocation(GameConstants::CityLocation::Street);
     });
 
-    bank->exec();
+    bank->show();
 
     //BankDialog *b = new BankDialog(this);
     //b->setAttribute(Qt::WA_DeleteOnClose);
@@ -580,7 +580,7 @@ void theCity::on_tavernButton_clicked() {
         processLocation(GameConstants::CityLocation::Street);
     });
 
-    tavern->exec();
+    tavern->show();
 }
 
 void theCity::on_libraryButton_clicked() {
@@ -594,19 +594,19 @@ void theCity::on_libraryButton_clicked() {
         processLocation(GameConstants::CityLocation::Street);
     });
 
-    lib->exec();
+    lib->show();
 }
 
 void theCity::on_questBoardButton_clicked() {
     QuestBoardDialog *qb = new QuestBoardDialog(this);
     qb->setAttribute(Qt::WA_DeleteOnClose);
-    qb->exec();
+    qb->show();
 }
 
 void theCity::on_questChainButton_clicked() {
     QuestChainDialog *qc = new QuestChainDialog(this);
     qc->setAttribute(Qt::WA_DeleteOnClose);
-    qc->exec();
+    qc->show();
 }
 
 
@@ -614,19 +614,19 @@ void theCity::on_questChainButton_clicked() {
 void theCity::on_bestiaryButton_clicked() {
     BestiaryDialog *b = new BestiaryDialog(this);
     b->setAttribute(Qt::WA_DeleteOnClose);
-    b->exec();
+    b->show();
 }
 
 void theCity::on_journalButton_clicked() {
     JournalDialog *j = new JournalDialog(this);
     j->setAttribute(Qt::WA_DeleteOnClose);
-    j->exec();
+    j->show();
 }
 
 void theCity::on_npcButton_clicked() {
     NPCDialog *n = new NPCDialog(this);
     n->setAttribute(Qt::WA_DeleteOnClose);
-    n->exec();
+    n->show();
 }
 
 
@@ -667,7 +667,7 @@ void theCity::keyPressEvent(QKeyEvent *event) {
     case Qt::Key_I:
         { InventoryDialog *inv = new InventoryDialog(this);
           inv->setAttribute(Qt::WA_DeleteOnClose);
-          inv->exec(); }
+          inv->show(); }
         break;
     case Qt::Key_1:
         { PartyInfoDialog *partyInfo = new PartyInfoDialog(this);
@@ -834,7 +834,7 @@ void theCity::handleLocationClick() {
             processLocation(GameConstants::CityLocation::Street);
         });
 
-        subDialog->exec();
+        subDialog->show();
     }
 }
 
