@@ -2,6 +2,7 @@
 #include "core/CityDialogSize.h"
 #include "src/core/GoldSinks.h"
 #include "src/library_dialog/library_dialog.h"
+#include "src/library_dialog/GuildLibraryDialog.h"
 #include "src/spell_casting/SpellBook.h"
 #include "src/core/AlignmentSystem.h"
 #include <QApplication>
@@ -31,11 +32,13 @@ GuildsDialog::GuildsDialog(QWidget *parent)
     makeLevelButton = new QPushButton("Make Level");
     reAcquaintButton = new QPushButton("ReAcquaint");
     visitLibraryButton = new QPushButton("Visit the Library");
+    guildLibraryButton = new QPushButton("Guild Encyclopedia");
     // Layout for left side buttons
     QVBoxLayout *leftButtonLayout = new QVBoxLayout();
     leftButtonLayout->addWidget(makeLevelButton);
     leftButtonLayout->addWidget(reAcquaintButton);
     leftButtonLayout->addWidget(visitLibraryButton);
+    leftButtonLayout->addWidget(guildLibraryButton);
     // Layout for the left side
     QVBoxLayout *leftLayout = new QVBoxLayout();
     leftLayout->addWidget(welcomeLabel);
@@ -115,6 +118,7 @@ void GuildsDialog::setupConnections()
     connect(makeLevelButton, &QPushButton::clicked, this, &GuildsDialog::on_makeLevelButton_clicked);
     connect(reAcquaintButton, &QPushButton::clicked, this, &GuildsDialog::on_reAcquaintButton_clicked);
     connect(visitLibraryButton, &QPushButton::clicked, this, &GuildsDialog::on_visitLibraryButton_clicked);
+    connect(guildLibraryButton, &QPushButton::clicked, this, &GuildsDialog::on_guildLibraryButton_clicked);
     // Right side button connections
     connect(expInfoButton, &QPushButton::clicked, this, &GuildsDialog::on_expInfoButton_clicked);
     connect(readGuildLogButton, &QPushButton::clicked, this, &GuildsDialog::on_readGuildLogButton_clicked);
@@ -265,6 +269,14 @@ void GuildsDialog::on_visitLibraryButton_clicked()
     // Implementation to open the LibraryDialog
     // Note: Assuming LibraryDialog is correctly defined and available via the include
     LibraryDialog library(this);
+    library.exec(); // Execute as a modal dialog
+}
+
+void GuildsDialog::on_guildLibraryButton_clicked()
+{
+    // Persistent Guild Encyclopedia (Section 4). Read-only over the global
+    // Library save; leaves the old manual LibraryDialog (Visit the Library) untouched.
+    GuildLibraryDialog library(this);
     library.exec(); // Execute as a modal dialog
 }
 

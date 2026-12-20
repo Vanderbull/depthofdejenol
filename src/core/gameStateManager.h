@@ -345,6 +345,7 @@ public:
     QList<HeldItem> getBankInventory() const;
     void setCharacterInventory(int characterIndex, const QList<HeldItem>& items);
     void addItemToCharacter(int characterIndex, const HeldItem& item);
+    bool addItemToCharacterByName(int characterIndex, const QString& itemName, QString& reason);
     // --- Persistence ---
     bool loadCharacterFromFile(const QString& characterName);
     bool saveCharacterToFile(int partyIndex);

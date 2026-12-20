@@ -34,6 +34,11 @@
 #include <QKeyEvent>
 #include <QTimer>
 #include <QWidget>
+#ifdef ENABLE_DEBUG_TOOLS
+#include "playtest/PlaytestConsole.h"
+#include "playtest/PlaytestOverlay.h"
+#include <QShortcut>
+#endif
 
 // Debug/cheat: app-wide Ctrl+Shift+G grants 10000 party gold. An app-level
 // event filter sees/consumes the key before any window, so it works in the
@@ -182,6 +187,23 @@ int main(int argc, char *argv[]) {
     // Install the debug/cheat for the app's lifetime (menu + every game window).
     static DebugCheatFilter cheatFilter;
     qApp->installEventFilter(&cheatFilter);
+
+#ifdef ENABLE_DEBUG_TOOLS
+    // Human playtest console: Ctrl+Shift+Y toggles it app-wide (debug builds only).
+    PlaytestConsole *playtestConsole = nullptr;
+    auto *toggleShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+Y")), qApp);
+    toggleShortcut->setContext(Qt::ApplicationShortcut);
+    QObject::connect(toggleShortcut, &QShortcut::activated, [playtestConsole]() mutable {
+        if (!playtestConsole) playtestConsole = new PlaytestConsole(nullptr);
+        if (playtestConsole->isVisible()) playtestConsole->hide();
+        else playtestConsole->show();
+    });
+
+    // In-game overlay hotkey: Ctrl+Shift+O toggles the quest/gold overlay (debug only).
+    auto *overlayShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+O")), qApp);
+    overlayShortcut->setContext(Qt::ApplicationShortcut);
+    QObject::connect(overlayShortcut, &QShortcut::activated, [] { PlaytestOverlay::toggle(); });
+#endif
 
     return a.exec();
 }

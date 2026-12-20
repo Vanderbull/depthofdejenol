@@ -159,6 +159,18 @@ void QuestBoardDialog::reset() {
     s_fetched.clear();
 }
 
+int QuestBoardDialog::questKills(const QString& id) {
+    const BoardQuest q = questById(id);
+    if (q.id.isEmpty() || q.isFetch) return 0;
+    return s_kills.value(id, 0);
+}
+
+bool QuestBoardDialog::questFetched(const QString& id) {
+    const BoardQuest q = questById(id);
+    if (q.id.isEmpty() || !q.isFetch) return false;
+    return s_fetched.value(id, false);
+}
+
 // --- UI ---
 
 QuestBoardDialog::QuestBoardDialog(QWidget *parent) : QDialog(parent) {

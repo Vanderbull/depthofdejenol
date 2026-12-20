@@ -16,6 +16,7 @@
 #include <QMediaPlayer>
 #include <QAudioOutput>
 #include "src/core/ResolutionScaler.h"
+#include "src/library_dialog/GuildLibraryDialog.h"
 
 class TempleDialog;
 class QCloseEvent;
@@ -103,6 +104,7 @@ private:
     QToolButton *questChainButton;
     QToolButton *characterSheetButton;
     QToolButton *bestiaryButton;
+    QToolButton *encyclopediaButton; // Persistent Guild Encyclopedia (Section 4)
     QToolButton *journalButton;
     QToolButton *npcButton;
     QToolButton *exitButton;

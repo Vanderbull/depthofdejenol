@@ -40,3 +40,31 @@ Playtest to confirm balance:
 - [ ] City Seer button (orphaned connect + "Temple" gate) — fixed in code
       (v7.13.1). Confirm the dialog opens for all alignments and
       charges/refresh gold correctly in a real playtest.
+
+## Playtest tooling + quest manager (v7.20.0)
+- [x] Slice 1 (done): gated human PlaytestConsole (debug-only, ENABLE_DEBUG_TOOLS),
+      in-game via `Ctrl+Shift+Y` hotkey, driving the REAL quest board
+      (accept/kill/fetch/complete/reset) + flags + `quests` readout. Release
+      stripped (verified via nm). Doc: docs/playtest/PLAYTEST_TOOL.md.
+- [x] Slice 2 (done): inspector overlay (in-game via `Ctrl+Shift+O` hotkey +
+      `overlay` cmd; live quest progress + gold) + snapshots (`snap save/load`)
+      + bug exporter (`bug export`) — all in-game console commands.
+- [ ] Slice 3: REMOVED — headless automated harness dropped per user (framework
+      is in-game hotkey/console only; no headless/CLI mode). Project `make
+      check`/unit tests remain as build gates (not the playtest framework).
+- [x] Slice 4 (done): inventory give/remove + same-floor `teleport` wired to the
+      real `gameStateManager` (`addItemToCharacterByName` builds a HeldItem via
+      ItemDatabase; remove scans `members[idx].inventory` by slot and calls
+      `removeItemFromInventory`; teleport sets `DungeonX/Y` game values, bypassing
+      collision). Console switched QDialog->QWidget so it stays open and out of
+      the dialog stack `GameMenu::enterCity()`/`onDungeonRequested()` re-create
+      (no more close-after-command / drop to main menu). Verified: debug+release
+      clean, `make check` PASS/FAIL=0, release strips console via nm, debug
+      includes it. Doc: PLAYTEST_TOOL.md. Caveats: remove is slot-based (re-scans);
+      teleport is same-floor, map/minimap refresh on next move/action, floor
+      changes via stairs/teleporters; console item names are single tokens.
+- [ ] Quest manager + event bus (FUTURE refactor, tracked): decouple quest
+      definitions/progress/rewards into one normalized subsystem emitting events
+      the UI + console subscribe to; retire board statics. Would centralize
+      payout/subscription; NOT a prerequisite for the tool (tool drives the real
+      board now). Adopt only if it simplifies continued development.

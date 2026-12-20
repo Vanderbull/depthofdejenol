@@ -832,6 +832,25 @@ void gameStateManager::addItemToCharacter(int index, const HeldItem& item) {
         refreshUI();
     }
 }
+
+bool gameStateManager::addItemToCharacterByName(int characterIndex, const QString& itemName, QString& reason) {
+    HeldItem item;
+    item.name = itemName;
+    item.identified = true;
+    // Fresh item carries a full stack of charges (matches the store's makeHeldItem).
+    item.M4ED4 = 1;
+    if (const ItemDef* def = ItemDatabase::instance().byName(itemName)) {
+        item.M4E97 = static_cast<int16_t>(def->id);
+        if (def->charges > 0) item.M4ED4 = static_cast<int16_t>(def->charges);
+    } else {
+        reason = QString("Unknown item: %1").arg(itemName);
+        return false;
+    }
+    addItemToCharacter(characterIndex, item);
+    reason = QString("Gave %1 to character %2.").arg(itemName).arg(characterIndex);
+    return true;
+}
+
 /*
 void gameStateManager::addItemToCharacter(int characterIndex, const QString& itemName) 
 {

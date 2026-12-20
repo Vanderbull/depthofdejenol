@@ -66,6 +66,10 @@ public:
     // Clear all accepted quests (for testing).
     static void reset();
 
+    // Playtest tooling: current progress for a quest.
+    static int questKills(const QString& id);    // current kills (0 if fetch/unknown)
+    static bool questFetched(const QString& id); // fetch flag (false if kill/unknown)
+
 private slots:
     void onQuestSelected(QListWidgetItem *item);
     void onAcceptClicked();

@@ -210,6 +210,17 @@ void theCity::setupUi()
     questChainButton = new QToolButton(this);
     characterSheetButton = new QToolButton(this);
     bestiaryButton = new QToolButton(this);
+    // Persistent Guild Encyclopedia (Section 4): new grid button, existing
+    // libraryButton/bestiaryButton/guildsButton untouched.
+    encyclopediaButton = new QToolButton(this);
+    encyclopediaButton->setObjectName(QStringLiteral("encyclopediaButton"));
+    encyclopediaButton->setMinimumWidth(100);
+    encyclopediaButton->setIcon(QIcon(GameResources::getPixmap("library")));
+    encyclopediaButton->setIconSize(QSize(ResolutionScaler::instance().scaleSize(200),
+                                         ResolutionScaler::instance().scaleSize(150)));
+    encyclopediaButton->setToolTip("Guild Encyclopedia");
+    gridLayout->addWidget(encyclopediaButton, 4, 2);
+    connect(encyclopediaButton, &QToolButton::clicked, this, &theCity::handleLocationClick);
     journalButton = new QToolButton(this);
     npcButton = new QToolButton(this);
     exitButton = new QToolButton(this);
@@ -772,6 +783,10 @@ void theCity::handleLocationClick() {
     else if (binder == bestiaryButton) {
         processLocation(GameConstants::CityLocation::Library);
         subDialog = new BestiaryDialog(this);
+    }
+    else if (binder == encyclopediaButton) {
+        processLocation(GameConstants::CityLocation::Library);
+        subDialog = new GuildLibraryDialog(this);
     }
     else if (binder == journalButton) {
         processLocation(GameConstants::CityLocation::Street);

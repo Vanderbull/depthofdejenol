@@ -17,6 +17,13 @@ DESTDIR = $$BUILD_DIR/bin
 CONFIG(debug, debug|release): OBJECTS_DIR = $$BUILD_DIR/obj/debug
 CONFIG(release, debug|release): OBJECTS_DIR = $$BUILD_DIR/obj/release
 
+# Playtest tooling: debug builds only (ENABLE_DEBUG_TOOLS); stripped from release.
+CONFIG(debug, debug|release): DEFINES += ENABLE_DEBUG_TOOLS
+CONFIG(debug, debug|release): SOURCES += src/playtest/PlaytestConsole.cpp
+CONFIG(debug, debug|release): HEADERS += src/playtest/PlaytestConsole.h
+CONFIG(debug, debug|release): SOURCES += src/playtest/PlaytestOverlay.cpp
+CONFIG(debug, debug|release): HEADERS += src/playtest/PlaytestOverlay.h
+
 MOC_DIR = $$BUILD_DIR/moc
 RCC_DIR = $$BUILD_DIR/rcc
 UI_DIR = $$BUILD_DIR/ui
@@ -53,6 +60,7 @@ SOURCES += \
     src/character_dialog/CharacterSheetDialog.cpp \
     src/library_dialog/library_dialog.cpp \
     src/library_dialog/Library.cpp \
+    src/library_dialog/GuildLibraryDialog.cpp \
     src/fontManager.cpp \
     src/automap/automap_dialog.cpp \
     src/game_controller/game_controller.cpp \
@@ -96,6 +104,7 @@ SOURCES += \
 # name instead of scanning QVariantMaps.
 HEADERS += src/items/ItemDatabase.h
 HEADERS += src/library_dialog/Library.h
+HEADERS += src/library_dialog/GuildLibraryDialog.h
 HEADERS += src/input/ActionRegistry.h
 SOURCES += src/items/ItemDatabase.cpp
 HEADERS += src/victory_dialog/VictoryDialog.h

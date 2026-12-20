@@ -1,5 +1,10 @@
 #include "DungeonThemes.h"
 
+// Out-of-line definition for the odr-used static const int: EncounterBuilder
+// passes DungeonThemes::MAX_DEPTH by reference (qMin), which at -O0 needs a
+// definition (release constant-folds it; debug does not).
+const int DungeonThemes::MAX_DEPTH;
+
 QList<FloorTheme> DungeonThemes::all() {
     QList<FloorTheme> themes;
 
