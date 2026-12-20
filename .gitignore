@@ -53,6 +53,7 @@ moc_*.h
 
 # folders
 /build
+/Testing/
 Makefile
 
 # lsp
