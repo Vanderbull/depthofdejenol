@@ -35,9 +35,8 @@ void JournalDialog::setupUi() {
     filterLayout->addWidget(m_filterCombo);
     mainLayout->addLayout(filterLayout);
 
-    // Entry list
+    // Entry list — fill the dialog width (no artificial cap).
     m_entryList = new QListWidget;
-    m_entryList->setMaximumWidth(200);
     mainLayout->addWidget(m_entryList);
 
     // Entry text
