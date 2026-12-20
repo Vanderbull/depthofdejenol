@@ -38,7 +38,9 @@ static QStringList tokenizeCommandLine(const QString &line) {
 
 PlaytestConsole::PlaytestConsole(QWidget *parent) : QWidget(parent) {
     // Always-on-top playtest tool: stay above all game windows/dialogs.
-    setWindowFlags(windowFlags() | Qt::WindowStaysOnTopHint);
+    // Keep Qt::Window so it stays a proper managed window (close/focus/type);
+    // dropping it made the window non-interactive.
+    setWindowFlags((windowFlags() | Qt::Window | Qt::WindowStaysOnTopHint));
     setWindowTitle(tr("Playtest Console"));
     auto *layout = new QVBoxLayout(this);
     m_output = new QPlainTextEdit(this);
