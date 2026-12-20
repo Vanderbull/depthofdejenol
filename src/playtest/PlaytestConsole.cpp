@@ -48,6 +48,8 @@ PlaytestConsole::PlaytestConsole(QWidget *parent) : QWidget(parent) {
     m_input = new QLineEdit(this);
     m_input->setPlaceholderText(tr("command (type help)"));
     m_input->installEventFilter(this);
+    m_output->installEventFilter(this);
+    installEventFilter(this); // filter the console's own (background) clicks too
     auto *buttons = new QHBoxLayout;
     auto *closeBtn = new QPushButton(tr("Close"), this);
     buttons->addWidget(closeBtn);
@@ -357,6 +359,14 @@ int wordStartAt(const QString &text, int pos) {
 } // namespace
 
 bool PlaytestConsole::eventFilter(QObject *obj, QEvent *e) {
+    if (e->type() == QEvent::MouseButtonPress) {
+        // A modal dialog can steal focus; clicking the console must activate
+        // it and put the caret back in the input so typing resumes.
+        activateWindow();
+        raise();
+        m_input->setFocus();
+        return false; // let the click through to the target widget
+    }
     if (obj == m_input && e->type() == QEvent::KeyPress) {
         const auto *ke = static_cast<const QKeyEvent *>(e);
         switch (ke->key()) {
