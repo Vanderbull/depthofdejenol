@@ -28,6 +28,7 @@ public:
 protected:
     bool eventFilter(QObject *obj, QEvent *e) override;
     void showEvent(QShowEvent *e) override;
+    void changeEvent(QEvent *e) override;
 private slots:
     void onSubmit();
     void onExit();

@@ -64,6 +64,13 @@ void PlaytestConsole::showEvent(QShowEvent *e) {
     QWidget::showEvent(e);
     raise();          // bring to front when opened
     activateWindow(); // take focus
+    m_input->setFocus();
+}
+
+void PlaytestConsole::changeEvent(QEvent *e) {
+    QWidget::changeEvent(e);
+    if (e->type() == QEvent::WindowActivate)
+        m_input->setFocus();  // refocus after a modal dialog opens/closes or on re-activation
 }
 
 void PlaytestConsole::append(const QString &line) {
