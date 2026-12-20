@@ -54041,18 +54041,6 @@ public static class StaticValues
       }
     },
     {
-      "name": "Dwarf",
-      "description": "Dwarves are a strong and hearty race, native to underground tunnels and caverns. They are natural warriors with a strong resistance to poisons.",
-      "stats": {
-        "strength": "Above Average",
-        "intelligence": "Average",
-        "wisdom": "Above Average",
-        "dexterity": "Below Average",
-        "constitution": "Above Average",
-        "charisma": "Below Average"
-      }
-    },
-    {
       "name": "Elf",
       "description": "Elves are an agile and intelligent race. They excel at magic and are very dexterous, but they are also physically weak.",
       "stats": {
@@ -54062,6 +54050,18 @@ public static class StaticValues
         "dexterity": "Above Average",
         "constitution": "Below Average",
         "charisma": "Average"
+      }
+    },
+    {
+      "name": "Giant",
+      "description": "Giants are the towering brute races of the highlands. They possess immense strength and constitution, making them formidable front-line fighters, but they are slow, clumsy, and lack finesse.",
+      "stats": {
+        "strength": "Above Average",
+        "intelligence": "Average",
+        "wisdom": "Below Average",
+        "dexterity": "Below Average",
+        "constitution": "Above Average",
+        "charisma": "Below Average"
       }
     },
     {
@@ -54077,26 +54077,62 @@ public static class StaticValues
       }
     },
     {
-      "name": "Hobbit",
-      "description": "Hobbits are small and charming creatures. Their small stature allows them to sneak around unnoticed. They have a natural ability to escape from danger, but they lack strength and magical abilities.",
+      "name": "Dwarf",
+      "description": "Dwarves are a strong and hearty race, native to underground tunnels and caverns. They are natural warriors with a strong resistance to poisons.",
       "stats": {
-        "strength": "Below Average",
-        "intelligence": "Below Average",
-        "wisdom": "Average",
-        "dexterity": "Above Average",
-        "constitution": "Average",
-        "charisma": "Above Average"
+        "strength": "Above Average",
+        "intelligence": "Average",
+        "wisdom": "Above Average",
+        "dexterity": "Below Average",
+        "constitution": "Above Average",
+        "charisma": "Below Average"
       }
     },
     {
-      "name": "Half-Orc",
-      "description": "Half-Orcs are a very strong, yet unintelligent race. They are the most powerful warriors in the land, but they lack magical ability and charisma.",
+      "name": "Ogre",
+      "description": "Ogres are massive brute warriors with enormous strength and constitution. They are formidable front-line fighters, though unintelligent and clumsy.",
       "stats": {
         "strength": "Above Average",
         "intelligence": "Below Average",
         "wisdom": "Below Average",
         "dexterity": "Average",
         "constitution": "Above Average",
+        "charisma": "Below Average"
+      }
+    },
+    {
+      "name": "Morloch",
+      "description": "Morlochs are the shadow folk of the deep places. They are cunning and shadowy, but frail and lacking in charisma and constitution.",
+      "stats": {
+        "strength": "Average",
+        "intelligence": "Below Average",
+        "wisdom": "Average",
+        "dexterity": "Average",
+        "constitution": "Below Average",
+        "charisma": "Below Average"
+      }
+    },
+    {
+      "name": "Osiri",
+      "description": "Osiris are the spectral/undead folk, resistant to vitality and elemental harm. They are agile but lack strength, intelligence, and wisdom.",
+      "stats": {
+        "strength": "Average",
+        "intelligence": "Below Average",
+        "wisdom": "Below Average",
+        "dexterity": "Above Average",
+        "constitution": "Average",
+        "charisma": "Below Average"
+      }
+    },
+    {
+      "name": "Troll",
+      "description": "Trolls are massive regenerate-brutes with enormous strength and constitution. They are slow and unintelligent but recover from wounds.",
+      "stats": {
+        "strength": "Average",
+        "intelligence": "Below Average",
+        "wisdom": "Below Average",
+        "dexterity": "Average",
+        "constitution": "Average",
         "charisma": "Below Average"
       }
     }
@@ -62024,10 +62060,10 @@ categories above.)
 ### 2.1 Structured data (`data/*.json`) — enumerable now
 | File | Contents | Count |
 |---|---|---|
-| `gamedata.json` | Races (Elf, Human), Guilds (Nomad, Paladin, Warrior, Villain, Mage, Ninja), GuildMasters (Goch, Tuadar, Ge'nal, Shadowblade) | 2 / 6 / 4 |
+| `gamedata.json` | Races (Human, Elf, Giant, Gnome, Dwarf, Ogre, Morloch, Osiri, Troll), Guilds (Nomad, Paladin, Warrior, Villain, Mage, Ninja), GuildMasters (Nomad, Paladin, Mage, Ninja) | 9 / 6 / 4 |
 | `data/bestiary.json` | monsters by category | **401** monsters, **18** categories |
 | `data/guilds.json` | guilds (+description + `skills_taught`) | **9** |
-| `data/races.json` | races | **6** (Human, Dwarf, Elf, Gnome, Hobbit, Half-Orc) |
+| `data/races.json` | races | **9** (Human, Elf, Giant, Gnome, Dwarf, Ogre, Morloch, Osiri, Troll) |
 | `data/levels.json` | levels + XP formula `xpForLevel(n)=round(30*n^1.2)` | **20** |
 | `data/spells.json` | spells by school (18 keys) | **18** schools |
 | `data/journal.json` | sample log entry (format example, not seed data) | 1 (sample) |

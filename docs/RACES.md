@@ -1,11 +1,8 @@
 # Bloodlines of Dejenol — a unified race design
 
 This document rediscovers the races that are scattered across the codebase and
-wiki into a single, coherent design. **All data sources now agree on the same nine
+wiki into a single, coherent design. **All data sources agree on the same nine
 playable races**: Human, Elf, Giant, Gnome, Dwarf, Ogre, Morloch, Osiri, Troll.
-The legacy `Hobbit` and `Half-Orc` (the old 6-race `races.json`/`races.csv`) have
-been removed, and the four previously-missing races (Giant, Morloch, Osiri,
-Troll) added.
 
 Every value below is canonical from `data/MDATA1_races.csv` (min/max stats,
 alignment, size, bonusPoints, maxAge, expFactor, resistances) and
@@ -48,12 +45,6 @@ race and know what it *does*, not just how it looks.
 | **Osiri** | the spectral/undead folk | Long 325 / 8 | Normal | **Vitality Resistance** — high natural resistances (~90%) | 5/3/3/7/3/10 / 17/18/17/19/18/22 | all (none) | Electric, Mind, Physical, Spell | Good only |
 | **Troll** | the brute trolls | Medium 285 / 9 | Normal | **Regrow** — regeneration; brute/artisan | 6/3/3/6/3/6 / 20/18/18/19/17/20 | all (none) | Poison, Disease, Spell | all (G/N/E) |
 
-### Legacy / original races (removed from the playable roster)
-- **Hobbit** / **Half-Orc** — were in the old 6-race `races.json`/`races.csv`.
-  Not playable in the current build and now removed from all csv/json sources.
-  If reintroduced they map to a "Sneak/Evade" (Hobbit) or "Brute" (Half-Orc)
-  Bloodline.
-
 ## What this redesign changes vs. the current code
 
 - **One source of truth.** `MDATA1_races.csv` + `RaceData.cpp` (canonical) are
@@ -69,8 +60,6 @@ race and know what it *does*, not just how it looks.
 
 ## Open questions / to confirm before coding
 
-- Should the legacy Hobbit/Half-Orc ever be reintroduced as playable Bloodlines,
-  or stay lore-only?
 - Is this wiki page (mirrored by repo `docs/RACES.md`) canonical, or should the
   in-code `RaceData.cpp` remain the single runtime source of truth?
 

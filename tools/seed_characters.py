@@ -78,7 +78,7 @@ CHARS = {
                       spouse="Dara", children=["Elowen", "Fenn"],
                       inv=[RATION]),
     # A dead hero — exercises the Morgue / revive path.
-    "Dara.json": char("Dara", "Hobbit", 3, 0, 36, [9, 11, 13, 10, 14, 16],
+    "Dara.json": char("Dara", "Human", 3, 0, 36, [9, 11, 13, 10, 14, 16],
                       guild="Thieves Guild", glevel=2, gold=75, alive=False,
                       spouse="Cael", children=["Elowen", "Fenn"], inv=[]),
 }

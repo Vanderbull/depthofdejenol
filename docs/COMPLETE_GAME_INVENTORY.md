@@ -83,7 +83,7 @@ categories above.)
 | `gamedata.json` | Races (Elf, Human), Guilds (Nomad, Paladin, Warrior, Villain, Mage, Ninja), GuildMasters (Goch, Tuadar, Ge'nal, Shadowblade) | 2 / 6 / 4 |
 | `data/bestiary.json` | monsters by category | **401** monsters, **18** categories |
 | `data/guilds.json` | guilds (+description + `skills_taught`) | **9** |
-| `data/races.json` | races | **6** (Human, Dwarf, Elf, Gnome, Hobbit, Half-Orc) |
+| `data/races.json` | races | **9** (Human, Elf, Giant, Gnome, Dwarf, Ogre, Morloch, Osiri, Troll) |
 | `data/levels.json` | levels + XP formula `xpForLevel(n)=round(30*n^1.2)` | **20** |
 | `data/spells.json` | spells by school (18 keys) | **18** schools |
 | `data/journal.json` | sample log entry (format example, not seed data) | 1 (sample) |
