@@ -37,6 +37,8 @@ static QStringList tokenizeCommandLine(const QString &line) {
 }
 
 PlaytestConsole::PlaytestConsole(QWidget *parent) : QWidget(parent) {
+    // Always-on-top playtest tool: stay above all game windows/dialogs.
+    setWindowFlags(windowFlags() | Qt::WindowStaysOnTopHint);
     setWindowTitle(tr("Playtest Console"));
     auto *layout = new QVBoxLayout(this);
     m_output = new QPlainTextEdit(this);
@@ -54,6 +56,12 @@ PlaytestConsole::PlaytestConsole(QWidget *parent) : QWidget(parent) {
     connect(m_input, &QLineEdit::returnPressed, this, &PlaytestConsole::onSubmit);
     connect(closeBtn, &QPushButton::clicked, this, &PlaytestConsole::onExit);
     append(tr("Playtest Console (debug build). Type 'help'. Debug-only: use a throwaway/snapshot save."));
+}
+
+void PlaytestConsole::showEvent(QShowEvent *e) {
+    QWidget::showEvent(e);
+    raise();          // bring to front when opened
+    activateWindow(); // take focus
 }
 
 void PlaytestConsole::append(const QString &line) {
