@@ -266,7 +266,13 @@ void theCity::setupUi()
     gridLayout->addWidget(seerButton,          1, 1);
     gridLayout->addWidget(bankButton,          1, 2);
     gridLayout->addWidget(tavernButton,        1, 3);
+#ifdef ENABLE_DEBUG_TOOLS
     gridLayout->addWidget(libraryButton,       2, 0);
+#else
+    // Debug-only: the Library dialog exposes every monster/spell/item, so the
+    // button is hidden and kept out of the grid in release builds.
+    libraryButton->setVisible(false);
+#endif
     gridLayout->addWidget(questBoardButton,    2, 1);
     gridLayout->addWidget(questChainButton,    3, 3);
     gridLayout->addWidget(characterSheetButton,2, 2);
@@ -301,7 +307,9 @@ void theCity::setupUi()
     connect(confinementButton,    &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(bankButton,           &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(tavernButton,         &QToolButton::clicked, this, &theCity::handleLocationClick);
+#ifdef ENABLE_DEBUG_TOOLS
     connect(libraryButton,        &QToolButton::clicked, this, &theCity::handleLocationClick);
+#endif
     connect(questBoardButton,     &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(questChainButton,     &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(characterSheetButton, &QToolButton::clicked, this, &theCity::handleLocationClick);
