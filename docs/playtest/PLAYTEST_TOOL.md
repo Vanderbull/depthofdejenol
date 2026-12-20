@@ -93,6 +93,28 @@ console harness was removed per the playtester workflow).
 Snapshots capture accepted kill quests (with kill counts) and fetch quests
 (fetched/pending); `snap load` resets and re-applies them.
 
+## Guild Encyclopedia (Section 4) — city button
+
+The persistent Guild Encyclopedia (a `GuildLibraryDialog`, tabs **Creatures** /
+**Items**) is reached from the city grid via the new **Guild Encyclopedia** button
+(`encyclopediaButton` in `theCity.cpp`, wired through `handleLocationClick`). It
+reads the **persistent Library** (`Library`, global-save backed — not a parallel
+model):
+
+- **Creatures tab**: discovered creatures; stats masked as `???` until the kill
+  count unlocks them (tier 0 = seen → stats locked, tier 1 = stats, tier 2 =
+  full incl. weaknesses/resistances/drops). Tiers from `recordCreatureSeen` /
+  `recordCreatureKilled` (stats @1, full @5).
+- **Items tab**: discovered items, filterable by category. Unidentified items show
+  **no stats** (leak-proof) and are tagged `Unidentified`; identifying (Store or
+  magic) reveals the real stats from the item database. Tiers from
+  `recordItemSeen` / `recordItemIdentified`.
+
+Tiers are monotonic and the library leaks no hidden stats (statics are only
+written by the real encounter/loot/identify hooks). The offscreen smoke harness
+that once validated this dialog was removed per the no-headless rule — the dialog
+is exercised in-game via the city button.
+
 Inventory and teleport are now wired to the real systems: `inventory give`
 appends a `HeldItem` (name/ID/charges resolved via `ItemDatabase`) through
 `gameStateManager::addItemToCharacterByName`; `inventory remove` scans the
