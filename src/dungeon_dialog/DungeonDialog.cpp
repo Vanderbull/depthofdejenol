@@ -297,7 +297,7 @@ void DungeonDialog::logMessage(const QString& message)
 void DungeonDialog::updateGoldLabel()
 {
     // Party gold is the single source of truth for on-hand gold.
-    int partyGold = gameStateManager::instance()->getPartyGold();
+    int partyGold = gameStateManager::instance()->getGold();
     if (m_goldLabel) {
         m_goldLabel->setText(QString("You have a total of **%1 Gold**.").arg(partyGold));
     }
@@ -1003,7 +1003,7 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
         initialX = MAP_SIZE / 2;
         initialY = MAP_SIZE / 2;
         // Initialize party gold to 1500 for a new game
-        gameStateManager::instance()->addPartyGold(1500);
+        gameStateManager::instance()->addGold(1500);
         // Start play-time tracking for this run.
         gameStateManager::instance()->startPlayTime();
         // Save initial defaults to GameState
@@ -2526,13 +2526,13 @@ void DungeonDialog::handleVictory()
 
     // Award rewards
     gsm->addExperienceToParty(xp);
-    gsm->addPartyGold(gold);
+    gsm->addGold(gold);
 
     // 6.4c: return gold stolen by thieves during the fight, on top of payout.
     if (m_combatState) {
         const int stolen = m_combatState->stolenGold();
         if (stolen > 0) {
-            gsm->addPartyGold(stolen);
+            gsm->addGold(stolen);
             logMessage(QString("<font color='gold'>💰 Stolen gold returned: +%1 (thieves defeated).</font>").arg(stolen));
             m_combatState->resetStolenGold();
         }
@@ -2564,7 +2564,7 @@ void DungeonDialog::handleVictory()
 
     // Loot is handed out via a post-combat treasure chest on the defeat tile
     // (6.4a) instead of being dumped directly into inventory. Gold was already
-    // paid out above (addPartyGold). The chest is opened later via the existing
+    // paid out above (addGold). The chest is opened later via the existing
     // Chest/Open flow and awards its contents unidentified.
     const QPair<int, int> lootPos = { gsm->getGameValue("DungeonX").toInt(),
                                      gsm->getGameValue("DungeonY").toInt() };
@@ -2636,7 +2636,7 @@ void DungeonDialog::handleVictory()
         GameRecord rec;
         rec.heroName = gsm->getPartyMembers().isEmpty() ? "Unknown" : gsm->getPartyMembers()[0].name;
         rec.highestLevel = gsm->getPartyMembers().isEmpty() ? 1 : gsm->getPartyMembers()[0].level;
-        rec.mostGold = gsm->getPartyGold();
+        rec.mostGold = gsm->getGold();
         rec.deepestFloor = level;
         // Record actual play time for the Hall of Records. This was
         // previously hardcoded to 0, which made the fastest-completion
@@ -3727,7 +3727,7 @@ void DungeonDialog::processTreasureOpening()
         if (treasure.contains("Gold")) {
             // Existing Gold logic...
             quint64 foundGold = QRandomGenerator::global()->bounded(500, 5000);
-            gsm->addPartyGold(static_cast<int>(foundGold));
+            gsm->addGold(static_cast<int>(foundGold));
             logMessage(QString("You gain %L1 Gold.").arg(foundGold));
         } else {
             // Add item to character inventory
@@ -3772,7 +3772,7 @@ void DungeonDialog::applyChestTrapEffect(const QPair<int, int>& pos, const QStri
         logMessage("<font color='magenta'>A blinding flash erupts from the chest — you are all Blinded!</font>");
     } else if (trapType == "Fate") {
         const int lost = rng.bounded(50, 500);
-        const int before = gsm->getPartyGold();
+        const int before = gsm->getGold();
         const int after = qMax(0, before - lost);
         gsm->setGold(after);
         logMessage(QString("<font color='magenta'>Fate strikes: the chest drains %1 gold (now %2).</font>").arg(lost).arg(after));

@@ -79,7 +79,7 @@ void ConfinementAndHoldingDialog::populateStockList()
 
 void ConfinementAndHoldingDialog::updateGoldLabel()
 {
-    goldLabel->setText(QStringLiteral("Party Gold: %1").arg(gameStateManager::instance()->getPartyGold()));
+    goldLabel->setText(QStringLiteral("Party Gold: %1").arg(gameStateManager::instance()->getGold()));
 }
 
 void ConfinementAndHoldingDialog::connectSignalsAndSlots()
@@ -498,7 +498,7 @@ void ConfinementAndHoldingDialog::buyCompanion()
 
     gameStateManager* gsm = gameStateManager::instance();
     const int cost = monsterBuyCost(name);
-    if (!gsm->spendPartyGold(cost)) {
+    if (!gsm->spendGold(cost)) {
         QMessageBox::warning(this, "Not enough gold",
             QStringLiteral("You need %1 gold to buy %2.").arg(cost).arg(name));
         return;

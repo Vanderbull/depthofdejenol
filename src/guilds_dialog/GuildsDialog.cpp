@@ -202,7 +202,7 @@ void GuildsDialog::on_makeLevelButton_clicked()
     // Leveling costs gold via GoldSinks. The cost scales with the guild level.
     int currentLevel = c.guildLevel(guildName);
     int cost = GoldSinks::guildLevelCost(guildName, currentLevel);
-    int partyGold = gsm->getPartyGold();
+    int partyGold = gsm->getGold();
 
     if (partyGold < cost) {
         gsm->logGuildAction(QString("Attempted to make a guild level in the %1, but lacked gold.")
@@ -213,7 +213,7 @@ void GuildsDialog::on_makeLevelButton_clicked()
         return;
     }
 
-    gsm->spendPartyGold(cost);
+    gsm->spendGold(cost);
     int newLevel = c.incrementGuildLevel(guildName);
 
     gsm->logGuildAction(QString("Advanced to level %1 in the %2 (cost %3 gold).")
@@ -548,7 +548,7 @@ void GuildsDialog::on_completeQuestButton_clicked()
     for (const GuildQuest& q : guildQuests(guildName)) {
         if (q.id == questId) { rewardGold = q.rewardGold; rewardXp = q.rewardXp; rewardSpell = q.rewardSpell; break; }
     }
-    gameStateManager::instance()->addPartyGold(rewardGold);
+    gameStateManager::instance()->addGold(rewardGold);
     c.addExperience(rewardXp);
     gameStateManager::instance()->logGuildAction(QString("Completed guild quest '%1' in the %2 (reward %3 gold, %4 xp).")
         .arg(item->text()).arg(guildName).arg(rewardGold).arg(rewardXp));

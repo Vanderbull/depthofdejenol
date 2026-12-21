@@ -94,7 +94,7 @@ void TavernDialog::setupUi() {
 
 void TavernDialog::refreshStatus() {
     auto *gsm = gameStateManager::instance();
-    int partyGold = gsm->getPartyGold();
+    int partyGold = gsm->getGold();
     m_goldLabel->setText(tr("Party Gold: %1").arg(partyGold));
 
     // Show first living member's HP/mana as representative
@@ -130,13 +130,13 @@ void TavernDialog::onRestClicked() {
     for (const auto& c : members) if (c.isAlive) livingCount++;
 
     int cost = restCost(hours, livingCount);
-    if (cost > gsm->getPartyGold()) {
+    if (cost > gsm->getGold()) {
         QMessageBox::warning(this, tr("Not Enough Gold"),
                              tr("Resting %1 hours costs %2 gold.").arg(hours).arg(cost));
         return;
     }
 
-    if (!gsm->spendPartyGold(cost)) {
+    if (!gsm->spendGold(cost)) {
         QMessageBox::warning(this, tr("Error"), tr("Failed to spend gold."));
         return;
     }
@@ -169,13 +169,13 @@ void TavernDialog::onCureClicked() {
 
     int cost = cureCost(curePoison, cureBlind);
 
-    if (cost > gsm->getPartyGold()) {
+    if (cost > gsm->getGold()) {
         QMessageBox::warning(this, tr("Not Enough Gold"),
                              tr("Curing costs %1 gold.").arg(cost));
         return;
     }
 
-    if (!gsm->spendPartyGold(cost)) {
+    if (!gsm->spendGold(cost)) {
         QMessageBox::warning(this, tr("Error"), tr("Failed to spend gold."));
         return;
     }

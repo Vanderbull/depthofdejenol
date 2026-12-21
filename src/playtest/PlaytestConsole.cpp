@@ -321,7 +321,7 @@ void PlaytestConsole::bugExport(const QString &name) {
     if (!f.open(QIODevice::WriteOnly | QIODevice::Text)) { append(tr("bug export failed: ") + path); return; }
     QTextStream out(&f);
     out << "Playtest bug export\n";
-    out << "Party gold: " << gameStateManager::instance()->getPartyGold() << "\n";
+    out << "Party gold: " << gameStateManager::instance()->getGold() << "\n";
     out << "Accepted quests:\n";
     for (const QString &id : QuestBoardDialog::acceptedQuests()) {
         const BoardQuest q = QuestBoardDialog::questById(id);

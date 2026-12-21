@@ -170,68 +170,18 @@ void GeneralStore::updateFrame()
     // Debug log to trace frame-by-frame updates
     Character current = gameStateManager::instance()->getCurrentCharacter();
     Q_UNUSED(current);
-//    int sharedGold = gameStateManager::instance()->getPartyGold();
-
-//    qDebug() << "[GeneralStore::updateFrame] Frame tick | Active Char:" 
-//             << (current.name.isEmpty() ? "Hero" : current.name)
-//             << "| Gold:" << current.gold 
-//             << "| Party Gold:" << sharedGold;
 }
 
 void GeneralStore::updateCharacterHeader()
 {
     Character current = gameStateManager::instance()->getCurrentCharacter();
-    // Check party gold or single character gold dynamically
-    int sharedGold = gameStateManager::instance()->getPartyGold();
+    // Show the active character's per-character on-hand gold and bank gold
+    long long bankGold = static_cast<long long>(gameStateManager::instance()->getBankGold(gameStateManager::instance()->getActiveCharacterIndex()));
+    m_goldLabel->setText(QString("Gold: %1 GP (Bank: %2 GP)")
+                             .arg(gameStateManager::instance()->getGold())
+                             .arg(bankGold));
 
-    QVariantList gameStateList = gameStateManager::instance()->getGameStates();
-    for (int i = 0; i < gameStateList.size(); ++i) {
-        QVariantMap record = gameStateList.at(i).toMap();
-        qDebug() << "--- Record #" << i << "---";
-
-        for (auto it = record.constBegin(); it != record.constEnd(); ++it) {
-            QString key = it.key();
-            QVariant val = it.value();
-
-            // Check if value is a nested list (e.g., PartyHP)
-            if (val.userType() == QMetaType::QVariantList) {
-                qDebug() << key << "(List):";
-                QVariantList subList = val.toList();
-                for (int j = 0; j < subList.size(); ++j) {
-                    qDebug() << "  [" << j << "]:" << subList.at(j);
-                }
-            }
-            // Check if value is a nested map (e.g., Party)
-            else if (val.userType() == QMetaType::QVariantMap) {
-                qDebug() << key << "(Map):";
-                QVariantMap subMap = val.toMap();
-                for (auto subIt = subMap.constBegin(); subIt != subMap.constEnd(); ++subIt) {
-                    qDebug() << "  " << subIt.key() << ":" << subIt.value();
-                }
-            }
-            // Standard scalar values
-            else {
-                qDebug() << key << ":" << val;
-            }
-        }
-    }
-
-    if (!gameStateList.isEmpty()) {
-        QVariantMap record = gameStateList.first().toMap();
-        // Step 1: Get the "Party" Map
-        QVariantMap partyMap = record.value("Party").toMap();
-        // Step 2: Get the "Members" List from the Party Map
-        QVariantList membersList = partyMap.value("Members").toList();
-        // Step 3: Access a specific member (e.g., index 0) and get their Map
-        if (!membersList.isEmpty()) {
-            QVariantMap memberMap = membersList.at(0).toMap();
-            // Step 4: Call the specific key ("Age")
-            int age = memberMap.value("Age").toInt();
-            qDebug() << "Member 0 Age:" << age;
-        }
-    }
-
-    // Read the age defensively: the party list can be empty (a fresh store
+        // Read the age defensively: the party list can be empty (a fresh store
     // opened with no party, or a test), and .first()/.at(0) on an empty list is
     // undefined behaviour — this crashed the store.
     int age = 0;
@@ -250,12 +200,6 @@ void GeneralStore::updateCharacterHeader()
                                  .arg(current.name.isEmpty() ? "Hero" : current.name)
                                  .arg(current.race)
                                  .arg(current.level));
-    // Show character individual gold, shared party gold, and bank gold
-    long long bankGold = gameStateManager::instance()->getGameValue("BankedGold").toLongLong();
-    m_goldLabel->setText(QString("Gold: %1 GP (Party: %2 GP, Bank: %3 GP)")
-                             .arg(gameStateManager::instance()->getPartyGold())
-                             .arg(sharedGold)
-                             .arg(bankGold));
 }
 void GeneralStore::loadItemsFromCsv(const QString& filePath)
 {
@@ -503,10 +447,10 @@ void GeneralStore::buySelectedItem()
     QString itemName = item["name"].toString();
 
     // All purchases use party gold exclusively
-    if (!gameStateManager::instance()->spendPartyGold(cost)) {
+    if (!gameStateManager::instance()->spendGold(cost)) {
         QMessageBox::warning(this, "Insufficient Gold",
             QString("You do not have enough gold to purchase this item. Cost: %1 GP, Party gold: %2 GP.")
-                .arg(cost).arg(gameStateManager::instance()->getPartyGold()));
+                .arg(cost).arg(gameStateManager::instance()->getGold()));
         return;
     }
 
@@ -562,17 +506,17 @@ void GeneralStore::identifySelectedItem()
     // 3. Gold Verification (e.g., standard fee of 50 GP)
     const qulonglong identifyFee = GoldSinks::identificationCost();
 
-    if (gameStateManager::instance()->getPartyGold() < static_cast<int>(identifyFee)) {
+    if (gameStateManager::instance()->getGold() < static_cast<int>(identifyFee)) {
         // Handle insufficient gold
         QMessageBox::warning(this, "Insufficient Gold", 
                              QString("You need %1 GP to identify an item. You only have %2 GP.")
                              .arg(identifyFee)
-                             .arg(gameStateManager::instance()->getPartyGold()));
+                             .arg(gameStateManager::instance()->getGold()));
         return;
     }
 
     // Deduct from party gold (single source of truth)
-    gameStateManager::instance()->spendPartyGold(static_cast<int>(identifyFee));
+    gameStateManager::instance()->spendGold(static_cast<int>(identifyFee));
 
     // 4. Resolve the true item identity
     QVariantMap itemStats = gameStateManager::instance()->getItemStats(rawItemName);
@@ -627,17 +571,17 @@ void GeneralStore::uncurseSelectedItem()
     // 3. Gold Verification (standard uncurse fee via GoldSinks)
     const qulonglong uncurseFee = GoldSinks::uncurseCost();
 
-    if (gameStateManager::instance()->getPartyGold() < static_cast<int>(uncurseFee)) {
+    if (gameStateManager::instance()->getGold() < static_cast<int>(uncurseFee)) {
         // Handle insufficient gold
         QMessageBox::warning(this, "Insufficient Gold", 
                              QString("The uncurse ritual costs %1 GP. You only have %2 GP.")
                              .arg(uncurseFee)
-                             .arg(gameStateManager::instance()->getPartyGold()));
+                             .arg(gameStateManager::instance()->getGold()));
         return;
     }
 
     // Deduct uncurse fee from party gold (single source of truth)
-    gameStateManager::instance()->spendPartyGold(static_cast<int>(uncurseFee));
+    gameStateManager::instance()->spendGold(static_cast<int>(uncurseFee));
 
     // 4. Resolve uncursed item name
     // Check if itemStats defines a clean name, otherwise strip "Cursed " prefix
@@ -732,13 +676,13 @@ void GeneralStore::combineSelectedItems()
     }
     // Rule: costs a small gold fee (like Identify/Uncurse), from party gold.
     const int fee = GoldSinks::combineCost();
-    if (gameStateManager::instance()->getPartyGold() < fee) {
+    if (gameStateManager::instance()->getGold() < fee) {
         QMessageBox::warning(this, "Insufficient Gold",
             QString("You need %1 GP to combine items. You only have %2 GP.")
-                .arg(fee).arg(gameStateManager::instance()->getPartyGold()));
+                .arg(fee).arg(gameStateManager::instance()->getGold()));
         return;
     }
-    gameStateManager::instance()->spendPartyGold(fee);
+    gameStateManager::instance()->spendGold(fee);
 
     // Merge: one item with the summed charges (same id/alignment/identified/name).
     HeldItem merged = a;

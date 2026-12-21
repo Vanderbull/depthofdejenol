@@ -50,8 +50,8 @@ public:
         if (ev->type() == QEvent::KeyPress) {
             const auto *ke = static_cast<QKeyEvent *>(ev);
             if (ke->modifiers() == (Qt::CTRL | Qt::SHIFT) && ke->key() == Qt::Key_G) {
-                gameStateManager::instance()->addPartyGold(10000);
-                const int gold = gameStateManager::instance()->getPartyGold();
+                gameStateManager::instance()->addGold(10000);
+                const int gold = gameStateManager::instance()->getGold();
                 qInfo().noquote() << "[debug] +10000 gold ->" << gold;
                 // Anchor the feedback to the window you're in (not a free
                 // top-level), so dismissing it returns to that window instead

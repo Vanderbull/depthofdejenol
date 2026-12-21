@@ -82,6 +82,7 @@ QVariantMap Character::toMap() const {
     map["HP"]           = hp;
     map["MaxHP"]        = maxHp;
     map["Gold"]         = gold;
+    map["BankGold"]     = QVariant::fromValue(M579B);
     map["Strength"]     = strength;
     map["Intelligence"] = intelligence;
     map["Wisdom"]       = wisdom;
@@ -192,6 +193,7 @@ void Character::loadFromMap(const QVariantMap &map) {
     hp           = map.value("HP").toInt();
     maxHp        = map.value("MaxHP").toInt();
     gold         = map.value("Gold").toInt();
+    M579B        = map.value("BankGold").toLongLong();
     
     strength     = map.value("Strength").toInt();
     intelligence = map.value("Intelligence").toInt();
@@ -935,7 +937,6 @@ QVariantMap Party::toMap() const {
         charList.append(members.at(i).toMap());
     }
     map["Members"] = charList;
-    map["SharedGold"] = sharedGold;
     map["PLUTTEN"] = "PLUTTEN";
     return map;
 }
@@ -946,7 +947,6 @@ void Party::loadFromMap(const QVariantMap &map) {
     // party doubles in size each time.
     members.clear();
 
-    sharedGold = map.value("SharedGold", 0).toInt();
     QVariantList charList = map.value("Members").toList();
 
     for (int i = 0; i < charList.size(); ++i) {

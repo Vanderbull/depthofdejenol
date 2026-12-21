@@ -45,7 +45,7 @@ void CharacterDialog::updateGameStateValue(const QString& key, const QVariant& v
     // CurrentCharacterGold / PlayerGold keys are synced by refreshUI().
     if ((key == "CurrentCharacterGold" || key == "PlayerGold" || key == "party_data") && m_goldValueLabel)
     {
-        int partyGold = gameStateManager::instance()->getPartyGold();
+        int partyGold = gameStateManager::instance()->getGold();
         m_goldValueLabel->setText(QLocale().toString(partyGold));
     }
 }
@@ -101,7 +101,7 @@ void CharacterDialog::setupUi()
     goldLayout->addStretch();
     // Create and store the gold label pointer in the member variable
     m_goldValueLabel = new QLabel(QLocale().toString(
-                                    gameStateManager::instance()->getPartyGold()
+                                    gameStateManager::instance()->getGold()
                                   ));
     goldLayout->addWidget(m_goldValueLabel);
     statsLayout->addLayout(goldLayout);

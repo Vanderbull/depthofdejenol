@@ -133,7 +133,7 @@ bool QuestBoardDialog::turnIn(const QString& id, int& goldOut, int& xpOut) {
     xpOut = q.rewardXp;
 
     auto *gsm = gameStateManager::instance();
-    gsm->addPartyGold(goldOut);
+    gsm->addGold(goldOut);
 
     // Award XP to all living members.
     auto& members = gsm->getPartyMembers();

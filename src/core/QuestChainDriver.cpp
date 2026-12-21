@@ -92,7 +92,7 @@ QuestChainDriver::AdvanceResult QuestChainDriver::advance() {
                 QString key = QString("QuestRewardGiven_%1").arg(step.id);
                 if (!gsm->getGameValue(key).toBool()) {
                     // Base rewards
-                    if (step.rewardGold > 0) gsm->addPartyGold(step.rewardGold);
+                    if (step.rewardGold > 0) gsm->addGold(step.rewardGold);
                     if (step.rewardXp > 0) gsm->addExperienceToParty(step.rewardXp);
 
                     // Skill-based bonus rewards (slice 6.1i)
@@ -113,7 +113,7 @@ QuestChainDriver::AdvanceResult QuestChainDriver::advance() {
                     // Apply skill bonus if the player has enough skill
                     if (skillLevel >= step.minSkillLevel && step.skillBonusGold > 0) {
                         int bonus = step.skillBonusGold * ((skillLevel - step.minSkillLevel) / step.skillBonusDivisor + 1);
-                        gsm->addPartyGold(bonus);
+                        gsm->addGold(bonus);
                         JournalDialog::addEntry(QStringLiteral("Quest"),
                             QStringLiteral("Skill bonus: +%1 gold for %2 (skill level %3)")
                                 .arg(bonus).arg(step.skillId).arg(skillLevel));

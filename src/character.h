@@ -392,7 +392,6 @@ struct Character {
 
 struct Party {
     QList<Character> members;
-    int sharedGold = 0;
 
     QVariantMap toMap() const;
     void loadFromMap(const QVariantMap& map);

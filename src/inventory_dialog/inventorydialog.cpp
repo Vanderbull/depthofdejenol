@@ -300,7 +300,7 @@ void InventoryDialog::onIdentifyButtonClicked()
 
     // Identification cost: 10 GP per item.
     const int identifyCost = 10;
-    int partyGold = gameStateManager::instance()->getPartyGold();
+    int partyGold = gameStateManager::instance()->getGold();
     if (partyGold < identifyCost) {
         QMessageBox::warning(this, "Cannot Identify",
             QString("Identifying an item costs %1 gold, but the party only has %2.")
@@ -308,7 +308,7 @@ void InventoryDialog::onIdentifyButtonClicked()
         return;
     }
 
-    gameStateManager::instance()->spendPartyGold(identifyCost);
+    gameStateManager::instance()->spendGold(identifyCost);
     item.identified = true;
 
     QMessageBox::information(this, "Identify",

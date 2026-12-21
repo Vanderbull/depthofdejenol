@@ -97,10 +97,10 @@ void gameStateManager::refreshUI() {
     QVariantMap partyData = m_partyManager->getPartyAsMap();
     m_gameStateData["Party"] = partyData;
 
-    // --- Gold sync: keep CurrentCharacterGold/PlayerGold in sync with party gold
-    // for backward compatibility with UI elements that still bind to these keys.
-    // All new transactions go through Party::sharedGold exclusively.
-    int partyGold = m_partyManager->currentParty().sharedGold;
+    // --- Gold sync: keep CurrentCharacterGold/PlayerGold in sync with the active
+    // character's per-character gold for backward compatibility with UI elements
+    // that still bind to these keys. Per-character gold is the single source of truth.
+    int partyGold = getGold(getActiveCharacterIndex());
     m_gameStateData["CurrentCharacterGold"] = QVariant::fromValue(static_cast<qulonglong>(partyGold));
     m_gameStateData["PlayerGold"]        = QVariant::fromValue(static_cast<quint64>(partyGold));
     // --- Bank gold sync: ensure BankedGold key exists, and emit change signals
@@ -267,7 +267,7 @@ bool gameStateManager::renewCompanionBind(const QString& name, int cost)
 {
     if (name.isEmpty() || cost <= 0)
         return false;
-    if (!spendPartyGold(cost))
+    if (!spendGold(cost))
         return false;
     QVariantMap raw = m_gameStateData.value("CompanionBindLevels").toMap();
     raw[name] = 100;
@@ -870,14 +870,12 @@ void gameStateManager::addItemToCharacter(int characterIndex, const QString& ite
 
 void gameStateManager::updateCharacterGold(int characterIndex, qulonglong amount, bool add) {
     Q_UNUSED(characterIndex);
-    // Redirect to party gold — per-character gold is deprecated.
+    // Redirect to the active character's per-character gold (shared party gold removed).
+    int active = getActiveCharacterIndex();
     if (add) {
-        m_partyManager->currentParty().sharedGold = qMax(0,
-            m_partyManager->currentParty().sharedGold + static_cast<int>(amount));
+        addGold(static_cast<int>(amount), active);
     } else {
-        int current = m_partyManager->currentParty().sharedGold;
-        m_partyManager->currentParty().sharedGold = (amount > static_cast<qulonglong>(current))
-            ? 0 : current - static_cast<int>(amount);
+        addGold(-static_cast<int>(amount), active);
     }
     refreshUI();
 }
@@ -2505,6 +2503,22 @@ bool gameStateManager::loadFullGameState(const QString& saveName) {
     // unpackStateAfterLoading() restores the Party from m_gameStateData; doing
     // it here as well would load the party twice.
     unpackStateAfterLoading();
+
+    // Migrate legacy shared bank gold ("BankedGold") into the active character's
+    // per-character vault (M579B) for saves written before per-character bank
+    // gold existed. Only when the vault is empty and legacy gold is present, so
+    // fresh saves (which use M579B) are never touched.
+    {
+        const int64_t legacyBank = m_gameStateData.value("BankedGold").toLongLong();
+        const int active = getActiveCharacterIndex();
+        auto& members = m_partyManager->currentParty().members;
+        if (active >= 0 && active < members.size() && members[active].M579B == 0 && legacyBank > 0) {
+            members[active].M579B = legacyBank;
+            m_gameStateData.remove("BankedGold");
+            qInfo() << "Migrated legacy bank gold" << legacyBank
+                    << "to active character" << active << "per-char vault";
+        }
+    }
     return true;
 }
 
@@ -2549,7 +2563,7 @@ void gameStateManager::packStateForSaving() {
 // Distributes data from the master map back into live objects after a load
 void gameStateManager::unpackStateAfterLoading() {
     // 1. Restore the Party into the single runtime source of truth.
-    //    Everything else (getCurrentCharacter, getPartyGold, getPC, ...) reads
+    //    Everything else (getCurrentCharacter, getPC, ...) reads
     //    through PartyManager, so this is the only copy that needs updating.
     if (m_gameStateData.contains("Party")) {
         QVariantMap partyMap = m_gameStateData["Party"].toMap();
@@ -2601,43 +2615,79 @@ QString gameStateManager::getCraftingRecipeResult(const QString& item1, const QS
 // --- Global Gold Implementation ---
 
 int gameStateManager::getGold(int characterIndex) const {
-    Q_UNUSED(characterIndex);
-    // Redirect to party gold — per-character gold is deprecated.
-    return m_partyManager->currentParty().sharedGold;
+    auto& members = m_partyManager->currentParty().members;
+    if (characterIndex >= 0 && characterIndex < members.size())
+        return members[characterIndex].gold;            // per-character on-hand gold
+    return members[getActiveCharacterIndex()].gold;   // default/active fallback (per-character)
 }
-
 void gameStateManager::setGold(int amount, int characterIndex) {
-    Q_UNUSED(characterIndex);
-    // Redirect to party gold — per-character gold is deprecated.
-    m_partyManager->currentParty().sharedGold = qMax(0, amount);
+    auto& members = m_partyManager->currentParty().members;
+    if (characterIndex >= 0 && characterIndex < members.size()) {
+        members[characterIndex].gold = qMax(0, amount);  // per-character on-hand gold
+        refreshUI();
+        return;
+    }
+    members[getActiveCharacterIndex()].gold = qMax(0, amount);  // fallback (per-character)
     refreshUI();
 }
-
 void gameStateManager::addGold(int amount, int characterIndex) {
-    Q_UNUSED(characterIndex);
-    // Redirect to party gold — per-character gold is deprecated.
-    m_partyManager->currentParty().sharedGold = qMax(0, m_partyManager->currentParty().sharedGold + amount);
+    auto& members = m_partyManager->currentParty().members;
+    if (characterIndex >= 0 && characterIndex < members.size()) {
+        members[characterIndex].gold = qMax(0, members[characterIndex].gold + amount);  // per-character on-hand
+        refreshUI();
+        return;
+    }
+    int active = getActiveCharacterIndex();
+    members[active].gold = qMax(0, members[active].gold + amount);  // fallback (per-character)
     refreshUI();
 }
 
-int gameStateManager::getPartyGold() const {
-    return m_partyManager->currentParty().sharedGold;
+int64_t gameStateManager::getBankGold(int characterIndex) const {
+    auto& members = m_partyManager->currentParty().members;
+    if (characterIndex >= 0 && characterIndex < members.size())
+        return members[characterIndex].M579B;            // per-character bank gold
+    return members[getActiveCharacterIndex()].M579B;  // shared fallback (per-character bank gold)
 }
-
-void gameStateManager::addPartyGold(int amount) {
-    m_partyManager->currentParty().sharedGold = qMax(0, m_partyManager->currentParty().sharedGold + amount);
+void gameStateManager::setBankGold(int64_t amount, int characterIndex) {
+    auto& members = m_partyManager->currentParty().members;
+    if (characterIndex >= 0 && characterIndex < members.size()) {
+        members[characterIndex].M579B = qMax<int64_t>(0, amount);  // per-character bank gold
+        refreshUI();
+        return;
+    }
+    m_gameStateData["BankedGold"] = QVariant::fromValue(qMax<int64_t>(0, amount));  // fallback (unchanged)
+    refreshUI();
+}
+void gameStateManager::addBankGold(int64_t amount, int characterIndex) {
+    auto& members = m_partyManager->currentParty().members;
+    if (characterIndex >= 0 && characterIndex < members.size()) {
+        members[characterIndex].M579B = qMax<int64_t>(0, members[characterIndex].M579B + amount);
+        refreshUI();
+        return;
+    }
+    int64_t banked = m_gameStateData.value("BankedGold").toLongLong();
+    m_gameStateData["BankedGold"] = QVariant::fromValue(qMax<int64_t>(0, banked + amount));
     refreshUI();
 }
 
-bool gameStateManager::spendPartyGold(int amount) {
+int gameStateManager::getActiveCharacterIndex() const {
+    auto& members = m_partyManager->currentParty().members;
+    int idx = m_currentCharacterIndex;
+    if (idx < 0 || idx >= members.size())
+        idx = m_gameStateData.value("ActiveCharacterIndex").toInt();
+    if (idx < 0 || idx >= members.size()) idx = 0;
+    return idx;
+}
+bool gameStateManager::spendGold(int amount, int characterIndex) {
+    auto& members = m_partyManager->currentParty().members;
+    int idx = (characterIndex >= 0 && characterIndex < members.size()) ? characterIndex : getActiveCharacterIndex();
     if (amount <= 0) return true;
-    int current = m_partyManager->currentParty().sharedGold;
-    if (current >= amount) {
-        m_partyManager->currentParty().sharedGold -= amount;
+    if (members[idx].gold >= amount) {
+        members[idx].gold -= amount;
         refreshUI();
         return true;
     }
-    return false; // Not enough gold
+    return false;  // not enough gold
 }
 
 // v4.0.0 slice 4.1: New Game Plus — keep the party, reset the world.

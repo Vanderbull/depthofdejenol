@@ -36,7 +36,7 @@ PlaytestOverlay::PlaytestOverlay(QWidget *parent) : QWidget(parent) {
 void PlaytestOverlay::refresh() {
     if (!m_label) return;
     auto *gsm = gameStateManager::instance();
-    QString html = QString("<b>Playtest</b> &nbsp;gold: %1<br>").arg(gsm->getPartyGold());
+    QString html = QString("<b>Playtest</b> &nbsp;gold: %1<br>").arg(gsm->getGold());
     const auto acc = QuestBoardDialog::acceptedQuests();
     html += QString("Accepted: %1<br>").arg(acc.size());
     for (const QString &id : acc) {

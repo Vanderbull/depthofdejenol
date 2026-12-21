@@ -150,7 +150,7 @@ void MorgueDialog::onActionClicked()
                                           .arg(currentInfo.dungeonY);
         int cost = calculateRescueCost(currentInfo.dungeonLevel);
         if (!currentInfo.inCity) cost += 500;
-        if (gsm->getPartyGold() < cost) {
+        if (gsm->getGold() < cost) {
             QMessageBox::warning(this, tr("Funds"), tr("Rescue requires %1 gold.").arg(cost));
             return;
         }
@@ -160,7 +160,7 @@ void MorgueDialog::onActionClicked()
             : tr("Hire an NPC rescuer and dispatch to %1 to retrieve %2 and gear? Cost %3 gold.")
                   .arg(location).arg(nameOnly).arg(cost);
         if (QMessageBox::Yes == QMessageBox::question(this, tr("Hire"), prompt)) {
-            gsm->spendPartyGold(cost);
+            gsm->spendGold(cost);
             if (moveBodyToCityInFile(selected)) {
                 QMessageBox::information(this, tr("Success"),
                     tr("NPC rescuer retrieved %1 and gear from %2; body is at the city gates (still dead).")
@@ -190,10 +190,10 @@ void MorgueDialog::onActionClicked()
         }
         int level = gsm->getPC().at(0).level;
         int raiseFee = raiseCost(level, true);  // in-city rate
-        if (gsm->getPartyGold() < raiseFee) {
+        if (gsm->getGold() < raiseFee) {
             QMessageBox::warning(this, tr("Funds"),
                 tr("Raising %1 costs %2 gold (you have %3).")
-                    .arg(selected).arg(raiseFee).arg(gsm->getPartyGold()));
+                    .arg(selected).arg(raiseFee).arg(gsm->getGold()));
             return;
         }
         if (QMessageBox::Yes != QMessageBox::question(this, tr("Raise"),
@@ -201,7 +201,7 @@ void MorgueDialog::onActionClicked()
                     .arg(raiseFee).arg(selected))) {
             return;
         }
-        gsm->spendPartyGold(raiseFee);
+        gsm->spendGold(raiseFee);
         QString nameOnly = selected;
         if (nameOnly.endsWith(".json")) nameOnly.chop(5);
         if (gsm->resurrectCharacterToParty(nameOnly)) {

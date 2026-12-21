@@ -25,12 +25,12 @@ void loadStyleSheet(QWidget* widget, const QString& sheetName)
 bool SeerDialog::paySeer(int cost)
 {
     gameStateManager* gsm = gameStateManager::instance();
-    if (gsm->getPartyGold() < cost) {
+    if (gsm->getGold() < cost) {
         QMessageBox::warning(this, "Seer",
             QString("You need %1 gold for this divination.").arg(cost));
         return false;
     }
-    gsm->spendPartyGold(cost);
+    gsm->spendGold(cost);
     return true;
 }
 
@@ -38,7 +38,7 @@ bool SeerDialog::paySeer(int cost)
 void SeerDialog::refreshGoldLabel()
 {
     if (!goldLabel) return;
-    goldLabel->setText(QString("Party Gold: %1").arg(gameStateManager::instance()->getPartyGold()));
+    goldLabel->setText(QString("Party Gold: %1").arg(gameStateManager::instance()->getGold()));
 }
 
 // --- Diviners: look up a REAL named target in the game data and reveal its

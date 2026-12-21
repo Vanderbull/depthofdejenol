@@ -90,7 +90,7 @@ bool AchievementSystem::unlock(const QString& id) {
         if (a.id == id) { ach = &a; break; }
     }
     if (ach && ach->goldReward > 0) {
-        gameStateManager::instance()->addPartyGold(ach->goldReward);
+        gameStateManager::instance()->addGold(ach->goldReward);
     }
 
     return true;
@@ -103,7 +103,7 @@ int AchievementSystem::checkAndUnlock() {
     int count = 0;
     int deepestFloor = gsm->getGameValue("DeepestFloor").toInt();
     int ngPlus = gsm->getNgPlusLevel();
-    int gold = gsm->getPartyGold();
+    int gold = gsm->getGold();
     int kills = gsm->getGameValue("TotalKills").toInt();
     int deaths = gsm->getGameValue("TotalDeaths").toInt();
     

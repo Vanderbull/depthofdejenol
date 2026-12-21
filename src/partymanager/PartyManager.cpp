@@ -10,7 +10,6 @@ PartyManager::PartyManager(QObject *parent)
     : QObject(parent) 
 {
     // Initialize with an empty party if needed
-    m_party.sharedGold = 0;
 }
 
 Character& PartyManager::getMember(int index) {

@@ -115,11 +115,14 @@ public:
     void setGold(int amount, int characterIndex = -1);
     // Add/remove gold for a specific character (supports negative numbers)
     void addGold(int amount, int characterIndex = -1);
-
-    // Party Shared Gold Accessors
-    int getPartyGold() const;
-    void addPartyGold(int amount);
-    bool spendPartyGold(int amount);
+    // Per-character bank gold (Character::M579B). Default falls back to shared BankedGold.
+    int64_t getBankGold(int characterIndex = -1) const;
+    void setBankGold(int64_t amount, int characterIndex = -1);
+    void addBankGold(int64_t amount, int characterIndex = -1);
+    // Active character index (falls back to the party's first member).
+    int getActiveCharacterIndex() const;
+    // Per-character spend with insufficient-funds check.
+    bool spendGold(int amount, int characterIndex = -1);
 
     bool saveFullGameState(const QString& saveName);
     bool loadFullGameState(const QString& saveName);

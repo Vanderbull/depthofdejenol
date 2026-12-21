@@ -9,15 +9,40 @@
 #include <QDebug>
 #include <QStandardItem>
 
-// --- Helper Methods to Read Gold from GSM ---
+// --- Helper Methods to Read Gold from GSM (per-character, active character) ---
+static int bankActiveCharIndex()
+{
+    int idx = gameStateManager::instance()->getGameValue("ActiveCharacterIndex").toInt();
+    return idx < 0 ? 0 : idx;
+}
+
+// Pool every party member's on-hand gold into the active character's bank vault
+// (spec pool_and_deposit). Each member's on-hand drains to zero; the sum lands
+// in the active character's per-character bank balance.
+static void poolPartyGoldToActiveBank(int active)
+{
+    gameStateManager* gsm = gameStateManager::instance();
+    QVariantList party = gsm->getGameValue("Party").toList();
+    int64_t total = 0;
+    for (int idx = 0; idx < party.size(); ++idx) {
+        int64_t g = gsm->getGold(idx);
+        if (g > 0) {
+            gsm->addGold(-static_cast<int>(g), idx);   // drain this member's on-hand
+            total += g;
+        }
+    }
+    if (total > 0)
+        gsm->addBankGold(total, active);                // into the active character's vault
+}
+
 long long BankDialog::getPlayerGold()
 {
-    return gameStateManager::instance()->getPartyGold();
+    return gameStateManager::instance()->getGold(bankActiveCharIndex());
 }
 
 long long BankDialog::getBankedGold()
 {
-    return gameStateManager::instance()->getGameValue("BankedGold").toULongLong();
+    return static_cast<long long>(gameStateManager::instance()->getBankGold(bankActiveCharIndex()));
 }
 
 int BankDialog::getFreeSlots()
@@ -222,50 +247,50 @@ void BankDialog::populateBankInventory()
 
 void BankDialog::on_depositAllButton_clicked()
 {
-    long long partyGold = getPlayerGold();
-    long long bankedGold = getBankedGold();
-    long long amount = partyGold;
+    int active = bankActiveCharIndex();
+    long long onHand = getPlayerGold();
+    long long amount = onHand;
     if (amount > 0) {
-        gameStateManager::instance()->setGameValue("BankedGold", QVariant::fromValue(bankedGold + amount));
-        gameStateManager::instance()->spendPartyGold(static_cast<int>(amount));
+        gameStateManager::instance()->addGold(-static_cast<int>(amount), active);   // drain active on-hand
+        gameStateManager::instance()->addBankGold(amount, active);                  // into active vault
         depositLineEdit->clear();
         QMessageBox::information(this, "Deposit All", QString("Deposited %L1 gold.").arg(amount));
         emit depositGold(amount);
         updateAccountStatus(getPlayerGold(), getBankedGold(), getFreeSlots());
     } else {
-        QMessageBox::warning(this, "Deposit All", "The party has no gold to deposit.");
+        QMessageBox::warning(this, "Deposit All", "You have no gold to deposit.");
     }
 }
 
 void BankDialog::on_withdrawAllButton_clicked()
 {
-    long long bankedGold = getBankedGold();
-    long long amount = bankedGold;
+    int active = bankActiveCharIndex();
+    long long banked = getBankedGold();
+    long long amount = banked;
     if (amount > 0) {
-        gameStateManager::instance()->setGameValue("BankedGold", 0);
-        gameStateManager::instance()->addPartyGold(static_cast<int>(amount));
+        gameStateManager::instance()->addBankGold(-static_cast<int>(amount), active);   // drain active vault
+        gameStateManager::instance()->addGold(static_cast<int>(amount), active);          // into active on-hand
         withdrawLineEdit->clear();
         QMessageBox::information(this, "Withdraw All", QString("Withdrew %L1 gold.").arg(amount));
         emit withdrawGold(amount);
         updateAccountStatus(getPlayerGold(), getBankedGold(), getFreeSlots());
     } else {
-        QMessageBox::warning(this, "Withdraw All", "There is no gold in the bank to withdraw.");
+        QMessageBox::warning(this, "Withdraw All", "Your vault has no gold to withdraw.");
     }
 }
 
 void BankDialog::on_poolAndDepositButton_clicked()
 {
-    long long partyGold = getPlayerGold();
-    long long bankedGold = getBankedGold();
-    int freeSlots = getFreeSlots();
-    if (partyGold > 0) {
-        long long newBankBalance = bankedGold + partyGold;
-        gameStateManager::instance()->spendPartyGold(static_cast<int>(partyGold));
-        gameStateManager::instance()->setGameValue("BankedGold", QVariant::fromValue(newBankBalance));
-        updateAccountStatus(getPlayerGold(), newBankBalance, freeSlots);
+    int active = bankActiveCharIndex();
+    long long before = getBankedGold();
+    poolPartyGoldToActiveBank(active);
+    long long banked = getBankedGold();
+    long long deposited = banked - before;
+    if (deposited > 0) {
+        updateAccountStatus(getPlayerGold(), banked, getFreeSlots());
         QMessageBox::information(this, "Deposit Successful",
-            QString("Pooled all party gold. Successfully deposited %L1 gold.").arg(partyGold));
-        emit depositGold(partyGold);
+            QString("Pooled all party gold. Successfully deposited %L1 gold.").arg(deposited));
+        emit depositGold(deposited);
     } else {
         QMessageBox::warning(this, "Deposit Failed", "The party has no gold to pool.");
     }
@@ -273,22 +298,53 @@ void BankDialog::on_poolAndDepositButton_clicked()
 
 void BankDialog::on_partyDepositButton_clicked()
 {
-    QMessageBox::information(this, "Action", "Depositing only Party-tagged items.");
+    gameStateManager* gsm = gameStateManager::instance();
+    // Deposit every party member's carried items into the selected (active)
+    // character's bank vault, mirroring the gold "Pool & Deposit". The bank is
+    // per-character, so all pooled items land in the selected character's vault
+    // (members[currentChar].bankInventory). Each member's inventory is drained.
+    QVariantList party = gsm->getGameValue("Party").toList();
+    QList<HeldItem> bankItems = gsm->getBankInventory();
+    int deposited = 0;
+    for (int idx = 0; idx < party.size(); ++idx) {
+        QVariantMap character = party[idx].toMap();
+        QList<HeldItem> memberItems;
+        if (character.contains("Inventory")) {
+            const QStringList& names = character["Inventory"].toStringList();
+            for (const QString& name : names) {
+                HeldItem hi;
+                hi.name = name;
+                if (const ItemDef* def = ItemDatabase::instance().byName(name))
+                    hi.M4E97 = static_cast<int16_t>(def->id);
+                memberItems.append(hi);
+            }
+        }
+        bankItems.append(memberItems);
+        deposited += memberItems.size();
+        gsm->setCharacterInventory(idx, QList<HeldItem>());  // drain this member's inventory
+    }
+    gsm->setBankInventory(bankItems);
+    populatePlayerInventory();
+    populateBankInventory();
+    updateAccountStatus(getPlayerGold(), getBankedGold(), getFreeSlots());
+    QMessageBox::information(this, "Party Deposit",
+        QString("Deposited %1 item(s) from the entire party into the selected character's bank vault.")
+            .arg(deposited));
 }
 
 void BankDialog::on_partyPoolAndDepositButton_clicked()
 {
-    long long partyGold = getPlayerGold();
-    long long bankedGold = getBankedGold();
-    if (partyGold > 0) {
-        long long newBankBalance = bankedGold + partyGold;
-        gameStateManager::instance()->spendPartyGold(static_cast<int>(partyGold));
-        gameStateManager::instance()->setGameValue("BankedGold", QVariant::fromValue(newBankBalance));
-        updateAccountStatus(getPlayerGold(), newBankBalance, getFreeSlots());
+    int active = bankActiveCharIndex();
+    long long before = getBankedGold();
+    poolPartyGoldToActiveBank(active);
+    long long banked = getBankedGold();
+    long long deposited = banked - before;
+    if (deposited > 0) {
+        updateAccountStatus(getPlayerGold(), banked, getFreeSlots());
         QMessageBox::information(this, "Party Deposit",
-            QString("Pooled and deposited %L1 gold.").arg(partyGold));
+            QString("Pooled and deposited %L1 gold.").arg(deposited));
     } else {
-        QMessageBox::warning(this, "Party Deposit", "The party has no gold to pool.");
+        QMessageBox::warning(this, "Party Deposit", "You have no gold to pool.");
     }
 }
 
@@ -311,18 +367,18 @@ void BankDialog::updateDepositValue(const QString &text)
 {
     bool ok;
     long long amount = text.toLongLong(&ok);
-    long long partyGold = getPlayerGold();
-    long long bankedGold = getBankedGold();
     int freeSlots = getFreeSlots();
     depositLineEdit->clear();
     if (ok && amount > 0) {
-        if (amount <= partyGold) {
-            gameStateManager::instance()->spendPartyGold(static_cast<int>(amount));
-            gameStateManager::instance()->setGameValue("BankedGold", QVariant::fromValue(bankedGold + amount));
+        int active = bankActiveCharIndex();
+        long long onHand = getPlayerGold();
+        if (amount <= onHand) {
+            gameStateManager::instance()->addGold(-static_cast<int>(amount), active);
+            gameStateManager::instance()->addBankGold(amount, active);
             QMessageBox::information(this, "Deposit Complete", QString("Successfully deposited %L1 gold.").arg(amount));
             emit depositGold(amount);
         } else {
-            QMessageBox::warning(this, "Deposit Failed", "The party does not have that much gold.");
+            QMessageBox::warning(this, "Deposit Failed", "You do not have that much gold on hand.");
         }
         updateAccountStatus(getPlayerGold(), getBankedGold(), freeSlots);
     } else if (!text.isEmpty()) {
@@ -334,17 +390,18 @@ void BankDialog::updateWithdrawValue(const QString &text)
 {
     bool ok;
     long long amount = text.toLongLong(&ok);
-    long long bankedGold = getBankedGold();
     int freeSlots = getFreeSlots();
     withdrawLineEdit->clear();
     if (ok && amount > 0) {
-        if (amount <= bankedGold) {
-            gameStateManager::instance()->setGameValue("BankedGold", QVariant::fromValue(bankedGold - amount));
-            gameStateManager::instance()->addPartyGold(static_cast<int>(amount));
+        int active = bankActiveCharIndex();
+        long long banked = getBankedGold();
+        if (amount <= banked) {
+            gameStateManager::instance()->addBankGold(-static_cast<int>(amount), active);
+            gameStateManager::instance()->addGold(static_cast<int>(amount), active);
             QMessageBox::information(this, "Withdrawal Complete", QString("Successfully withdrew %L1 gold.").arg(amount));
             emit withdrawGold(amount);
         } else {
-            QMessageBox::warning(this, "Withdrawal Failed", "The bank does not hold that much gold.");
+            QMessageBox::warning(this, "Withdrawal Failed", "Your vault does not hold that much gold.");
         }
         updateAccountStatus(getPlayerGold(), getBankedGold(), freeSlots);
     } else if (!text.isEmpty()) {

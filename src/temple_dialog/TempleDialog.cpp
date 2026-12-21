@@ -64,7 +64,7 @@ void TempleDialog::setupUi()
 void TempleDialog::refreshStatus()
 {
     gameStateManager *gsm = gameStateManager::instance();
-    m_goldLabel->setText(QString("Party Gold: %1").arg(gsm->getPartyGold()));
+    m_goldLabel->setText(QString("Party Gold: %1").arg(gsm->getGold()));
 
     auto &members = gsm->getPartyMembers();
     m_partyList->clear();
@@ -92,7 +92,7 @@ void TempleDialog::onHealClicked()
 {
     gameStateManager *gsm = gameStateManager::instance();
     int cost = 100;
-    if (gsm->getPartyGold() < cost) {
+    if (gsm->getGold() < cost) {
         QMessageBox::warning(this, "Temple", "Not enough gold to heal.");
         return;
     }
@@ -112,7 +112,7 @@ void TempleDialog::onHealClicked()
     }
 
     if (healed) {
-        gsm->spendPartyGold(cost);
+        gsm->spendGold(cost);
         SoundEffects::instance()->play(SoundEffects::Type::Rest);
         m_log->append("The temple priests chant and your wounds close. HP and Mana restored.");
     } else {
@@ -125,7 +125,7 @@ void TempleDialog::onCureClicked()
 {
     gameStateManager *gsm = gameStateManager::instance();
     int cost = 50;
-    if (gsm->getPartyGold() < cost) {
+    if (gsm->getGold() < cost) {
         QMessageBox::warning(this, "Temple", "Not enough gold to cure.");
         return;
     }
@@ -144,7 +144,7 @@ void TempleDialog::onCureClicked()
     }
 
     if (cured) {
-        gsm->spendPartyGold(cost);
+        gsm->spendGold(cost);
         SoundEffects::instance()->play(SoundEffects::Type::Rest);
         m_log->append("A warm light washes over you. All ailments are cured.");
     } else {
@@ -177,11 +177,11 @@ void TempleDialog::onResurrectClicked()
 
     // resurrect() deducts its fee from the gold passed by reference; apply
     // exactly that deduction to the party purse (there is no setPartyGold).
-    int goldBefore = gsm->getPartyGold();
+    int goldBefore = gsm->getGold();
     int partyGold = goldBefore;
     QString reason;
     if (DeathRecovery::resurrect(*dead, loc, partyGold, reason)) {
-        gsm->spendPartyGold(goldBefore - partyGold);
+        gsm->spendGold(goldBefore - partyGold);
         SoundEffects::instance()->play(SoundEffects::Type::Rest);
         m_log->append(reason);
     } else {
