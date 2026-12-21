@@ -12,6 +12,7 @@ QWidget {
 QLabel {
     font-size: 14pt;
     font-weight: normal;
+    color: #ffffff; /* new-game white-text fix: labels were black-on-black */
 }
 
 QPushButton {

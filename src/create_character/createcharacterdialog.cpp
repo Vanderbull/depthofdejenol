@@ -59,10 +59,10 @@ void CreateCharacterDialog::updateGuildListStyle(const RaceStats& race)
         AlignmentStatus status = race.guildEligibility.value(guildName, AS_Allowed);
 
         if (status == AS_Allowed) {
-            item->setForeground(QBrush(Qt::black));
+            item->setForeground(QBrush(QColor("#ffffff")));
             item->setFlags(Qt::ItemIsSelectable | Qt::ItemIsEnabled);
         } else {
-            item->setForeground(QBrush(Qt::darkGray));
+            item->setForeground(QBrush(QColor("#808080")));
             item->setFlags(Qt::NoItemFlags);
         }
     }
@@ -260,6 +260,11 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
     QPushButton *raceStatsButton = new QPushButton("Race Stats");
     QPushButton *guildStatsButton = new QPushButton("Guild Stats");
     QPushButton *saveButton = new QPushButton("Save Character");
+    // Guild selection is required to complete the character (otherwise it starts classless).
+    saveButton->setEnabled(false);
+    connect(guildsListWidget, &QListWidget::currentItemChanged, this, [saveButton](QListWidgetItem *current) {
+        saveButton->setEnabled(current && (current->flags() & Qt::ItemIsEnabled));
+    });
     QPushButton *tutorialButton = new QPushButton("Tutorial");
     QPushButton *exitButton = new QPushButton("Exit");
     bottomLayout->addWidget(raceStatsButton);
@@ -331,6 +336,10 @@ void CreateCharacterDialog::onSaveCharacterClicked()
     }
     QListWidgetItem* selectedGuildItem = guildsListWidget->currentItem();
     QString selectedGuild = (selectedGuildItem && (selectedGuildItem->flags() & Qt::ItemIsEnabled)) ? selectedGuildItem->text() : "None";
+    if (selectedGuild == "None") {
+        QMessageBox::warning(this, "Save Error", "Please **select a Guild** to complete your character (otherwise it starts classless).");
+        return;
+    }
     // Update Game State Manager 
     gameStateManager* gsm = gameStateManager::instance();
     gsm->setGameValue("CurrentCharacterName", characterName);

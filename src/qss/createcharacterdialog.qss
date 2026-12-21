@@ -14,6 +14,14 @@ QWidget {
 QLabel {
     font-size: 14pt;
     font-weight: normal;
+    color: #ffffff; /* new-player white-text fix: labels were black-on-black */
+}
+
+QListWidget {
+    background-color: #000000;
+    color: #ffffff;
+    selection-background-color: #4a86c8;
+    selection-color: #ffffff; /* guilds-allowed white-text fix: items were black-on-black */
 }
 
 QPushButton {
@@ -39,6 +47,7 @@ QLineEdit, QSpinBox, QComboBox {
     border-radius: 4px;
     padding: 5px;
     font-size: 12pt;
+    color: #ffffff; /* new-player white-text fix: inputs were black-on-#2e2e34 */
 }
 
 QLineEdit:hover, QSpinBox:hover, QLineEdit:focus, QSpinBox:focus,
