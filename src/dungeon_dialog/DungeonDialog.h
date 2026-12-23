@@ -280,7 +280,7 @@ public:
     enum class PendingAction { None, Attack, Defend, Spell, Item, Flee };
     PendingAction m_pending = PendingAction::None;
     int m_pendingTarget = -1;
-    bool m_autoAttack = false;
+    bool m_autoAttack = true; // default: whole party auto-fights
     QRandomGenerator m_rng;                 // aggression rolls (seeded at combat start)
     int m_currentCharParticipant = -1;      // combat participant index of the current character (acting player in tick mode)
     int m_activeCharParticipant = -1;     // active/controlling character's participant (switchable in combat)

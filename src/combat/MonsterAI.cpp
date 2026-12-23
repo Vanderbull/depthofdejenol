@@ -87,11 +87,14 @@ int MonsterAI::chooseTarget(int actorIdx) const {
     QList<int> livingPlayers = m_state->reachablePlayerIndices(monster.ranged);
     if (livingPlayers.isEmpty()) return -1;
 
-    // Strategy: 60% front row (first reachable player), 25% weakest, 15% random
+    // Strategy: 60% spread across the party (round-robin by actor so a group of
+    // monsters engages different members rather than focusing one), 25% weakest,
+    // 15% random.
     int roll = QRandomGenerator::global()->bounded(100);
     if (roll < 60) {
-        // Front of the reachable line
-        return livingPlayers.first();
+        // Spread: cycle through living players by actor index so a group hits
+        // different members (not all on the front/weakest one).
+        return livingPlayers[monsterIdx % livingPlayers.size()];
     } else if (roll < 85) {
         // Weakest: lowest HP
         int weakestIdx = livingPlayers.first();

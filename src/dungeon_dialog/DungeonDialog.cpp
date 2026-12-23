@@ -1,6 +1,7 @@
 
 #include "src/character_dialog/CharacterDialog.h"
 #include "DungeonDialog.h"
+#include "src/dungeon_dialog/GameOverDialog.h"
 #include "../input/ActionRegistry.h"
 #include <QSettings>
 #include <algorithm>
@@ -1425,7 +1426,7 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
         m_combatAutoBtn = new QPushButton("Auto", m_combatGroup);
         m_combatAutoBtn->setCheckable(true);
         m_combatAutoBtn->setFocusPolicy(Qt::NoFocus);
-        m_combatAutoBtn->setToolTip("Toggle auto-attack (F). Engages the selected monster group each tick.");
+        m_combatAutoBtn->setToolTip("Toggle auto-fight the whole party (F). Off = single-character manual control.");
         m_combatGroupLabel = new QLabel("Group: 0", m_combatGroup);
 
         m_combatAttackBtn->setFocusPolicy(Qt::NoFocus);
@@ -2448,9 +2449,36 @@ QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
         }
     }
 
-    // 2. Player action: pending manual (allowed) or auto-attack (skipped on free strike).
+    // 2. Party action. With auto-fight (default ON) every living party member
+    //    acts: the active uses a queued manual Attack/Defend if the player
+    //    targeted one; everyone else (and the active with no manual) auto-attacks
+    //    a valid enemy. Without auto-fight, only the active acts (manual/auto).
     if (includePlayerAction && active >= 0) {
-        if (m_pending != PendingAction::None) {
+        if (m_autoAttack) {
+            for (int i = 0; i < m_combatState->participantCount(); ++i) {
+                CombatParticipant& p = m_combatState->participant(i);
+                if (!p.isPlayer || p.hostile || !p.isAlive) continue;
+                if (i == active && m_pending != PendingAction::None) {
+                    const PendingAction act = m_pending;
+                    const int tgt = m_pendingTarget;
+                    m_pending = PendingAction::None;
+                    if (act == PendingAction::Attack) {
+                        int t = tgt;
+                        if (t < 0) t = firstLivingMemberOfGroup(m_combatState->selectedGroup());
+                        if (t < 0) t = selectFirstLivingMonster();
+                        if (t >= 0) { provokeMonsterGroupOf(t); QString r; m_combatActions->attackFor(i, t, r); out += r + "\n"; }
+                    } else if (act == PendingAction::Defend) {
+                        QString r; m_combatActions->defendFor(i, r); out += r + "\n";
+                    }
+                    // Spell/Item/Flee: applied immediately by their handlers; the active already acted.
+                } else if (!freeStrike) {
+                    int t = firstLivingMemberOfGroup(m_combatState->selectedGroup());
+                    if (t < 0) t = selectFirstLivingMonster();
+                    if (t >= 0) { provokeMonsterGroupOf(t); QString r; m_combatActions->attackFor(i, t, r); out += r + "\n"; }
+                }
+            }
+        } else if (m_pending != PendingAction::None) {
+            // Manual mode: only the active's queued action (single-active control).
             const PendingAction act = m_pending;
             const int tgt = m_pendingTarget;
             m_pending = PendingAction::None;
@@ -2462,12 +2490,6 @@ QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
             } else if (act == PendingAction::Defend) {
                 QString r; m_combatActions->defendFor(active, r); out += r + "\n";
             }
-            // Spell/Item/Flee are applied immediately by their handlers; the tick
-            // just resolves the rest of the round (see the handler conversions).
-        } else if (m_autoAttack && !freeStrike) {
-            int t = firstLivingMemberOfGroup(m_combatState->selectedGroup());
-            if (t < 0) t = selectFirstLivingMonster();
-            if (t >= 0) { provokeMonsterGroupOf(t); QString r; m_combatActions->attackFor(active, t, r); out += r + "\n"; }
         }
     }
 
@@ -2851,20 +2873,24 @@ void DungeonDialog::handlePartyWipe()
 
     m_inCombat = false;
     m_combatGroup->setVisible(false);
+
+    // Game-over scene BEFORE leaving the dungeon / returning to the menu.
+    GameOverDialog dlg(solo,
+                       gsm->getGameValue("DungeonLevel").toInt(),
+                       party.size(), this);
+    const GameOverDialog::Outcome outcome =
+        (dlg.exec() == QDialog::Accepted) ? dlg.outcome()
+                                         : GameOverDialog::ReturnToMainMenu;
     this->close();
 
-    if (solo) {
-        // Sole character down, no one left to carry the body: game over.
-        // Route to the main menu so a fresh character/party must be created.
-        logMessage("<font color='red'>Game over — your last character has fallen.</font>");
+    if (outcome == GameOverDialog::ReturnToTownRescue && !solo) {
+        // Multi-wipe: player chose to return to town to recover/raise the bodies.
+        emit exitedDungeonToCity();
+    } else {
+        // Game over (solo, or player chose main menu): route to menu + new game.
+        logMessage("<font color='red'>Game over — your party has been defeated.</font>");
         emit exitedDungeonToGameOver();
-        return;
     }
-
-    // Multi-character wipe: bodies stay where they fell (not auto-moved to the
-    // morgue/town). The party returns to town to hire a rescue, which recovers
-    // the bodies from the dungeon; living carriers could also have brought them.
-    emit exitedDungeonToCity();
 }
 
 // Re-save the current floor so exploration (fog/visited tiles), traps, opened

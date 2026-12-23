@@ -109,6 +109,8 @@ HEADERS += src/input/ActionRegistry.h
 SOURCES += src/items/ItemDatabase.cpp
 HEADERS += src/victory_dialog/VictoryDialog.h
 SOURCES += src/victory_dialog/VictoryDialog.cpp
+HEADERS += src/dungeon_dialog/GameOverDialog.h
+SOURCES += src/dungeon_dialog/GameOverDialog.cpp
 
 #--------------------------------------------------
 # Combat engine
