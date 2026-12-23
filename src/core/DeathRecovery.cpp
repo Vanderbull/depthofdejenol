@@ -95,7 +95,11 @@ bool DeathRecovery::resurrect(Character& c, BodyLocation& loc, int& partyGold, Q
 bool DeathRecovery::isPartyWiped(const QList<Character>& party) {
     if (party.isEmpty()) return false;
     for (const Character& c : party) {
-        if (c.isAlive) return false;
+        // A member is dead only when its HP is actually exhausted.
+        // A stale isAlive flag with HP>0 must never trigger a wipe: the
+        // combat tick is HP-gated, but this flag-based path (traps, pits,
+        // hunger) used to fire a game over on a living (hp>0) party.
+        if (c.hp > 0) return false;
     }
     return true;
 }
