@@ -606,13 +606,31 @@ void DungeonDialog::spawnWanderingMonster()
         {1, 1}, {-1, -1}, {1, -1}, {-1, 1}
     };
     int spawned = 0;
+    QSet<QPair<int, int>> placed;
+    auto validRingTile = [&](QPair<int, int> p) -> bool {
+        if (p.first < 0 || p.first >= MAP_SIZE || p.second < 0 || p.second >= MAP_SIZE) return false;
+        if (m_obstaclePositions.contains(p)) return false;            // wall/rock
+        if (m_waterPositions.contains(p) || m_pitPositions.contains(p)) return false;
+        if (p == m_stairsUpPosition || p == m_stairsDownPosition) return false;
+        if (m_treasurePositions.contains(p)) return false;
+        if (m_monsterPositions.contains(p)) return false;
+        return !placed.contains(p);
+    };
     for (int i = 0; i < total && i < 8; ++i) {
         const QPair<int, int> p(spawnPos.first + ringOffsets[i].first,
                                 spawnPos.second + ringOffsets[i].second);
-        if (p.first < 0 || p.first >= MAP_SIZE || p.second < 0 || p.second >= MAP_SIZE) continue;
-        if (m_monsterPositions.contains(p)) continue;
+        if (!validRingTile(p)) continue;
+        placed.insert(p);
         m_monsterPositions.insert(p, monsterName);
         ++spawned;
+    }
+    if (spawned == 0 && !candidates.isEmpty()) {
+        // Ring fully blocked (e.g., alcove): fall back to one valid tile near the player.
+        const QPair<int, int> p = candidates.first();
+        if (validRingTile(p)) {
+            m_monsterPositions.insert(p, monsterName);
+            ++spawned;
+        }
     }
     if (spawned > 0)
         logMessage(QString("<font color='yellow'>Wandering monsters stir nearby: %1 x%2!</font>")
@@ -661,6 +679,90 @@ QVector<QPair<int, int>> DungeonDialog::getWalkableNeighbors(QPair<int, int> pos
     return neighbors;
 }
 
+#include <queue>
+#include <vector>
+
+namespace {
+bool aStarWalkable(const QSet<QPair<int, int>>& walls, int minTile, int maxTile, QPair<int, int> t)
+{
+    return t.first >= minTile && t.first <= maxTile
+        && t.second >= minTile && t.second <= maxTile
+        && !walls.contains(t);
+}
+
+// Octile distance * 100 (int) — admissible for 8-directional movement.
+int aStarH(QPair<int, int> a, QPair<int, int> b)
+{
+    const int dx = qAbs(a.first - b.first);
+    const int dy = qAbs(a.second - b.second);
+    const int m = qMin(dx, dy);
+    const int Mx = qMax(dx, dy);
+    return m * 100 + (Mx - m) * 141; // ~octile * 100
+}
+
+struct AStarEntry { int f; QPair<int, int> tile; };
+struct AStarGreater { bool operator()(const AStarEntry& a, const AStarEntry& b) const { return a.f > b.f; } };
+
+// 8-directional A* with corner-cut prevention. Returns the path from start
+// (inclusive) to goal (inclusive), or empty if unreachable / start or goal blocked.
+QVector<QPair<int, int>> astarPath(QPair<int, int> start, QPair<int, int> goal,
+                                  const QSet<QPair<int, int>>& walls, int minTile, int maxTile)
+{
+    const int INF = 1000000000;
+    if (!aStarWalkable(walls, minTile, maxTile, start) || !aStarWalkable(walls, minTile, maxTile, goal))
+        return {};
+    if (start == goal) return { start };
+
+    QMap<QPair<int, int>, int> gScore;   // g * 100
+    QMap<QPair<int, int>, QPair<int, int>> cameFrom;
+    QSet<QPair<int, int>> closed;
+    std::priority_queue<AStarEntry, std::vector<AStarEntry>, AStarGreater> open;
+
+    gScore[start] = 0;
+    open.push({ aStarH(start, goal), start });
+
+    static const QPair<int, int> dirs[8] = {
+        {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}
+    };
+
+    while (!open.empty()) {
+        const AStarEntry cur = open.top();
+        open.pop();
+        if (closed.contains(cur.tile)) continue;
+        if (cur.tile == goal) {
+            QVector<QPair<int, int>> path;
+            for (QPair<int, int> t = cur.tile;; t = cameFrom.value(t)) {
+                path.prepend(t);
+                if (t == start) break;
+            }
+            return path;
+        }
+        closed.insert(cur.tile);
+        const int g = gScore.value(cur.tile, 0);
+        for (const QPair<int, int>& d : dirs) {
+            const QPair<int, int> n = { cur.tile.first + d.first, cur.tile.second + d.second };
+            if (!aStarWalkable(walls, minTile, maxTile, n)) continue;
+            // Corner-cut prevention for diagonals: both orthogonals must be walkable.
+            if (d.first != 0 && d.second != 0) {
+                if (!aStarWalkable(walls, minTile, maxTile, { cur.tile.first + d.first, cur.tile.second }))
+                    continue;
+                if (!aStarWalkable(walls, minTile, maxTile, { cur.tile.first, cur.tile.second + d.second }))
+                    continue;
+            }
+            const int step = (d.first != 0 && d.second != 0) ? 141 : 100;
+            const int tentative = g + step;
+            if (closed.contains(n) && tentative >= gScore.value(n, INF)) continue;
+            if (tentative < gScore.value(n, INF)) {
+                gScore[n] = tentative;
+                cameFrom[n] = cur.tile;
+                open.push({ tentative + aStarH(n, goal), n });
+            }
+        }
+    }
+    return {}; // no path
+}
+} // namespace
+
 void DungeonDialog::moveMonsters()
 {
     gameStateManager* gsm = gameStateManager::instance();
@@ -673,13 +775,23 @@ void DungeonDialog::moveMonsters()
         QPair<int, int> oldPos = it.key();
         QString name = it.value();
 
-        // Chase AI: if the player is within aggro range (6 tiles) and there
-        // is line of sight, move greedily toward the player.
+        // Chase AI: A* path to the player (navigates around walls) within range.
         int dist = distanceBetween(oldPos, playerPos);
-        bool chasing = (dist <= 6 && hasLineOfSight(oldPos, playerPos));
-
-        if (chasing) {
-            // Greedy step: pick the walkable neighbor closest to the player.
+        bool moved = false;
+        if (dist <= 8) {
+            const QVector<QPair<int, int>> path =
+                astarPath(oldPos, playerPos, m_obstaclePositions, MAP_MIN, MAP_MAX);
+            if (path.size() >= 2) {
+                const QPair<int, int> next = path.at(1); // path[0] == oldPos; step to take
+                if (next != playerPos && !m_monsterPositions.contains(next)
+                    && !newPositions.contains(next) && !m_obstaclePositions.contains(next)) {
+                    newPositions.insert(next, name);
+                    moved = true;
+                }
+            }
+        }
+        if (!moved && dist <= 6 && hasLineOfSight(oldPos, playerPos)) {
+            // Greedy fallback: walkable neighbor closest to the player.
             QVector<QPair<int, int>> neighbors = getWalkableNeighbors(oldPos);
             QPair<int, int> best = oldPos;
             int bestDist = dist;
@@ -695,8 +807,10 @@ void DungeonDialog::moveMonsters()
             }
             if (best != oldPos) {
                 newPositions.insert(best, name);
+                moved = true;
             }
-        } else {
+        }
+        if (!moved) {
             // Wander AI: 25% chance to shuffle one tile in a random direction.
             if (QRandomGenerator::global()->bounded(4) != 0) continue;
 
