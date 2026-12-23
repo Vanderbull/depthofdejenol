@@ -4,6 +4,7 @@
 #include "src/dungeon_dialog/GameOverDialog.h"
 #include "../input/ActionRegistry.h"
 #include <QSettings>
+#include <QScrollBar>
 #include <algorithm>
 #include "DungeonHandlers.h"
 #include "../core/gameStateManager.h"
@@ -279,19 +280,11 @@ void DungeonDialog::fitViewport()
 void DungeonDialog::logMessage(const QString& message)
 {
     if (m_messageLog) {
-        // Create a standard list item
-        QListWidgetItem* item = new QListWidgetItem(m_messageLog);
-        
-        // Create a QLabel to hold the HTML content
-        QLabel* label = new QLabel(message);
-        label->setStyleSheet("background: transparent;"); // Keep log background
-        
-        // Set the label as the widget for this item
-        m_messageLog->addItem(item);
-        m_messageLog->setItemWidget(item, label);
-        
-        // Auto-scroll to the bottom
-        m_messageLog->scrollToBottom();
+        // QTextBrowser wraps rich text per line and sizes each paragraph to fit,
+        // so entries never overlap. append() adds a new block; scroll to bottom.
+        m_messageLog->append(message);
+        QScrollBar *sb = m_messageLog->verticalScrollBar();
+        sb->setValue(sb->maximum());
     }
 }
 
@@ -1184,8 +1177,14 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     // The adventure log sits under the viewport.
     QGroupBox *logBox = new QGroupBox("Adventure Log");
     QVBoxLayout *logLayout = new QVBoxLayout(logBox);
-    m_messageLog = new QListWidget();
+    m_messageLog = new QTextBrowser();
+    m_messageLog->setReadOnly(true);
     m_messageLog->setFocusPolicy(Qt::NoFocus);
+    {
+        QFont logFont = m_messageLog->font();
+        logFont.setPointSize(9);
+        m_messageLog->setFont(logFont);
+    }
     logLayout->addWidget(m_messageLog);
     leftPanelLayout->addWidget(logBox, 1);
 

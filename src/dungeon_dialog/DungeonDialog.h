@@ -10,6 +10,7 @@
 #include <QSet>
 #include <QPair>
 #include <QTableWidget>
+#include <QTextBrowser>
 #include <QGroupBox>
 #include <QRandomGenerator>
 #include <QHash>
@@ -224,7 +225,7 @@ public:
     QLabel *m_locationLabel;
     QLabel *m_compassLabel;
     QLabel *m_objectiveLabel = nullptr;   // current main-quest objective (6.3c)
-    QListWidget *m_messageLog;
+    QTextBrowser *m_messageLog;
     // Buttons
     QMap<QString, QPushButton*> m_controls;
     QPushButton *m_upButton;
