@@ -1,6 +1,21 @@
 # Release Notes
 
-**Latest:** v7.19.2 — Playtest Console Focus/Input Fix & Guild Encyclopedia (Section 4) Docs
+**Latest:** v7.19.3 — Create-Character Guild Default + Combat Wipe/XP Fixes
+
+## v7.19.3 — Create-Character Guild Default + Combat Wipe/XP Fixes (2026-12-23)
+
+Cumulative release since v7.19.2. The create-character flow now defaults to **Nomad** (pre-selected; label reads "Selected Guild: Nomad"; Save enabled with a valid guild from the start), and reverts to Nomad when the chosen race disallows the current pick. Removes the placeholder Tutorial button. Combat fixes: the melee streak now carries across the target monster group on a kill (was single-swing, ending on miss/non-lethal) with per-current-monster resistance and a maxSwings cap; small XP is awarded on each successful party hit in addition to the victory bonus; and the wipe failsafe now requires every party member at hp<=0 so a game over can't fire on a half-alive party (fixes the instant wipe with one member).
+
+### Create character
+- Default starting guild is always **Nomad** (index 0, allowed for all 9 races). Pre-selected at dialog open; `updateGuildListStyle` reverts to Nomad instead of clearing when a pick isn't allowed for the race. Label default and fallback read "Selected Guild: Nomad" (no "Select a Guild" text).
+- Removed the placeholder Tutorial button (button, connect, slot).
+
+### Combat
+- Melee streak carry-over: `attackFor` continues the streak across the target's monster group on a kill, ending on miss/non-lethal, with per-current-monster `physRes` and a hard `maxSwings` cap.
+- Per-hit XP: `resolveCombatTick` awards small XP (`addExperienceToParty`) on any successful party hit (`dmg>0`), in addition to the victory bonus. Companion/enemy hits not credited.
+- Wipe failsafe: `isPartyWipe` now returns false if any party member has `hp > 0`, so a game over requires every party member dead by HP (<=0).
+
+**Verified:** clean debug + release builds (0 errors); `make check` PASS. Release tagged v7.19.3.
 
 ## v7.19.2 — Playtest Console Focus/Input Fix & Guild Encyclopedia (Section 4) Docs (2026-12-20)
 

@@ -11,7 +11,7 @@ QString ReleaseInfo::versionString() {
 }
 
 QString ReleaseInfo::releaseDate() {
-    return "2026-12-20";
+    return "2026-12-23";
 }
 
 QStringList ReleaseInfo::releaseNotes() {
@@ -67,6 +67,7 @@ QString ReleaseInfo::banner() {
 
 QList<QPair<QString, QString>> ReleaseInfo::versionHistory() {
     return {
+        {"7.19.3", "2026-12-23 — Create-Character Guild Default + Combat Wipe/XP Fixes: create-character defaults to Nomad (pre-selected, label \"Selected Guild: Nomad\", reverts to Nomad when a race disallows the pick); removed the placeholder Tutorial button. Combat: melee streak now carries across the target monster group on a kill (was single-swing) ending on miss/non-lethal with per-monster resistance + maxSwings cap; per-hit XP on successful party hits; wipe failsafe requires every party member hp<=0 so a game over can't fire on a half-alive party."},
         {"7.19.2", "2026-12-20 — Playtest console focus/input fix with city subwindows + Guild Encyclopedia (Section 4) docs: non-modal city dialogs keep the in-game console input alive (always-on-top window, refocus, click-focus), and the persistent Guild Library is documented"},
         {"7.19.1", "2026-12-20 — Tick Combat, Companion/Party UI & Input/Options Polish: tick-based semi-auto real-time combat engine, companions fight in dungeon combat, Confinement companion-management pass, party-status/active-member UI, central input-action registry with help overlay + Options keybindings, weighted depth-band spawning, quicksand hazard removal, battle \"No actor\"/\"No caster\" fix"},
         {"7.0.0", "2026-12-11 — Content Completeness & Scope: content target pinned (401/370/49/20/15+10) with coverage guard, endgame/NG+ balance tuned, and a verified start→finish playthrough (7.0a–7.0c)"},
