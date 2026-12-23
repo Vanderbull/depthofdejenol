@@ -33,7 +33,6 @@ private slots:
     void onRaceStatsClicked();
     void onGuildStatsClicked();
     void onSaveCharacterClicked(); 
-    void onTutorialClicked();
     void onExitClicked(); 
 private:
     // Helper Functions

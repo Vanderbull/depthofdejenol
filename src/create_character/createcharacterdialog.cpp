@@ -68,7 +68,19 @@ void CreateCharacterDialog::updateGuildListStyle(const RaceStats& race)
     }
     QListWidgetItem *selectedItem = guildsListWidget->currentItem();
     if (selectedItem && !(selectedItem->flags() & Qt::ItemIsEnabled)) {
-        guildsListWidget->setCurrentItem(nullptr);
+        // Revert to the default guild (Nomad) when the current pick isn't
+        // allowed for this race; Nomad is allowed for every race, so this
+        // keeps a valid default instead of dropping to "Select a Guild".
+        bool reverted = false;
+        for (int i = 0; i < guildsListWidget->count(); ++i) {
+            QListWidgetItem *it = guildsListWidget->item(i);
+            if (it->text() == "Nomad" && (it->flags() & Qt::ItemIsEnabled)) {
+                guildsListWidget->setCurrentItem(it);
+                reverted = true;
+                break;
+            }
+        }
+        if (!reverted) guildsListWidget->setCurrentItem(nullptr);
     }
 }
 // Slot implementation to update all race-specific UI elements and reset stat points
@@ -241,7 +253,7 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
     guildsListWidget->setSelectionMode(QAbstractItemView::SingleSelection);
     guildLayout->addWidget(guildsListWidget);
     updateRaceStats(0);
-    QLabel *selectedGuildLabel = new QLabel("Select a Guild");
+    QLabel *selectedGuildLabel = new QLabel("Selected Guild: Nomad");
     selectedGuildLabel->setStyleSheet("font-weight: bold; padding: 10px; background-color: #2e2e34; border-radius: 5px; color: #e6e3dc;");
     guildLayout->addWidget(selectedGuildLabel);
     connect(guildsListWidget, &QListWidget::currentItemChanged,
@@ -249,7 +261,7 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
                          if (current && (current->flags() & Qt::ItemIsEnabled)) {
                              selectedGuildLabel->setText("Selected Guild: " + current->text());
                          } else {
-                             selectedGuildLabel->setText("Select a Guild");
+                             selectedGuildLabel->setText("Selected Guild: Nomad");
                          }
                      });
     contentLayout->addLayout(guildLayout);
@@ -265,12 +277,10 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
     connect(guildsListWidget, &QListWidget::currentItemChanged, this, [saveButton](QListWidgetItem *current) {
         saveButton->setEnabled(current && (current->flags() & Qt::ItemIsEnabled));
     });
-    QPushButton *tutorialButton = new QPushButton("Tutorial");
     QPushButton *exitButton = new QPushButton("Exit");
     bottomLayout->addWidget(raceStatsButton);
     bottomLayout->addWidget(guildStatsButton);
     bottomLayout->addWidget(saveButton);
-    bottomLayout->addWidget(tutorialButton);
     bottomLayout->addStretch();
     bottomLayout->addWidget(exitButton);
     mainLayout->addLayout(bottomLayout);
@@ -278,7 +288,14 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
     connect(raceStatsButton, &QPushButton::clicked, this, &CreateCharacterDialog::onRaceStatsClicked);
     connect(guildStatsButton, &QPushButton::clicked, this, &CreateCharacterDialog::onGuildStatsClicked);
     connect(saveButton, &QPushButton::clicked, this, &CreateCharacterDialog::onSaveCharacterClicked);
-    connect(tutorialButton, &QPushButton::clicked, this, &CreateCharacterDialog::onTutorialClicked);
+    // Default starting guild is always Nomad (never the "Select a Guild" placeholder).
+    for (int i = 0; i < guildsListWidget->count(); ++i) {
+        QListWidgetItem *it = guildsListWidget->item(i);
+        if (it->text() == "Nomad" && (it->flags() & Qt::ItemIsEnabled)) {
+            guildsListWidget->setCurrentItem(it);
+            break;
+        }
+    }
 }
 
 void CreateCharacterDialog::updateSpinBoxLimits() 
@@ -404,11 +421,6 @@ void CreateCharacterDialog::onSaveCharacterClicked()
     QMessageBox::information(this, "Save Character", QString("Character **%1** saved successfully.").arg(characterName));
     emit characterCreated(characterName);
     QDialog::accept();
-}
-
-void CreateCharacterDialog::onTutorialClicked() 
-{
-    QMessageBox::information(this, "Tutorial", "Instructions for character creation...");
 }
 
 void CreateCharacterDialog::onExitClicked() 
