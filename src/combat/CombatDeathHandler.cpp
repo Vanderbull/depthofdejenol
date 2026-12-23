@@ -6,7 +6,15 @@ CombatDeathHandler::CombatDeathHandler(CombatState* state, TurnEngine* engine, C
 
 bool CombatDeathHandler::isPartyWipe() const {
     if (!m_state) return false;
-    return m_state->livingPlayerCount() == 0;
+    if (m_state->livingPlayerCount() != 0) return false;
+    // Failsafe: a wipe only counts when every party member is actually dead by
+    // HP (<=0). A member flagged dead but still holding HP is not a wipe, so a
+    // game over can never fire while anyone is alive.
+    for (int i = 0; i < m_state->participantCount(); ++i) {
+        const CombatParticipant& p = m_state->participant(i);
+        if (p.isPlayer && p.hp > 0) return false;
+    }
+    return true;
 }
 
 bool CombatDeathHandler::isVictory() const {

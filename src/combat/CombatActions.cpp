@@ -85,48 +85,84 @@ int CombatActions::attackFor(int attackerIdx, int targetIndex, QString& result, 
     int swings = qMax(1, attacker.swings);
     if (attacker.canDualWield) { attacker.canDualWield = false; swings += 1; }  // dual-wield adds a swing (was unreachable)
 
-    const double physRes = qBound(0.0, target.resistances[0], 0.95);  // physical/generic (index 0)
     int totalDamage = 0;
     bool anyHit = false;
     QString log;
-    for (int s = 0; s < swings && target.isAlive; ++s) {
-        if (target.isDodged) { target.isDodged = false; log += QString("%1 dodges the strike! "); continue; }
-        // Hit chance (§5): clamp(0.50 + (A-D)*k + sizeMod, 0.05, 0.95)
-        const double hitChance = qBound(0.05,
-            0.50 + (effectiveAttack(attacker) - effectiveDefense(target)) * kHitCoef + sizeHitMod(target.sizeClass),
-            0.95);
-        bool hit = hitResolved || (QRandomGenerator::global()->bounded(10000) / 10000.0) < hitChance;
-        if (!hitResolved && QRandomGenerator::global()->bounded(100) < 5) hit = false;  // small fumble (preserve feel)
-        if (!hit) {
-            log += QString("%1 misses! ");
-            SoundEffects::instance()->play(SoundEffects::Type::Miss);
-            continue;
+
+    // The melee streak lives on a *group*: resolve swings across every living
+    // member of the target's group, continuing on a kill (next monster) and
+    // ending on a miss/non-lethal. This restores carry-over that a single-target
+    // loop lost (party couldn't clear a group in its turn -> instant wipe).
+    // If the target isn't in any group, fall back to a single target.
+    int groupIdx = -1;
+    for (int g = 0; g < m_state->groupCount(); ++g) {
+        const MonsterGroup* grp = m_state->group(g);
+        if (grp && grp->memberIndices.contains(targetIndex)) { groupIdx = g; break; }
+    }
+    QList<int> targets;
+    if (groupIdx >= 0) {
+        const MonsterGroup* grp = m_state->group(groupIdx);
+        bool targetSeen = false;
+        for (int mi : grp->memberIndices) {
+            if (!targetSeen && mi == targetIndex) targetSeen = true;
+            if (targetSeen && m_state->participant(mi).isAlive) targets.append(mi);
         }
-        anyHit = true;
-        // Per-swing base damage (no swings multiplier — swings are the loop).
-        const double levelMult = 1.0 + (attacker.levelScale * attacker.level) / 100.0;
-        int dmg = qMax(1, static_cast<int>(attacker.att * attacker.damageMod / 100.0 * levelMult)) + QRandomGenerator::global()->bounded(0, 5);
-        bool crit = false;
-        // Crit: critChance -> x2-4 (§5).
-        if (!hitResolved && attacker.critChance > 0 && QRandomGenerator::global()->bounded(10000) / 10000.0 < attacker.critChance) {
-            dmg *= 2 + QRandomGenerator::global()->bounded(3); crit = true;
-        }
-        // Backstab: backstabChance on the opening swing -> 3-4x (§3).
-        else if (s == 0 && attacker.backstabChance > 0 && QRandomGenerator::global()->bounded(10000) / 10000.0 < attacker.backstabChance) {
-            dmg *= 3 + QRandomGenerator::global()->bounded(2); crit = true;
-        }
-        dmg = qMax(1, static_cast<int>(dmg * (1.0 - physRes)));  // resistances (§5)
-        if (target.isParried) { target.isParried = false; dmg = qMax(1, dmg / 2); }  // parry consumes
-        else if (target.isDefending) dmg = qMax(1, dmg / 2);  // defend stance halves
-        target.hp -= dmg;
-        totalDamage += dmg;
-        if (target.hp <= 0) {
-            target.hp = 0; target.isAlive = false;
-            log += QString("%1 hits %2 for %3 damage — %4 is slain!").arg(attacker.name).arg(target.name).arg(dmg).arg(target.name);
-            SoundEffects::instance()->play(SoundEffects::Type::Death);
-        } else {
-            log += QString("%1 hits %2 for %3 damage.").arg(attacker.name).arg(target.name).arg(dmg);
-            SoundEffects::instance()->play(crit ? SoundEffects::Type::CriticalHit : SoundEffects::Type::Hit);
+        if (!targetSeen) targets = m_state->livingMembers(groupIdx);  // target not in group -> all living
+    } else {
+        targets = QList<int>{targetIndex};
+    }
+    int swingCount = 0;
+    const int maxSwings = swings * qMax(1, targets.size());  // hard cap so a no-miss streak can't loop forever
+    for (int ti = 0; ti < targets.size() && swingCount < maxSwings; ++ti) {
+        const int curIdx = targets[ti];
+        if (curIdx < 0 || curIdx >= m_state->participantCount()) continue;
+        CombatParticipant& t = m_state->participant(curIdx);
+        if (!t.isAlive) continue;
+        // a non-lethal hit ends the streak; a kill rolls the next monster.
+        for (int s = 0; s < swings && t.isAlive && swingCount < maxSwings; ++s) {
+            ++swingCount;
+            if (t.isDodged) { t.isDodged = false; log += QString("%1 dodges the strike! "); continue; }
+            // Hit chance (§5): clamp(0.50 + (A-D)*k + sizeMod, 0.05, 0.95)
+            const double hitChance = qBound(0.05,
+                0.50 + (effectiveAttack(attacker) - effectiveDefense(t)) * kHitCoef + sizeHitMod(t.sizeClass),
+                0.95);
+            bool hit = hitResolved || (QRandomGenerator::global()->bounded(10000) / 10000.0) < hitChance;
+            if (!hitResolved && QRandomGenerator::global()->bounded(100) < 5) hit = false;  // small fumble (preserve feel)
+            if (!hit) {
+                log += QString("%1 misses! ");
+                SoundEffects::instance()->play(SoundEffects::Type::Miss);
+                result = log; return totalDamage;  // a miss ends the melee streak for the round
+            }
+            anyHit = true;
+            // Per-swing base damage (no swings multiplier — swings are the loop).
+            const double levelMult = 1.0 + (attacker.levelScale * attacker.level) / 100.0;
+            int dmg = qMax(1, static_cast<int>(attacker.att * attacker.damageMod / 100.0 * levelMult)) + QRandomGenerator::global()->bounded(0, 5);
+            bool crit = false;
+            // Crit: critChance -> x2-4 (§5).
+            if (!hitResolved && attacker.critChance > 0 && QRandomGenerator::global()->bounded(10000) / 10000.0 < attacker.critChance) {
+                dmg *= 2 + QRandomGenerator::global()->bounded(3); crit = true;
+            }
+            // Backstab: backstabChance on the opening swing -> 3-4x (§3).
+            else if (s == 0 && attacker.backstabChance > 0 && QRandomGenerator::global()->bounded(10000) / 10000.0 < attacker.backstabChance) {
+                dmg *= 3 + QRandomGenerator::global()->bounded(2); crit = true;
+            }
+            const double physRes = qBound(0.0, t.resistances[0], 0.95);  // per-current target (§5)
+            dmg = qMax(1, static_cast<int>(dmg * (1.0 - physRes)));  // resistances (§5)
+            if (t.isParried) { t.isParried = false; dmg = qMax(1, dmg / 2); }  // parry consumes
+            else if (t.isDefending) dmg = qMax(1, dmg / 2);  // defend stance halves
+            t.hp -= dmg;
+            totalDamage += dmg;
+            if (t.hp <= 0) {
+                t.hp = 0; t.isAlive = false;
+                log += QString("%1 hits %2 for %3 damage — %4 is slain!").arg(attacker.name).arg(t.name).arg(dmg).arg(t.name);
+                SoundEffects::instance()->play(SoundEffects::Type::Death);
+                // kill -> continue to the next living monster in the group
+                break;
+            } else {
+                log += QString("%1 hits %2 for %3 damage.").arg(attacker.name).arg(t.name).arg(dmg);
+                                SoundEffects::instance()->play(crit ? SoundEffects::Type::CriticalHit : SoundEffects::Type::Hit);
+                                result = log; return totalDamage;  // a non-lethal hit ends the melee streak for the round
+            }
         }
     }
     result = log;

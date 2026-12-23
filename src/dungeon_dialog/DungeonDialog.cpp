@@ -2454,6 +2454,16 @@ QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
     //    targeted one; everyone else (and the active with no manual) auto-attacks
     //    a valid enemy. Without auto-fight, only the active acts (manual/auto).
     if (includePlayerAction && active >= 0) {
+        // XP per hit: a successful party-member hit awards a small amount
+        // immediately (party-split, like the victory payout). The victory
+        // bonus in handleVictory is still paid on top.
+        const int floorLvl = gameStateManager::instance()->getGameValue("DungeonLevel").toInt();
+        const int xpPerHit = qMax(1, qRound(1.0 + floorLvl * 0.5));
+        auto attackForXp = [&](int attackerIdx, int targetIdx, QString& r) {
+            const int dmg = m_combatActions->attackFor(attackerIdx, targetIdx, r);
+            if (dmg > 0) gameStateManager::instance()->addExperienceToParty(xpPerHit);
+            return dmg;
+        };
         if (m_autoAttack) {
             for (int i = 0; i < m_combatState->participantCount(); ++i) {
                 CombatParticipant& p = m_combatState->participant(i);
@@ -2466,7 +2476,7 @@ QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
                         int t = tgt;
                         if (t < 0) t = firstLivingMemberOfGroup(m_combatState->selectedGroup());
                         if (t < 0) t = selectFirstLivingMonster();
-                        if (t >= 0) { provokeMonsterGroupOf(t); QString r; m_combatActions->attackFor(i, t, r); out += r + "\n"; }
+                        if (t >= 0) { provokeMonsterGroupOf(t); QString r; attackForXp(i, t, r); out += r + "\n"; }
                     } else if (act == PendingAction::Defend) {
                         QString r; m_combatActions->defendFor(i, r); out += r + "\n";
                     }
@@ -2474,7 +2484,7 @@ QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
                 } else if (!freeStrike) {
                     int t = firstLivingMemberOfGroup(m_combatState->selectedGroup());
                     if (t < 0) t = selectFirstLivingMonster();
-                    if (t >= 0) { provokeMonsterGroupOf(t); QString r; m_combatActions->attackFor(i, t, r); out += r + "\n"; }
+                    if (t >= 0) { provokeMonsterGroupOf(t); QString r; attackForXp(i, t, r); out += r + "\n"; }
                 }
             }
         } else if (m_pending != PendingAction::None) {
@@ -2486,7 +2496,7 @@ QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
                 int t = tgt;
                 if (t < 0) t = firstLivingMemberOfGroup(m_combatState->selectedGroup());
                 if (t < 0) t = selectFirstLivingMonster();
-                if (t >= 0) { provokeMonsterGroupOf(t); QString r; m_combatActions->attackFor(active, t, r); out += r + "\n"; }
+                if (t >= 0) { provokeMonsterGroupOf(t); QString r; attackForXp(active, t, r); out += r + "\n"; }
             } else if (act == PendingAction::Defend) {
                 QString r; m_combatActions->defendFor(active, r); out += r + "\n";
             }
