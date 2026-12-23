@@ -1,6 +1,18 @@
 # Release Notes
 
-**Latest:** v7.19.3 — Create-Character Guild Default + Combat Wipe/XP Fixes
+**Latest:** v7.20.0 — Combat Feed Categorization + 1-Man Combat Wipe Fix
+
+## v7.20.0 — Combat Feed Categorization + 1-Man Combat Wipe Fix (2026-12-23)
+
+Cumulative release since v7.19.3. The dungeon message feed now tags every line by the 5-section category spec (Combat/Kills/Magic/Spawns/Monster/Party/Explore/System/Event) with per-hit XP, floor-tagged kills, spawn detection and a classifier for untagged lines — no unsubstituted placeholders. Combat fix: party participation is gated on HP (hp>0) instead of a stale isAlive flag, so a lone half-alive member (hp>0, isAlive=false) is no longer dropped at combat start (which produced 0 living players and an instant game over); the same HP-is-truth rule is applied to hunger, character switching, victory XP and the party panel/status.
+
+### Combat feed
+- Every log line tagged `[Category]` with per-section colors; the combat tick emits tagged lines (per-hit XP · `— Floor N` on kills, spawn detection via participant diff, untagged lines classified by `categorizeLine`).
+
+### Combat fix (1-man wipe)
+- `startCombatAt` includes any member with hp>0 (was `!isAlive || hp<=0`), so a half-alive lone member fights instead of being dropped to 0 players → instant wipe. Reconciled hunger (559), switch guard (2245), victory XP (2803), and party panel/status (3178/3189) to the same HP-is-truth rule. The wipe still requires every member hp<=0.
+
+**Verified:** clean build (0 errors; binary reports v7.20.0); headless probe — half-alive lone member (hp30, isAlive=false) now included and wins (was 0 players → instant wipe). Runtime/feel: player playtest.
 
 ## v7.19.3 — Create-Character Guild Default + Combat Wipe/XP Fixes (2026-12-23)
 

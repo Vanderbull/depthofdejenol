@@ -277,15 +277,92 @@ void DungeonDialog::fitViewport()
     }
 }
 
+namespace {
+// Play-by-play category colors (spec §1–§5).
+QString categoryColor(const QString& category)
+{
+    static const QHash<QString, QString> kColor = {
+        {"Combat", "#d8d8d8"}, {"Kills", "#ffd700"}, {"Magic", "#c9a0ff"},
+        {"Spawns", "#7ec8e3"}, {"Monster", "#ff9d7e"}, {"Explore", "#9ad0a0"},
+        {"Party", "#e3c07a"}, {"System", "#b0b0b0"}, {"Event", "#b0b0b0"},
+    };
+    const auto it = kColor.constFind(category);
+    return it != kColor.end() ? it.value() : QString("#b0b0b0");
+}
+
+// A single feed line: colored [Category] tag + rich message (HTML-safe).
+QString catTag(const QString& category, const QString& message)
+{
+    return QString("<span style='color:%1;'><b>[%2]</b></span> %3")
+        .arg(categoryColor(category), category, message);
+}
+
+// True when a message already carries per-line category tags (the combat tick
+// builds a multi-line tagged buffer); logMessage then appends it raw so the
+// tags are not re-wrapped in an outer [Event].
+bool hasCategoryTag(const QString& s)
+{
+    return s.contains("[Combat]") || s.contains("[Kills]") || s.contains("[Magic]")
+        || s.contains("[Spawns]") || s.contains("[Monster]") || s.contains("[Explore]")
+        || s.contains("[Party]") || s.contains("[System]");
+}
+
+// Curated classifier for untagged one-liners (exploration/party/reward notices
+// that reach logMessage directly rather than the combat tick). Ordered:
+// specific phrases before generic keywords; first match wins. Falls back to
+// "Event". Combat hits/crits/status are emitted by the tick (already tagged),
+// so this only classifies non-combat narrative.
+QString categorizeLine(const QString& m)
+{
+    const auto has = [&](const char* s) { return m.contains(QString::fromUtf8(s), Qt::CaseInsensitive); };
+    // Combat resolution/rewards routed through logMessage (not the tick).
+    if (has("Victory!") || has("Stolen gold returned")) return "Kills";
+    // Spawn/generation notes.
+    if (has("monster(s) fall outside")) return "Spawns";
+    // Exploration: movement, obstacles, doors, stairs, teleports.
+    if (has("dungeon wall") || has("wall blocks your path") || has("solid rock wall")
+        || has("solid wall") || has("secret door") || has("hidden door") || has("search reveals")
+        || has("pick the lock") || has("unlock the chest") || has("chest lock")
+        || has("the door opens") || has("opens the door") || has("locked. It needs")
+        || has("stairs") || has("stair") || has("deepest floor") || has("descend")
+        || has("teleports you") || has("teleporter") || has("flings you") || has("sunlight")
+        || has("The City") || has("The Abyss") || has("Abyssal Heart") || has("turn to the"))
+        return "Explore";
+    // Hazards & traps.
+    if (has("trap") || has("quicksand") || has("swallows") || has("misfires") || has("consumes")
+        || has("drains") || has("blinding flash") || has("rune-lever") || has("Rune-lever"))
+        return "Explore";
+    // Loot & chests & drops.
+    if (has("chest") || has("loot") || has("Loot:") || has("treasure chest") || has("already empty")
+        || has("monster dropped a") || has("nothing here to pick up") || has("no trap here")
+        || (has("gain") && has("gold")))
+        return "Explore";
+    if (has("Quest reward")) return "Party";
+    // Party & resource: inventory, rest/health, encumbrance, companions.
+    if (has("Cannot drop") || has("Dropped ") || has("No usable items") || has("inventory")
+        || has("pack") || (has("recover") && has("HP")) || has("rest and recover")
+        || has("carried body") || has("unconscious") || has("knocked") || has("companion")
+        || has("pet") || has("can't equip") || has("can't use"))
+        return "Party";
+    return "Event";
+}
+} // namespace
+
 void DungeonDialog::logMessage(const QString& message)
 {
-    if (m_messageLog) {
-        // QTextBrowser wraps rich text per line and sizes each paragraph to fit,
-        // so entries never overlap. append() adds a new block; scroll to bottom.
-        m_messageLog->append(message);
-        QScrollBar *sb = m_messageLog->verticalScrollBar();
-        sb->setValue(sb->maximum());
+    if (!m_messageLog) return;
+    QString line;
+    if (hasCategoryTag(message)) {
+        line = message; // combat tick: per-line [Category] tags already present
+    } else {
+        const QString cat = categorizeLine(message);
+        line = (cat == "Event")
+             ? QString("<span style='color:%1;'><b>[Event]</b></span> %2").arg(categoryColor("Event"), message)
+             : catTag(cat, message);
     }
+    m_messageLog->append(line);
+    QScrollBar *sb = m_messageLog->verticalScrollBar();
+    sb->setValue(sb->maximum());
 }
 
 void DungeonDialog::updateGoldLabel()
@@ -479,7 +556,7 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
     const int posX = gsm->getGameValue("DungeonX").toInt();
     const int posY = gsm->getGameValue("DungeonY").toInt();
     for (int i = 0; i < members.size(); ++i) {
-        if (!members[i].isAlive) continue;
+        if (members[i].hp <= 0) continue;  // HP is truth: feed/damage hp>0 members
         members[i].consumeHunger(1);
         if (members[i].isStarving()) {
             members[i].hp = qMax(0, members[i].hp - 1);
@@ -1833,14 +1910,19 @@ bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
 
     // Add party members
     auto& members = gsm->getPartyMembers();
+    // HP is the source of truth for participation (consistent with the wipe
+    // failsafe in CombatDeathHandler/DeathRecovery): a member with hp > 0 fights
+    // even if a stale isAlive flag is false; only hp <= 0 is excluded. A lone
+    // hp>0 member must never be dropped here or the fight starts with 0 players
+    // and instant-wipes.
     for (int i = 0; i < members.size(); ++i) {
         const Character& c = members[i];
-        if (!c.isAlive || c.hp <= 0) continue;
+        if (c.hp <= 0) continue;
 
         CombatParticipant p;
         p.name = c.name;
         p.isPlayer = true;
-        p.isAlive = true;
+        p.isAlive = (c.hp > 0);
         p.charIdx = i;
         p.hp = c.hp;
         p.maxHp = c.maxHp;
@@ -2165,7 +2247,7 @@ void DungeonDialog::setActiveCharacter(int charIdx)
     const auto& members = gsm->getPartyMembers();
     if (charIdx < 0 || charIdx >= members.size()) return;
     const Character& c = members[charIdx];
-    if (!c.isAlive || c.hp <= 0) return; // can't switch to a dead member
+    if (c.hp <= 0) return; // can't switch to a dead member (HP is truth)
     gsm->setCurrentCharacterIndex(charIdx);
     if (m_inCombat && m_combatState) {
         const int p = participantForCharacter(charIdx);
@@ -2434,6 +2516,28 @@ QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
     QString out;
     ensureActiveCharacterAlive();
     const int active = activePlayerIndex();
+    const int floorLvl = gameStateManager::instance()->getGameValue("DungeonLevel").toInt();
+    const QString floorSuffix = QString(" — Floor %1").arg(floorLvl);
+
+    // Categorized feed emission (spec §1–§5): each line carries its [Category].
+    auto logLine = [&](const QString& category, const QString& message) {
+        out += catTag(category, message) + "\n";
+    };
+    auto isKillMessage = [](const QString& m) {
+        return m.contains("kills", Qt::CaseInsensitive) || m.contains("slain", Qt::CaseInsensitive)
+            || m.contains("killed", Qt::CaseInsensitive) || m.contains("has fallen", Qt::CaseInsensitive);
+    };
+
+    // Spawn detection: snapshot roles up front so genuine arrivals/summons
+    // (new monster indices) log as [Spawns], while a companion that turns
+    // hostile (bind break) is NOT re-reported as a spawn.
+    QSet<int> monsterBefore, companionBefore;
+    for (int i = 0; i < m_combatState->participantCount(); ++i) {
+        const CombatParticipant& p = m_combatState->participant(i);
+        if (p.isPlayer) continue;
+        if (p.isCompanion) companionBefore.insert(i);
+        else if (p.isAlive) monsterBefore.insert(i);
+    }
 
     // 1. Aggression roll (§6): per non-hostile group. A flip grants a free
     //    opening strike and skips the party's AUTO-ATTACK this tick (manual
@@ -2444,7 +2548,7 @@ QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
         const AggressionResult r = m_combatState->rollAggression(g, m_rng);
         if (r.flipped) {
             freeStrike = true;
-            out += QString("%1 turns hostile! (free opening strike)").arg(m_combatState->group(g)->templateName) + "\n";
+            logLine("Monster", QString("%1 turns hostile! (free opening strike)").arg(m_combatState->group(g)->templateName));
         }
     }
 
@@ -2453,14 +2557,16 @@ QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
     //    targeted one; everyone else (and the active with no manual) auto-attacks
     //    a valid enemy. Without auto-fight, only the active acts (manual/auto).
     if (includePlayerAction && active >= 0) {
-        // XP per hit: a successful party-member hit awards a small amount
-        // immediately (party-split, like the victory payout). The victory
-        // bonus in handleVictory is still paid on top.
-        const int floorLvl = gameStateManager::instance()->getGameValue("DungeonLevel").toInt();
         const int xpPerHit = qMax(1, qRound(1.0 + floorLvl * 0.5));
-        auto attackForXp = [&](int attackerIdx, int targetIdx, QString& r) {
+        auto attackForXp = [&](int attackerIdx, int targetIdx) {
+            QString r;
             const int dmg = m_combatActions->attackFor(attackerIdx, targetIdx, r);
-            if (dmg > 0) gameStateManager::instance()->addExperienceToParty(xpPerHit);
+            if (dmg > 0) {
+                gameStateManager::instance()->addExperienceToParty(xpPerHit);
+                r += QString(" · XP +%1").arg(xpPerHit);
+            }
+            const bool kill = isKillMessage(r);
+            logLine(kill ? "Kills" : "Combat", r + (kill ? floorSuffix : QString()));
             return dmg;
         };
         if (m_autoAttack) {
@@ -2475,15 +2581,15 @@ QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
                         int t = tgt;
                         if (t < 0) t = firstLivingMemberOfGroup(m_combatState->selectedGroup());
                         if (t < 0) t = selectFirstLivingMonster();
-                        if (t >= 0) { provokeMonsterGroupOf(t); QString r; attackForXp(i, t, r); out += r + "\n"; }
+                        if (t >= 0) { provokeMonsterGroupOf(t); attackForXp(i, t); }
                     } else if (act == PendingAction::Defend) {
-                        QString r; m_combatActions->defendFor(i, r); out += r + "\n";
+                        QString r; m_combatActions->defendFor(i, r); logLine("Combat", r);
                     }
                     // Spell/Item/Flee: applied immediately by their handlers; the active already acted.
                 } else if (!freeStrike) {
                     int t = firstLivingMemberOfGroup(m_combatState->selectedGroup());
                     if (t < 0) t = selectFirstLivingMonster();
-                    if (t >= 0) { provokeMonsterGroupOf(t); QString r; attackForXp(i, t, r); out += r + "\n"; }
+                    if (t >= 0) { provokeMonsterGroupOf(t); attackForXp(i, t); }
                 }
             }
         } else if (m_pending != PendingAction::None) {
@@ -2495,9 +2601,9 @@ QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
                 int t = tgt;
                 if (t < 0) t = firstLivingMemberOfGroup(m_combatState->selectedGroup());
                 if (t < 0) t = selectFirstLivingMonster();
-                if (t >= 0) { provokeMonsterGroupOf(t); QString r; attackForXp(active, t, r); out += r + "\n"; }
+                if (t >= 0) { provokeMonsterGroupOf(t); attackForXp(active, t); }
             } else if (act == PendingAction::Defend) {
-                QString r; m_combatActions->defendFor(active, r); out += r + "\n";
+                QString r; m_combatActions->defendFor(active, r); logLine("Combat", r);
             }
         }
     }
@@ -2512,12 +2618,16 @@ QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
                 // Bind broke: the companion becomes a Hostile monster group (§4).
                 c.hostile = true; c.isPlayer = false;
                 m_combatState->addGroup(c.name, QList<int>{i}, Attitude::Hostile, 0);
-                out += QString("%1's bind broke — it turns hostile!").arg(c.name) + "\n";
+                logLine("Monster", QString("%1's bind broke — it turns hostile!").arg(c.name));
                 continue;
             }
         }
         const int t = firstLivingMonsterInHostileGroup();
-        if (t >= 0 && t != i) { QString r; m_combatActions->attackFor(i, t, r); out += r + "\n"; }
+        if (t >= 0 && t != i) {
+            QString r; m_combatActions->attackFor(i, t, r);
+            const bool kill = isKillMessage(r);
+            logLine(kill ? "Kills" : "Party", r + (kill ? floorSuffix : QString()));
+        }
     }
 
     // 4. Enemy group actions: each living monster in a Hostile group acts (§4/§6).
@@ -2525,18 +2635,27 @@ QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
         if (m_combatState->group(g)->attitude != Attitude::Hostile) continue;
         for (int mi : m_combatState->livingMembers(g)) {
             const QString r = m_monsterAI->takeTurnFor(mi);
-            if (!r.isEmpty()) out += r + "\n";
+            if (!r.isEmpty()) logLine("Monster", r);
         }
     }
     // Safety: any living non-player non-companion monster not grouped acts.
     for (int i = 0; i < m_combatState->participantCount(); ++i) {
         const CombatParticipant& p = m_combatState->participant(i);
         if (p.isPlayer || p.isCompanion || !p.isAlive) continue;
-        if (!isMonsterInAnyGroup(i)) { const QString r = m_monsterAI->takeTurnFor(i); if (!r.isEmpty()) out += r + "\n"; }
+        if (!isMonsterInAnyGroup(i)) { const QString r = m_monsterAI->takeTurnFor(i); if (!r.isEmpty()) logLine("Monster", r); }
+    }
+    // Genuine arrivals/summons this tick (new monster indices) — a companion
+    // that turned hostile keeps its old index and is excluded via companionBefore.
+    for (int i = 0; i < m_combatState->participantCount(); ++i) {
+        const CombatParticipant& p = m_combatState->participant(i);
+        if (p.isPlayer || p.isCompanion || !p.isAlive) continue;
+        if (!monsterBefore.contains(i) && !companionBefore.contains(i))
+            logLine("Spawns", QString("%1 arrived/summoned (Floor %2)").arg(p.name).arg(floorLvl));
     }
 
     // 4b. Deaths: log them and drop dead monsters from the map positions.
-    for (const QString& d : m_deathHandler->processDeaths()) out += d + "\n";
+    for (const QString& d : m_deathHandler->processDeaths())
+        logLine("Kills", d + floorSuffix);
     QSet<QString> deadMonsters;
     for (int i = 0; i < m_combatState->participantCount(); ++i) {
         const CombatParticipant& p = m_combatState->participant(i);
@@ -2550,7 +2669,7 @@ QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
     if (removedPos) { renderWireframeView(); drawMinimap(); }
 
     // 5. Tick status effects (per tick instead of per round).
-    for (const QString& s : m_combatActions->tickStatusEffects()) out += s + "\n";
+    for (const QString& s : m_combatActions->tickStatusEffects()) logLine("Magic", s);
 
     // 6. Victory/cleanup.
     if (m_combatState->isCombatOver()) {
@@ -2686,7 +2805,7 @@ void DungeonDialog::handleVictory()
     // Award guild experience to living party members
     for (int i = 0; i < gsm->getParty().members.size(); ++i) {
         Character& member = gsm->getPartyMember(i);
-        if (!member.isAlive) continue;
+        if (member.hp <= 0) continue;  // HP is truth: award XP to living members
         for (auto it = member.guildLevels.constBegin(); it != member.guildLevels.constEnd(); ++it) {
             member.addGuildExperience(it.key(), xp);
         }
@@ -2984,15 +3103,21 @@ QString DungeonDialog::autoActCombatTurn()
         return QString();
     const int idx = m_turnEngine->currentParticipantIndex();
     const CombatParticipant& cur = m_combatState->participant(idx);
+    const int floorLvl = gameStateManager::instance()->getGameValue("DungeonLevel").toInt();
+    const QString floorSuffix = QString(" — Floor %1").arg(floorLvl);
+    auto isKill = [](const QString& m) {
+        return m.contains("kills", Qt::CaseInsensitive) || m.contains("slain", Qt::CaseInsensitive)
+            || m.contains("killed", Qt::CaseInsensitive) || m.contains("has fallen", Qt::CaseInsensitive);
+    };
     if (cur.isCompanion && cur.hostile) {
         // Broken companion: fight the party like an enemy (MonsterAI targets players).
-        return m_monsterAI->takeTurn();
+        return catTag("Monster", m_monsterAI->takeTurn());
     }
     if (cur.isCompanion) {
         // Friendly ally: target the lowest-HP living monster (finish kills).
         const auto monsters = m_combatState->livingMonsterIndices();
         if (monsters.isEmpty())
-            return QStringLiteral("%1 has no target!").arg(cur.name);
+            return catTag("Monster", QString("%1 has no target!").arg(cur.name));
         int target = monsters.first();
         int lowest = m_combatState->participant(target).hp;
         for (int mi : monsters) {
@@ -3002,9 +3127,10 @@ QString DungeonDialog::autoActCombatTurn()
         QString result;
         m_combatActions->attack(target, result, false);
         m_turnEngine->markCurrentActed();
-        return result;
+        const bool kill = isKill(result);
+        return catTag(kill ? "Kills" : "Party", result + (kill ? floorSuffix : QString()));
     }
-    return m_monsterAI->takeTurn(); // normal monster
+    return catTag("Monster", m_monsterAI->takeTurn()); // normal monster
 }
 
 void DungeonDialog::updatePartyPanel()
@@ -3054,7 +3180,7 @@ void DungeonDialog::updatePartyPanel()
         // Out of combat: all party members (no reliable formation row outside a fight).
         for (int i = 0; i < members.size(); ++i) {
             const Character& c = members[i];
-            addMember(c.name, true, i, c.isAlive && c.hp > 0, c.hp, c.maxHp,
+            addMember(c.name, true, i, c.hp > 0, c.hp, c.maxHp,
                       c.hunger, c.maxHunger, false, CombatRow::Front);
         }
     }
@@ -3065,7 +3191,7 @@ void DungeonDialog::updatePartyPanel()
 QString DungeonDialog::partyMemberStatusText(const Character& c)
 {
     QString status;
-    if (!c.isAlive || c.hp <= 0) {
+    if (c.hp <= 0) {
         status = "DEAD";
     } else {
         int pct = (c.maxHp > 0) ? (c.hp * 100 / c.maxHp) : 0;
