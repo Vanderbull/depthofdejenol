@@ -4170,6 +4170,37 @@ void DungeonDialog::renderWireframeView() {
     int xs[] = {0, 75, 120, 150}; 
     int ys[] = {0, 75, 120, 150};
 
+    // Group same-named monsters on adjacent (8-conn) tiles so labels can show a count.
+    QMap<QPair<int, int>, int> monsterGroupSize;
+    QMap<QPair<int, int>, bool> monsterProcessed;
+    for (auto it = m_monsterPositions.constBegin(); it != m_monsterPositions.constEnd(); ++it) {
+        if (monsterProcessed.value(it.key())) continue;
+        const QString nm = it.value();
+        QList<QPair<int, int>> comp;
+        QMap<QPair<int, int>, bool> compSeen;
+        QList<QPair<int, int>> queue;
+        queue.append(it.key());
+        compSeen.insert(it.key(), true);
+        while (!queue.isEmpty()) {
+            const QPair<int, int> c = queue.takeFirst();
+            comp.append(c);
+            for (int dx = -1; dx <= 1; ++dx)
+                for (int dy = -1; dy <= 1; ++dy) {
+                    if (dx == 0 && dy == 0) continue;
+                    const QPair<int, int> n(c.first + dx, c.second + dy);
+                    if (compSeen.contains(n)) continue;
+                    if (!m_monsterPositions.contains(n)) continue;
+                    if (m_monsterPositions.value(n) != nm) continue;
+                    compSeen.insert(n, true);
+                    queue.append(n);
+                }
+        }
+        for (const auto& c : comp) {
+            monsterGroupSize.insert(c, comp.size());
+            monsterProcessed.insert(c, true);
+        }
+    }
+
     for (int d = 2; d >= 0; --d) {
         // 1. Calculate tile coordinates for the CENTER path
         int tx = px, ty = py;
@@ -4277,13 +4308,15 @@ void DungeonDialog::renderWireframeView() {
         }
 
         // Check if there is a monster at this coordinate
-        bool hasMonster = m_monsterPositions.contains({tx, ty});
+        const bool hasMonster = m_monsterPositions.contains({tx, ty});
+        const QString monsterName = hasMonster ? m_monsterPositions.value({tx, ty}) : QString();
+        const int groupCount = hasMonster ? monsterGroupSize.value({tx, ty}, 1) : 0;
 
         // ... (draw floor and side walls)
 
-        // Draw the monster if present
+        // Draw the monster if present (billboard + name/count label)
         if (hasMonster) {
-            drawMonster(d, xL, xR, yB);
+            drawMonster(d, xL, xR, yB, monsterName, groupCount);
         }   
 
         // --- 4. FRONT WALL (Main Path) ---
@@ -4375,7 +4408,7 @@ void DungeonDialog::drawChute(int d, int xL, int xR, int yB, int nxL, int nxR, i
     m_dungeonScene->addPolygon(leftInner, QPen(Qt::NoPen), QBrush(QColor(depthShade, depthShade, depthShade)));
 }
 
-void DungeonDialog::drawMonster(int d, int xL, int xR, int yB) {
+void DungeonDialog::drawMonster(int d, int xL, int xR, int yB, const QString& monsterName, int groupCount) {
     // Calculate size based on depth
     // d=0 (Near): Large, d=2 (Far): Small
     int monsterWidth = (xR - xL) * 0.6; 
@@ -4390,12 +4423,81 @@ void DungeonDialog::drawMonster(int d, int xL, int xR, int yB) {
     int shade = qMax(0, 200 - (d * 60));
     QColor monsterColor(shade, 0, 0); // Dark red silhouette
 
-    // Draw a simple head and body (billboard style)
-    QRect body(xPos, yPos + (monsterHeight * 0.3), monsterWidth, monsterHeight * 0.7);
-    QRect head(centerX - (monsterWidth / 4), yPos, monsterWidth / 2, monsterHeight * 0.4);
+    // Prefer the bestiary image when available; else the silhouette billboard.
+    static QMap<QString, QString> imagePaths;   // name -> resolved image path
+    static QMap<QString, QPixmap> imageCache;   // name -> pixmap (null when unavailable)
+    if (imagePaths.isEmpty()) {
+        const QStringList bestiaryCandidates = {
+            QStringLiteral("data/bestiary.json"),
+            QCoreApplication::applicationDirPath() + QStringLiteral("/data/bestiary.json"),
+            QCoreApplication::applicationDirPath() + QStringLiteral("/../data/bestiary.json"),
+            QStringLiteral("../data/bestiary.json"),
+        };
+        for (const QString& bp : bestiaryCandidates) {
+            QFile file(bp);
+            if (!file.exists() || !file.open(QIODevice::ReadOnly)) continue;
+            const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+            file.close();
+            if (!doc.isObject()) continue;
+            const QJsonArray arr = doc.object().value(QStringLiteral("monsters")).toArray();
+            for (const QJsonValue& v : arr) {
+                const QJsonObject o = v.toObject();
+                const QString name = o.value(QStringLiteral("name")).toString();
+                const QString rel = o.value(QStringLiteral("image")).toString();
+                if (name.isEmpty() || rel.isEmpty()) continue;
+                const QStringList cands = { rel,
+                    QCoreApplication::applicationDirPath() + '/' + rel,
+                    QCoreApplication::applicationDirPath() + "/../" + rel,
+                    "../" + rel };
+                for (const QString& p : cands) {
+                    if (QFile::exists(p)) { imagePaths.insert(name, p); break; }
+                }
+            }
+            break;
+        }
+    }
+    QPixmap pix;
+    if (imageCache.contains(monsterName)) {
+        pix = imageCache.value(monsterName);
+    } else {
+        const QString path = imagePaths.value(monsterName);
+        if (!path.isEmpty()) {
+            pix = QPixmap(path);
+            if (pix.isNull()) imageCache.insert(monsterName, QPixmap());
+            else imageCache.insert(monsterName, pix);
+        } else {
+            imageCache.insert(monsterName, QPixmap());
+        }
+    }
 
-    m_dungeonScene->addEllipse(head, QPen(Qt::black), QBrush(monsterColor));
-    m_dungeonScene->addRect(body, QPen(Qt::black), QBrush(monsterColor));
+    int spriteTop = yPos;
+    if (!pix.isNull()) {
+        // Draw the bestiary image into the billboard footprint, sitting on the floor.
+        const QPixmap scaled = pix.scaled(monsterWidth, monsterHeight, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        const int ix = centerX - scaled.width() / 2;
+        const int iy = yB - scaled.height();
+        auto pixmapItem = m_dungeonScene->addPixmap(scaled);
+        pixmapItem->setPos(ix, iy);
+        spriteTop = iy;
+    } else {
+        // Draw a simple head and body (billboard style) fallback.
+        QRect body(xPos, yPos + (monsterHeight * 0.3), monsterWidth, monsterHeight * 0.7);
+        QRect head(centerX - (monsterWidth / 4), yPos, monsterWidth / 2, monsterHeight * 0.4);
+        m_dungeonScene->addEllipse(head, QPen(Qt::black), QBrush(monsterColor));
+        m_dungeonScene->addRect(body, QPen(Qt::black), QBrush(monsterColor));
+    }
+
+    // Name (+ count when part of a same-named group) label above the sprite
+    const QString label = (groupCount > 1)
+        ? QStringLiteral("%1 x%2").arg(monsterName).arg(groupCount)
+        : monsterName;
+    QFont labelFont;
+    labelFont.setPointSize(qMax(6, 9 - d));   // shrink/fade with depth
+    labelFont.setBold(true);
+    auto labelItem = m_dungeonScene->addText(label, labelFont);
+    labelItem->setDefaultTextColor(QColor(255, 240, 180, qMax(90, 235 - d * 60)));
+    const QRectF br = labelItem->boundingRect();
+    labelItem->setPos(centerX - br.width() / 2.0, spriteTop - br.height() - 3);
 }
 
 void DungeonDialog::drawTeleporter(int d, int xL, int xR, int yB, int nxL, int nxR, int nyB) 
