@@ -9,6 +9,7 @@
 #include <QtWidgets>
 #include <QMessageBox>
 #include <QAbstractItemView>
+#include <QScrollArea>
 
 CharacterSheetDialog::CharacterSheetDialog(QWidget *parent) : QDialog(parent) {
     setupUi();
@@ -26,9 +27,21 @@ CharacterSheetDialog::~CharacterSheetDialog() = default;
 
 void CharacterSheetDialog::setupUi() {
     setWindowTitle(tr("Character Sheet"));
-    applyCityDialogSize(this);
+    // Normal (not fullscreen) window; content is compacted to fit one screen
+    // with no scrolling.
+    setWindowFlags(Qt::Window | Qt::WindowTitleHint | Qt::WindowSystemMenuHint |
+                   Qt::WindowCloseButtonHint | Qt::WindowMinimizeButtonHint);
+    setMinimumSize(QSize(780, 600));
+    resize(QSize(1100, 900));
+
+    // Compact base font so every section fits one window.
+    QFont base = font();
+    base.setPointSize(9);
+    setFont(base);
 
     auto *mainLayout = new QVBoxLayout(this);
+    mainLayout->setContentsMargins(8, 8, 8, 8);
+    mainLayout->setSpacing(4);
 
     // Member selector
     auto *selectorLayout = new QHBoxLayout;
@@ -51,15 +64,20 @@ void CharacterSheetDialog::setupUi() {
     m_hungerLabel = new QLabel;
     m_goldLabel = new QLabel;
     m_playTimeLabel = new QLabel;
-    mainLayout->addWidget(m_raceLabel);
-    mainLayout->addWidget(m_classLabel);
-    mainLayout->addWidget(m_levelLabel);
-    mainLayout->addWidget(m_xpLabel);
-    mainLayout->addWidget(m_hpLabel);
-    mainLayout->addWidget(m_manaLabel);
-    mainLayout->addWidget(m_hungerLabel);
-    mainLayout->addWidget(m_goldLabel);
-    mainLayout->addWidget(m_playTimeLabel);
+    // Compact 3x2 grid instead of nine stacked lines.
+    auto *identityGrid = new QGridLayout;
+    identityGrid->setHorizontalSpacing(18);
+    identityGrid->setVerticalSpacing(1);
+    identityGrid->addWidget(m_raceLabel, 0, 0);
+    identityGrid->addWidget(m_classLabel, 0, 1);
+    identityGrid->addWidget(m_levelLabel, 0, 2);
+    identityGrid->addWidget(m_xpLabel, 1, 0);
+    identityGrid->addWidget(m_hpLabel, 1, 1);
+    identityGrid->addWidget(m_manaLabel, 1, 2);
+    identityGrid->addWidget(m_hungerLabel, 2, 0);
+    identityGrid->addWidget(m_goldLabel, 2, 1);
+    identityGrid->addWidget(m_playTimeLabel, 2, 2);
+    mainLayout->addLayout(identityGrid);
     m_statPointsLabel = new QLabel;
     m_statPointsLabel->setStyleSheet("font-weight: bold; color: #2c5f2d;");
     mainLayout->addWidget(m_statPointsLabel);
@@ -72,17 +90,15 @@ void CharacterSheetDialog::setupUi() {
     m_statsTable = new QTableWidget(6, 3);
     m_statsTable->setHorizontalHeaderLabels({tr("Stat"), tr("Value"), tr("Spend")});
     m_statsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_statsTable->setMaximumHeight(150);
     statsLayout->addWidget(m_statsTable);
     mainLayout->addWidget(statsGroup);
 
     // Equipment table
     auto *equipGroup = new QGroupBox(tr("Equipped Items"));
     auto *equipLayout = new QVBoxLayout(equipGroup);
-    m_equipTable = new QTableWidget(0, 3);
-    m_equipTable->setHorizontalHeaderLabels({tr("Slot"), tr("Item"), tr("Bonus")});
+    m_equipTable = new QTableWidget(0, 4);
+    m_equipTable->setHorizontalHeaderLabels({tr("Slot"), tr("Item"), tr("Bonus"), tr("Details")});
     m_equipTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_equipTable->setMaximumHeight(120);
     equipLayout->addWidget(m_equipTable);
     mainLayout->addWidget(equipGroup);
 
@@ -92,16 +108,14 @@ void CharacterSheetDialog::setupUi() {
     m_guildTable = new QTableWidget(0, 2);
     m_guildTable->setHorizontalHeaderLabels({tr("Guild"), tr("Level")});
     m_guildTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_guildTable->setMaximumHeight(100);
     guildLayout->addWidget(m_guildTable);
     mainLayout->addWidget(guildGroup);
 
-    // Spells
+    // Spells (non-scrolling label — everything visible at once)
     auto *spellsGroup = new QGroupBox(tr("Known Spells"));
     auto *spellsLayout = new QVBoxLayout(spellsGroup);
-    m_spellsText = new QTextEdit;
-    m_spellsText->setReadOnly(true);
-    m_spellsText->setMaximumHeight(100);
+    m_spellsText = new QLabel;
+    m_spellsText->setWordWrap(true);
     spellsLayout->addWidget(m_spellsText);
     mainLayout->addWidget(spellsGroup);
 
@@ -117,45 +131,14 @@ void CharacterSheetDialog::setupUi() {
     m_skillPointsLabel = new QLabel(tr("Skill Points: 0"));
     skillLayout->addWidget(m_skillPointsLabel);
 
-    m_learnSkillButton = new QPushButton(tr("Learn Selected Skill"));
+    m_learnSkillButton = new QPushButton(tr("Learn"));
+    m_learnSkillButton->setFixedSize(70, 24);
     skillLayout->addWidget(m_learnSkillButton);
 
     mainLayout->addWidget(skillGroup);
 
-    // ============================================================
-    // v6.1k: Additional character data
-    // ============================================================
-
-    // Spouse
-    auto *spouseGroup = new QGroupBox(tr("Spouse & Family"));
-    auto *spouseLayout = new QHBoxLayout(spouseGroup);
-    spouseLayout->addWidget(new QLabel(tr("Spouse:")));
-    m_spouseLabel = new QLabel;
-    spouseLayout->addWidget(m_spouseLabel);
-    spouseLayout->addStretch();
-    m_childrenLabel = new QLabel;
-    spouseLayout->addWidget(m_childrenLabel);
-    mainLayout->addWidget(spouseGroup);
-
-    // Status effects
-    auto *statusGroup = new QGroupBox(tr("Status"));
-    auto *statusLayout = new QHBoxLayout(statusGroup);
-    statusLayout->addWidget(new QLabel(tr("Status:")));
-    m_statusLabel = new QLabel;
-    statusLayout->addWidget(m_statusLabel);
-    statusLayout->addStretch();
-    mainLayout->addWidget(statusGroup);
-
-    // Companion skills
-    auto *companionGroup = new QGroupBox(tr("Companions"));
-    auto *companionLayout = new QVBoxLayout(companionGroup);
-    m_companionTable = new QTableWidget(5, 3);
-    m_companionTable->setHorizontalHeaderLabels({tr("Name"), tr("Level"), tr("Skill")});
-    m_companionTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    companionLayout->addWidget(m_companionTable);
-    m_companionPointsLabel = new QLabel(tr("Companion Points: 0"));
-    companionLayout->addWidget(m_companionPointsLabel);
-    mainLayout->addWidget(companionGroup);
+    // (Spouse/Family, Status, Companion skills, Owned Companions removed —
+    //  not core D&D sheet content; the data still lives on the Character.)
 
     // Inventory
     auto *invGroup = new QGroupBox(tr("Inventory"));
@@ -163,7 +146,6 @@ void CharacterSheetDialog::setupUi() {
     m_inventoryTable = new QTableWidget(0, 3);
     m_inventoryTable->setHorizontalHeaderLabels({tr("#" ), tr("Item"), tr("Status")});
     m_inventoryTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_inventoryTable->setMaximumHeight(150);
     invLayout->addWidget(m_inventoryTable);
     m_inventoryPointsLabel = new QLabel;
     invLayout->addWidget(m_inventoryPointsLabel);
@@ -215,14 +197,14 @@ void CharacterSheetDialog::refreshSheet() {
     m_levelLabel->setText(tr("Level: %1").arg(c.level));
     m_xpLabel->setText(tr("Experience: %1").arg(c.experience));
     m_hpLabel->setText(tr("HP: %1 / %2").arg(c.hp).arg(c.maxHp));
-    m_manaLabel->setText(tr("Mana: %1 / %2").arg(c.mana).arg(c.maxMana));
+    m_manaLabel->setText(tr("Spell Points: %1 / %2").arg(c.mana).arg(c.maxMana));
     m_hungerLabel->setText(tr("Hunger: %1 / %2 (%3%)")
                            .arg(c.hunger).arg(c.maxHunger).arg(c.hungerPercent()));
     // Warn in colour when the member is running low, so the sheet agrees with
     // the dungeon party panel.
     m_hungerLabel->setStyleSheet(c.isHungerLow() ? "color: #b8860b; font-weight: bold;"
                                                  : QString());
-    m_goldLabel->setText(tr("Gold: %1").arg(c.gold));
+    m_goldLabel->setText(tr("Gold: %1   (banked: %2)").arg(c.gold).arg(c.M579B));
 
     // Play time — show elapsed time for this run (HH:MM:SS).
     const qint64 secs = gsm->playTimeSeconds();
@@ -244,7 +226,7 @@ void CharacterSheetDialog::refreshSheet() {
     m_spendButtons.clear();
     for (int i = 0; i < statNames.size(); ++i) {
         m_statsTable->setItem(i, 0, new QTableWidgetItem(statNames[i]));
-        m_statsTable->setItem(i, 1, new QTableWidgetItem(QString::number(c.effectiveStat(statNames[i]))));
+        m_statsTable->setItem(i, 1, new QTableWidgetItem(QString("%1 (base %2)").arg(c.effectiveStat(statNames[i])).arg(c.baseStat(statNames[i]))));
 
         // Each row gets a spend button. Disabled when the pool is empty or the
         // stat is at its race cap — the player can see exactly what is left.
@@ -252,7 +234,7 @@ void CharacterSheetDialog::refreshSheet() {
         const bool canSpend = c.statPoints > 0 && (cap <= 0 || c.baseStat(statNames[i]) < cap);
         auto* btn = new QPushButton(canSpend ? tr("+") : tr("Max"));
         btn->setEnabled(canSpend);
-        btn->setMaximumWidth(40);
+        btn->setFixedSize(30, 20);
         btn->setProperty("statIndex", i);
         connect(btn, &QPushButton::clicked, this, [this, btn]() {
             onSpendStatPoint(btn->property("statIndex").toInt());
@@ -278,6 +260,17 @@ void CharacterSheetDialog::refreshSheet() {
             if (def->att > 0) bonus += tr("+%1 att ").arg(def->att);
             if (def->def > 0) bonus += tr("+%1 def").arg(def->def);
             m_equipTable->setItem(row, 2, new QTableWidgetItem(bonus.isEmpty() ? tr("-") : bonus));
+            // Requirements / cursed / hands — plain ItemDef data (read-only).
+            QString details;
+            if (def->strReq > 0) details += QString("STR>=%1  ").arg(def->strReq);
+            if (def->intReq > 0) details += QString("INT>=%1  ").arg(def->intReq);
+            if (def->wisReq > 0) details += QString("WIS>=%1  ").arg(def->wisReq);
+            if (def->conReq > 0) details += QString("CON>=%1  ").arg(def->conReq);
+            if (def->chaReq > 0) details += QString("CHA>=%1  ").arg(def->chaReq);
+            if (def->dexReq > 0) details += QString("DEX>=%1  ").arg(def->dexReq);
+            if (def->cursed) details += tr("Cursed  ");
+            if (def->nHands == 2) details += tr("Two-handed  ");
+            m_equipTable->setItem(row, 3, new QTableWidgetItem(details.trimmed().isEmpty() ? tr("-") : details));
             found = true;
             break;
         }
@@ -287,6 +280,7 @@ void CharacterSheetDialog::refreshSheet() {
             m_equipTable->setItem(row, 0, new QTableWidgetItem(ItemSlot::name(static_cast<ItemSlot::Slot>(slot))));
             m_equipTable->setItem(row, 1, new QTableWidgetItem(tr("(empty)")));
             m_equipTable->setItem(row, 2, new QTableWidgetItem(tr("-")));
+            m_equipTable->setItem(row, 3, new QTableWidgetItem(tr("-")));
         }
     }
 
@@ -304,16 +298,25 @@ void CharacterSheetDialog::refreshSheet() {
     if (sb.isLoaded()) {
         QList<SpellDef> spells = sb.spellsFor(c);
         if (spells.isEmpty()) {
-            m_spellsText->setPlainText(tr("No spells known."));
+            m_spellsText->setText(tr("No spells known."));
         } else {
             QStringList lines;
             for (const auto& s : spells) {
-                lines << tr("%1 (Mana: %2)").arg(s.name).arg(s.mana);
+                QString extra = tr("mana %1").arg(s.mana);
+                extra += tr(", req. guild level %1").arg(s.baseLevel);
+                if (!s.guilds.isEmpty()) extra += tr(", guilds: %1").arg(s.guilds.join(", "));
+                if (!s.requiredStats.isEmpty()) {
+                    QStringList stats;
+                    for (auto it = s.requiredStats.cbegin(); it != s.requiredStats.cend(); ++it)
+                        stats << it.key() + tr(">=%1").arg(it.value());
+                    extra += tr(", stats: %1").arg(stats.join(", "));
+                }
+                lines << tr("%1 (%2)").arg(s.name, extra);
             }
-            m_spellsText->setPlainText(lines.join("\n"));
+            m_spellsText->setText(lines.join("\n"));
         }
     } else {
-        m_spellsText->setPlainText(tr("Spell book not loaded."));
+        m_spellsText->setText(tr("Spell book not loaded."));
     }
 
     // Skill Allocation
@@ -336,51 +339,8 @@ void CharacterSheetDialog::refreshSheet() {
     // v6.1k: Additional character data
     // ============================================================
 
-    // Spouse
-    m_spouseLabel->setText(c.spouse.isEmpty() ? tr("Spouse: None") : tr("Spouse: %1").arg(c.spouse));
-
-    // Children
-    if (c.children.isEmpty()) {
-        m_childrenLabel->setText(tr("Children: None"));
-    } else {
-        QStringList childList;
-        for (const QString& child : c.children) {
-            childList.append(child);
-        }
-        m_childrenLabel->setText(tr("Children: %1").arg(childList.join(", ")));
-    }
-
-    // Status effects
-    QStringList statusList;
-    if (c.isAlive) {
-        statusList.append(tr("Alive"));
-    } else {
-        statusList.append(tr("Dead"));
-    }
-    if (c.isStarving()) {
-        statusList.append(tr("Starving"));
-    }
-    // Note: statusFlags would need direct checking for Poisoned/Blinded/etc.
-    // These are accessed via gameStateManager in the full game
-    m_statusLabel->setText(statusList.isEmpty() ? tr("Status: Normal") : statusList.join(" | "));
-    m_statusLabel->setStyleSheet(statusList.contains(tr("Dead")) ? "color: #cc0000; font-weight: bold;" : QString());
-
-    // Companion skills
-    m_companionTable->setRowCount(5);
-    const char* companionNames[] = {"Guard", "Attack", "Heal", "Fetch", "Follow"};
-    for (int i = 0; i < 5; ++i) {
-        const auto& skill = c.companionSkill(i);
-        m_companionTable->setItem(i, 0, new QTableWidgetItem(companionNames[i]));
-        m_companionTable->setItem(i, 1, new QTableWidgetItem(QString::number(skill.level)));
-        m_companionTable->setItem(i, 2, new QTableWidgetItem(skill.name));
-    }
-
-    // Companion skill points
-    int totalCompanionPoints = 0;
-    for (int i = 0; i < 5; ++i) {
-        totalCompanionPoints += c.companionSkill(i).level;
-    }
-    m_companionPointsLabel->setText(tr("Companion Points: %1").arg(totalCompanionPoints));
+    // (Spouse/Family, Status, Companion skills, Owned Companions population
+    //  removed — not core D&D sheet content.)
 
     // Inventory
     m_inventoryTable->setRowCount(0);
@@ -401,6 +361,7 @@ void CharacterSheetDialog::refreshSheet() {
     } else {
         m_inventoryPointsLabel->setText(tr("Inventory: %1 items").arg(c.inventory.size()));
     }
+    adjustSize();
 }
 
 void CharacterSheetDialog::onMemberChanged(int index) {
