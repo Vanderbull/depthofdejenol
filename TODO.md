@@ -68,3 +68,31 @@ Playtest to confirm balance:
       the UI + console subscribe to; retire board statics. Would centralize
       payout/subscription; NOT a prerequisite for the tool (tool drives the real
       board now). Adopt only if it simplifies continued development.
+
+## Combat-controls spec (manual) — pending slices
+v7.22.0 DONE (pushed 10e6a3b): disengage (F) replaces the removed auto-toggle;
+combat is now always auto-fight (manual single-active mode deleted).
+Each slice below = one LVC commit with its own semver bump (new mechanic = MINOR):
+
+- [ ] **Running away** — allow movement in combat (currently blocked,
+      DungeonDialog `if (m_inCombat) ignore`) + retreat out of a room. The
+      flee-encounter action (PendingAction::Flee) exists but is not the same as
+      walking/retreating. Biggest slice (combat movement is a real-time/grid
+      concern; also affects the "move freely in combat" rule).
+- [ ] **Steal & escape** — thieving class (Thief/Scavenger/Ninja) opens a chest
+      during combat (o), grabs loot, runs. `o`=Open Chest exists (non/combat)
+      and post-combat loot chests exist, but the "thief opens chest DURING
+      combat, steals, runs" flow is not wired. Needs a player-thief gate +
+      combat chest-open + escape.
+- [ ] **Charm → fighting companion** — charm spells exist (SpellCastingDialog
+      sets effectApplied="Charm") and companions/bind exist, but no runtime
+      wiring adds a charmed monster as a combatant that fights for you. Wire
+      the charmed monster into the party/combat as a companion.
+
+Caveats / open questions from the disengage slice (v7.22.0):
+- [ ] Disengage targets the ACTIVE/controlling character, not a "selected"
+      cursor — the tick engine has no separate selection. Confirm intent (or add
+      a selection cursor).
+- [ ] "Disengage… focus on moving out of the room" — stop-attacking works, but
+      movement is still blocked in combat; the actual room-exit needs the
+      running-away slice above.
