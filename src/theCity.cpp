@@ -4,6 +4,7 @@
 #include "src/network_manager/NetworkManager.h"
 #include "src/core/ResolutionScaler.h"
 #include "src/character_dialog/CharacterSheetDialog.h"
+#include "src/character_dialog/mordorcharactersheetdialog.h"
 #include "src/partyinfo_dialog/partyinfodialog.h"
 #include "src/general_store/GeneralStore.h"
 #include "src/temple_dialog/TempleDialog.h"
@@ -806,7 +807,7 @@ void theCity::handleLocationClick() {
     }
     else if (binder == characterSheetButton) {
         processLocation(GameConstants::CityLocation::None);
-        subDialog = new CharacterSheetDialog(this);
+        subDialog = new MordorCharacterSheetDialog(this);
     }
     else if (binder == questChainButton) {
         processLocation(GameConstants::CityLocation::Street);

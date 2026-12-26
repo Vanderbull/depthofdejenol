@@ -58,6 +58,8 @@ SOURCES += \
     src/create_character/createcharacterdialog.cpp \
     src/character_dialog/CharacterDialog.cpp \
     src/character_dialog/CharacterSheetDialog.cpp \
+    src/character_dialog/charactersheet_model.cpp \
+    src/character_dialog/mordorcharactersheetdialog.cpp \
     src/library_dialog/library_dialog.cpp \
     src/library_dialog/Library.cpp \
     src/library_dialog/GuildLibraryDialog.cpp \
@@ -103,6 +105,8 @@ SOURCES += \
 # Typed, indexed view of MDATA3. Loaded once; consumers look items up by id or
 # name instead of scanning QVariantMaps.
 HEADERS += src/items/ItemDatabase.h
+HEADERS += src/character_dialog/charactersheet_model.h
+HEADERS += src/character_dialog/mordorcharactersheetdialog.h
 HEADERS += src/library_dialog/Library.h
 HEADERS += src/library_dialog/GuildLibraryDialog.h
 HEADERS += src/input/ActionRegistry.h
@@ -334,8 +338,8 @@ lessThan(VERSION_INT, 0): VERSION_INT = 0
 # Bump MAJOR for the first finishable release or a fundamental rework.
 # Bump MINOR for new features/mechanics. Bump PATCH for fixes/balance/polish.
 SEMVER_MAJOR = "7"
-SEMVER_MINOR = "20"
-SEMVER_PATCH = 3
+SEMVER_MINOR = "21"
+SEMVER_PATCH = 0
 SEMVER = \"$${SEMVER_MAJOR}.$${SEMVER_MINOR}.$${SEMVER_PATCH}\"
 
 # 3. Tell qmake to use the template
