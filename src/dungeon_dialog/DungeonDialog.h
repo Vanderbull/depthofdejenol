@@ -161,7 +161,7 @@ public:
     // (player pending/auto-attack -> companions -> enemy groups -> status ->
     // aggression -> victory). Manual attack/defend queue a pending action and
     // resolve immediately; spell/item/flee apply then resolve the rest.
-    void toggleAutoAttack();
+    void toggleDisengage();
     void selectGroup(int index);
     void updateCombatTickUI();
     int participantForCharacter(int charIdx) const;
@@ -264,7 +264,6 @@ public:
     QPushButton* m_combatUseItemBtn = nullptr;
     QPushButton* m_combatSpellBtn = nullptr;
     QPushButton* m_combatRowBtn = nullptr;   // v3.0.0 slice 3.3: front/back toggle
-    QPushButton* m_combatAutoBtn = nullptr;  // tick mode: toggle auto-attack (F)
     QLabel* m_combatGroupLabel = nullptr;    // tick mode: selected monster group (Z/X/C/V)
     QLabel* m_combatMonsterHpLabel = nullptr;
     QGroupBox* m_combatGroup = nullptr;
@@ -281,7 +280,7 @@ public:
     enum class PendingAction { None, Attack, Defend, Spell, Item, Flee };
     PendingAction m_pending = PendingAction::None;
     int m_pendingTarget = -1;
-    bool m_autoAttack = true; // default: whole party auto-fights
+    bool m_autoAttack = true; // default: whole party auto-fights (no toggle — always on)
     QRandomGenerator m_rng;                 // aggression rolls (seeded at combat start)
     int m_currentCharParticipant = -1;      // combat participant index of the current character (acting player in tick mode)
     int m_activeCharParticipant = -1;     // active/controlling character's participant (switchable in combat)

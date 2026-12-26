@@ -1499,10 +1499,6 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     m_combatRowBtn = new QPushButton("Row", m_combatGroup);
         m_combatRowBtn->setToolTip("Move the character whose turn it is. During their turn the acting\n"
                                    "participant is the one the player controls.");
-        m_combatAutoBtn = new QPushButton("Auto", m_combatGroup);
-        m_combatAutoBtn->setCheckable(true);
-        m_combatAutoBtn->setFocusPolicy(Qt::NoFocus);
-        m_combatAutoBtn->setToolTip("Toggle auto-fight the whole party (F). Off = single-character manual control.");
         m_combatGroupLabel = new QLabel("Group: 0", m_combatGroup);
 
         m_combatAttackBtn->setFocusPolicy(Qt::NoFocus);
@@ -1511,7 +1507,6 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
         m_combatUseItemBtn->setFocusPolicy(Qt::NoFocus);
         m_combatSpellBtn->setFocusPolicy(Qt::NoFocus);
         m_combatRowBtn->setFocusPolicy(Qt::NoFocus);
-        m_combatAutoBtn->setFocusPolicy(Qt::NoFocus);
 
         combatBtnLayout->addWidget(m_combatAttackBtn);
         combatBtnLayout->addWidget(m_combatDefendBtn);
@@ -1519,7 +1514,6 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
         combatBtnLayout->addWidget(m_combatUseItemBtn);
         combatBtnLayout->addWidget(m_combatSpellBtn);
         combatBtnLayout->addWidget(m_combatRowBtn);
-        combatBtnLayout->addWidget(m_combatAutoBtn);
         combatBtnLayout->addWidget(m_combatGroupLabel);
         combatLayout->addLayout(combatBtnLayout);
 
@@ -1548,7 +1542,6 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
                                 ? "front" : "back"));
         updateCombatUI();
     });
-    connect(m_combatAutoBtn, &QPushButton::clicked, this, &DungeonDialog::toggleAutoAttack);
 }
 
 void DungeonDialog::updateExperienceLabel()
@@ -2208,7 +2201,6 @@ void DungeonDialog::on_combatSpellButton_clicked()
 
 void DungeonDialog::updateCombatTickUI()
 {
-    if (m_combatAutoBtn) m_combatAutoBtn->setChecked(m_autoAttack);
     if (m_combatGroupLabel && m_combatState)
         m_combatGroupLabel->setText(QString("Group: %1").arg(m_combatState->selectedGroup()));
 }
@@ -2586,24 +2578,11 @@ QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
                         QString r; m_combatActions->defendFor(i, r); logLine("Combat", r);
                     }
                     // Spell/Item/Flee: applied immediately by their handlers; the active already acted.
-                } else if (!freeStrike) {
+                } else if (!freeStrike && !p.fightingOff) {
                     int t = firstLivingMemberOfGroup(m_combatState->selectedGroup());
                     if (t < 0) t = selectFirstLivingMonster();
                     if (t >= 0) { provokeMonsterGroupOf(t); attackForXp(i, t); }
                 }
-            }
-        } else if (m_pending != PendingAction::None) {
-            // Manual mode: only the active's queued action (single-active control).
-            const PendingAction act = m_pending;
-            const int tgt = m_pendingTarget;
-            m_pending = PendingAction::None;
-            if (act == PendingAction::Attack) {
-                int t = tgt;
-                if (t < 0) t = firstLivingMemberOfGroup(m_combatState->selectedGroup());
-                if (t < 0) t = selectFirstLivingMonster();
-                if (t >= 0) { provokeMonsterGroupOf(t); attackForXp(active, t); }
-            } else if (act == PendingAction::Defend) {
-                QString r; m_combatActions->defendFor(active, r); logLine("Combat", r);
             }
         }
     }
@@ -2710,8 +2689,17 @@ void DungeonDialog::setPendingAction(PendingAction a, int target) {
     m_pendingTarget = target;
 }
 
-void DungeonDialog::toggleAutoAttack() {
-    m_autoAttack = !m_autoAttack;
+void DungeonDialog::toggleDisengage() {
+    if (!m_combatState) return;
+    const int active = activePlayerIndex();
+    if (active < 0 || active >= m_combatState->participantCount()) return;
+    CombatParticipant& p = m_combatState->participant(active);
+    if (!p.isPlayer) return;
+    p.fightingOff = !p.fightingOff;
+    logMessage(QString("%1 %2")
+               .arg(p.name, p.fightingOff
+                        ? QStringLiteral("disengaged — will skip auto-attack")
+                        : QStringLiteral("re-engaged — will auto-attack")));
     updateCombatUI();
 }
 
@@ -3604,7 +3592,7 @@ void DungeonDialog::dispatchAction(const QString& actionId, QKeyEvent* event)
         accept();
     }
     else if (actionId.startsWith("combat.")) {
-        if (actionId == "combat.auto")             toggleAutoAttack();
+        if (actionId == "combat.disengage")      toggleDisengage();
         else if (actionId == "combat.defend")     { setPendingAction(PendingAction::Defend, -1);
                                                     { const QString o = resolveCombatTick(true); if (!o.isEmpty()) logMessage(o); } }
         else if (actionId.startsWith("combat.group.")) { bool ok=false; selectGroup(actionId.section(".", -1).toInt(&ok)); }

@@ -29,6 +29,7 @@ struct CombatParticipant {
     int charIdx = -1;      // party index for players (0-based); -1 for monsters/companions
     bool hasActed = false;  // true once this participant has acted this round
     bool isDefending = false;  // true after Defend; halves incoming damage this round
+    bool fightingOff = false;   // true after Disengage (F): this character skips its auto-attack
     bool hasFled = false;      // true once this monster has fled the fight
     bool deathAnnounced = false;  // true once the death message has been emitted
 

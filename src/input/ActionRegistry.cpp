@@ -71,7 +71,7 @@ void ActionRegistry::buildDefaultActions()
     }
 
     // --- Combat (tick engine) ---
-    add("combat.auto",        "Auto-Toggle",       "Combat", ActionContext::Combat, "F");
+    add("combat.disengage", "Disengage",        "Combat", ActionContext::Combat, "F");
     add("combat.defend",      "Defend",            "Combat", ActionContext::Combat, "D");
     add("combat.group.0",     "Target Group 1",    "Combat", ActionContext::Combat, "Z");
     add("combat.group.1",     "Target Group 2",    "Combat", ActionContext::Combat, "X");
