@@ -111,9 +111,8 @@ behaviour. It bundles:
 - **Resources**: `mana/maxMana`, `hunger/maxHunger` (0 = starving, `isStarving`,
   `isHungerLow`, `HUNGER_LOW_PERCENT`, `consumeHunger`/`restoreHunger`, `eatFood`,
   `isFood`/`foodIndices`/`hasFood`; `FOOD_TYPE = 35` deliberately not 22).
-- **Lifecycle (v5.3.0, slice 5.2)**: `spouse`, `children`, `isEligibleForMarriage`,
-  `marry`, `addChild`, `canRetire` (age ≥ 70), `inheritFrom` (stats = max of current
-  and half ancestor, gold +10%), `setDead`, `resurrect`, `addStatus`/`removeStatus`.
+- **Lifecycle (v5.3.0, slice 5.2)**: `canRetire` (age ≥ 70), `setDead`,
+  `resurrect`, `addStatus`/`removeStatus`.
 - **Guild progression**: `guildLevels` (name→level), `guildExperience`,
   `guildLevel/joinGuild/incrementGuildLevel/totalGuildLevels/guildXpToNextLevel/
   addGuildExperience`.

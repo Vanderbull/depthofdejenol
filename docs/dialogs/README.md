@@ -18,7 +18,7 @@ All paths are relative to the repository root. Build with `qmake6 blacklands.pro
 | Dialog | File | Lines | Notes |
 |---|---|---|---|
 | NPCDialog | `src/npc_dialog/NPCDialog.cpp` | 240 | static NPC roster (10), talk + hints |
-| TavernDialog | `src/tavern_dialog/TavernDialog.cpp` | 210 | rest / cure / advance time via `GoldSinks` |
+| TavernDialog | `src/tavern_dialog/TavernDialog.cpp` | 289 | rest / cure via `GoldSinks` |
 | TempleDialog | `src/temple_dialog/TempleDialog.cpp` | 194 | heal / cure / resurrect via `DeathRecovery` |
 | SeerDialog | `src/seer_dialog/SeerDialog.cpp` | 251 | priced visions, RNG outcomes, item search |
 | MorgueDialog | `src/morgue_dialog/MorgueDialog.cpp` | 201 | rescue / grab / raise via save files |

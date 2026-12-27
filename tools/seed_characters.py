@@ -20,7 +20,7 @@ SWORD = {"id": 1, "name": "Gnarled Hands", "charges": 0,
 
 
 def char(name, race, level, hp, maxhp, stats, guild=None, glevel=1,
-         gold=0, alive=True, spouse="", children=None, x=17, y=12, lvl=1,
+         gold=0, alive=True, x=17, y=12, lvl=1,
          inv=None, in_city=False):
     s = dict(zip(["Strength", "Intelligence", "Wisdom", "Constitution",
                   "Charisma", "Dexterity"], stats))
@@ -29,7 +29,6 @@ def char(name, race, level, hp, maxhp, stats, guild=None, glevel=1,
         "Alignment": "Neutral",
         "BankInventory": [],
         "Charisma": s["Charisma"],
-        "Children": children or [],
         "Constitution": s["Constitution"],
         "Dexterity": s["Dexterity"],
         "DungeonLevel": lvl,
@@ -52,7 +51,6 @@ def char(name, race, level, hp, maxhp, stats, guild=None, glevel=1,
         "Name": name,
         "PlayTimeSeconds": 0,
         "Race": race,
-        "Spouse": spouse,
         "StatPoints": 0,
         "StatusFlags": 0,
         "Strength": s["Strength"],
@@ -72,15 +70,14 @@ CHARS = {
     "Borin.json": char("Borin", "Dwarf", 5, 48, 60, [16, 7, 9, 15, 6, 10],
                        guild="Warriors Guild", glevel=4, gold=1200,
                        lvl=3, x=8, y=4, inv=[RATION, SWORD]),
-    # A married character with children — exercises the lifecycle fields.
+    # A high-level mage.
     "Cael.json": char("Cael", "Elf", 7, 30, 44, [8, 17, 16, 9, 12, 15],
                       guild="Mages Guild", glevel=6, gold=3400,
-                      spouse="Dara", children=["Elowen", "Fenn"],
                       inv=[RATION]),
     # A dead hero — exercises the Morgue / revive path.
     "Dara.json": char("Dara", "Human", 3, 0, 36, [9, 11, 13, 10, 14, 16],
                       guild="Thieves Guild", glevel=2, gold=75, alive=False,
-                      spouse="Cael", children=["Elowen", "Fenn"], inv=[]),
+                      inv=[]),
 }
 
 

@@ -5,10 +5,6 @@
     "BankInventory": [
     ],
     "Charisma": 14,
-    "Children": [
-        "Elowen",
-        "Fenn"
-    ],
     "Constitution": 10,
     "Dexterity": 16,
     "DungeonLevel": 1,
@@ -48,7 +44,6 @@
     "SkillPoints": 0,
     "SpellSlots": [
     ],
-    "Spouse": "Cael",
     "StatPoints": 0,
     "StatusFlags": 0,
     "Strength": 9,

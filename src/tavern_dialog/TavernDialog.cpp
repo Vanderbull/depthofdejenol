@@ -44,35 +44,31 @@ void TavernDialog::setupUi() {
 
     mainLayout->addSpacing(10);
 
-    // Rest section: always 8 hours, full HP/mana/hunger; only the button remains.
-    auto *restGroup = new QGroupBox(tr("Rest"));
-    auto *restLayout = new QHBoxLayout(restGroup);
-    m_restBtn = new QPushButton(tr("Rest"));
-    m_restBtn->setToolTip(tr("Rest 8 hours — full HP, mana and hunger"));
-    restLayout->addWidget(m_restBtn);
-    mainLayout->addWidget(restGroup);
-
-    // Cure section
+    // Cure checkboxes (above the action row)
     auto *cureGroup = new QGroupBox(tr("Cure Status"));
-    auto *cureLayout = new QVBoxLayout(cureGroup);
+    auto *cureLayout = new QHBoxLayout(cureGroup);
     m_curePoisonCheck = new QCheckBox(tr("Cure Poison"));
     m_cureBlindCheck = new QCheckBox(tr("Cure Blindness"));
     cureLayout->addWidget(m_curePoisonCheck);
     cureLayout->addWidget(m_cureBlindCheck);
-    m_cureBtn = new QPushButton(tr("Cure"));
-    cureLayout->addWidget(m_cureBtn);
     mainLayout->addWidget(cureGroup);
 
-    // Recruit section
-    auto *recruitGroup = new QGroupBox(tr("Recruit Party Member"));
-    auto *recruitLayout = new QVBoxLayout(recruitGroup);
-    m_recruitBtn = new QPushButton(tr("Create & Recruit Party Member..."));
-    recruitLayout->addWidget(m_recruitBtn);
-    mainLayout->addWidget(recruitGroup);
+    // Action row: Rest (left) | Cure | Recruit (right)
+    auto *actionWidget = new QWidget;
+    auto *actionRow = new QHBoxLayout(actionWidget);
+    actionWidget->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
 
-    // Advance time
-    m_advanceBtn = new QPushButton(tr("Advance Time (1 year)"));
-    mainLayout->addWidget(m_advanceBtn);
+    m_restBtn = new QPushButton(tr("Rest"));
+    m_restBtn->setToolTip(tr("Rest 8 hours — full HP, mana and hunger"));
+    actionRow->addWidget(m_restBtn);
+
+    m_cureBtn = new QPushButton(tr("Cure"));
+    actionRow->addWidget(m_cureBtn);
+
+    m_recruitBtn = new QPushButton(tr("Recruit"));
+    actionRow->addWidget(m_recruitBtn);
+
+    mainLayout->addWidget(actionWidget);
 
     // Log
     m_log = new QTextEdit;
@@ -86,7 +82,6 @@ void TavernDialog::setupUi() {
 
     connect(m_restBtn, &QPushButton::clicked, this, &TavernDialog::onRestClicked);
     connect(m_cureBtn, &QPushButton::clicked, this, &TavernDialog::onCureClicked);
-    connect(m_advanceBtn, &QPushButton::clicked, this, &TavernDialog::onAdvanceTimeClicked);
     connect(m_exitBtn, &QPushButton::clicked, this, &TavernDialog::onExitClicked);
     connect(m_recruitBtn, &QPushButton::clicked, this, &TavernDialog::onRecruitClicked);
 }
@@ -97,7 +92,7 @@ void TavernDialog::refreshStatus() {
     m_goldLabel->setText(tr("Party Gold: %1").arg(partyGold));
 
     // Show the whole party (max 4): one line per character with HP, mana,
-    // hunger and active status, plus a totals line.
+    // hunger and active status.
     const auto& members = gsm->getPartyMembers();
     const int active = gsm->getCurrentCharacterIndex();
 
@@ -213,13 +208,6 @@ void TavernDialog::onCureClicked() {
     if (cureBlind) cured << tr("Blindness");
 
     m_log->append(tr("Cured %1. (-%2 gold)").arg(cured.join(", ")).arg(cost));
-    refreshStatus();
-}
-
-void TavernDialog::onAdvanceTimeClicked() {
-    auto *gsm = gameStateManager::instance();
-    gsm->incrementPartyAge(1);
-    m_log->append(tr("Time advances by 1 year."));
     refreshStatus();
 }
 

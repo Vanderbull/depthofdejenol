@@ -83,7 +83,6 @@ void DungeonDialog::setupControls() {
         {"Spell",   &DungeonDialog::on_spellButton_clicked},
         {"Spell Buffers", &DungeonDialog::on_spellBuffersButton_clicked},
         {"Rest",    &DungeonDialog::on_restButton_clicked},
-        {"Talk",    &DungeonDialog::on_talkButton_clicked},
         {"Search",  &DungeonDialog::on_searchButton_clicked},
         {"Pickup",  &DungeonDialog::on_pickupButton_clicked},
         {"Drop",    &DungeonDialog::on_dropButton_clicked},
@@ -91,7 +90,6 @@ void DungeonDialog::setupControls() {
         {"Map",     &DungeonDialog::on_mapButton_clicked},
         {"Chest",   &DungeonDialog::on_chestButton_clicked},
         {"Teleport",&DungeonDialog::on_teleportButton_clicked},
-        {"Stairs",  &DungeonDialog::on_stairsButton_clicked},
     };
 
     // Loop through and create them automatically
@@ -1273,7 +1271,7 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     actionLayout->setSpacing(4);
     actionLayout->setContentsMargins(0, 0, 0, 0);
 
-    QStringList actions = {"Fight", "Spell", "Spell Buffers", "Rest", "Eat", "Talk", "Search", "Pickup", "Drop", "Open", "Map", "Chest", "Teleport", "Exit", "Stairs"};
+    QStringList actions = {"Fight", "Spell", "Spell Buffers", "Rest", "Eat", "Search", "Pickup", "Drop", "Open", "Map", "Chest", "Teleport", "Exit"};
     int row = 0, col = 0;
     for (const QString& name : actions) {
         if (m_controls.contains(name)) {
@@ -3502,10 +3500,6 @@ void DungeonDialog::on_searchButton_clicked()
             QString("Search of floor %1 found nothing hidden.").arg(floorLevel));
     }
 }
-void DungeonDialog::on_talkButton_clicked()
-{
-    logMessage("You try talking, but the silence replies.");
-}
 
 void DungeonDialog::on_chestButton_clicked() 
 {
@@ -3696,13 +3690,8 @@ void DungeonDialog::on_restButton_clicked()
     spawnWanderingMonster();
 }
 
-void DungeonDialog::on_stairsButton_clicked()
-{
-    useStairs();
-}
-
 // One context-aware stairs action: which way you go depends on which stair
-// tile you are standing on, so a single button/key replaces the old Up/Down pair.
+// tile you are standing on, so a single key replaces the old Up/Down pair.
 void DungeonDialog::useStairs()
 {
     gameStateManager* gsm = gameStateManager::instance();

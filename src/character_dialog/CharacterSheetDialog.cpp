@@ -137,8 +137,8 @@ void CharacterSheetDialog::setupUi() {
 
     mainLayout->addWidget(skillGroup);
 
-    // (Spouse/Family, Status, Companion skills, Owned Companions removed —
-    //  not core D&D sheet content; the data still lives on the Character.)
+    // (Family, Status, Companion skills, Owned Companions removed —
+    //  not core D&D sheet content.)
 
     // Inventory
     auto *invGroup = new QGroupBox(tr("Inventory"));
@@ -339,7 +339,7 @@ void CharacterSheetDialog::refreshSheet() {
     // v6.1k: Additional character data
     // ============================================================
 
-    // (Spouse/Family, Status, Companion skills, Owned Companions population
+    // (Family, Status, Companion skills, Owned Companions population
     //  removed — not core D&D sheet content.)
 
     // Inventory

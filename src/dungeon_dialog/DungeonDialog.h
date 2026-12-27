@@ -120,8 +120,6 @@ private slots:
     void on_takeButton_clicked();
     void on_openButton_clicked();
     void on_searchButton_clicked();
-    void on_talkButton_clicked();
-    void on_stairsButton_clicked();
     void useStairs();
     void dispatchAction(const QString& actionId, QKeyEvent* event);
     void openHelpOverlay();

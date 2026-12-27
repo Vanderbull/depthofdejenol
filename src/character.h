@@ -139,10 +139,6 @@ struct Character {
     int hunger = 100;       // 0 = starving, 100 = full
     int maxHunger = 100;
 
-    // --- Lifecycle (v5.3.0 slice 5.2) ---
-    QString spouse;         // name of married partner ("" = unmarried)
-    QStringList children;   // names of children
-
     // --- Status Effects ---
     uint statusFlags = 0;
     bool isAlive = true;
@@ -301,39 +297,9 @@ struct Character {
     // enforces, exposed so the combat item picker can list exactly those.
     static bool isConsumable(const HeldItem& item);
 
-    // --- Lifecycle (v5.3.0 slice 5.2) ---
-    // Marriage eligibility: must be 18 or older and not already married.
-    bool isEligibleForMarriage() const {
-        return age >= 18 && spouse.isEmpty();
-    }
-    // Marry a partner. Returns false if already married or too young.
-    bool marry(const QString& partnerName) {
-        if (!isEligibleForMarriage()) return false;
-        spouse = partnerName;
-        return true;
-    }
-    // Add a child by name. Rejects duplicates.
-    bool addChild(const QString& childName) {
-        if (children.contains(childName)) return false;
-        children.append(childName);
-        return true;
-    }
     // Retirement eligibility: 70 or older.
     bool canRetire() const {
         return age >= 70;
-    }
-
-    // Inherit from an ancestor: gain a fraction of their stats and gold.
-    // Stats take the max of current and half the ancestor's value; gold
-    // receives a 10% inheritance bonus.
-    void inheritFrom(const Character& ancestor) {
-        strength     = qMax(strength, ancestor.strength / 2);
-        intelligence = qMax(intelligence, ancestor.intelligence / 2);
-        wisdom       = qMax(wisdom, ancestor.wisdom / 2);
-        constitution = qMax(constitution, ancestor.constitution / 2);
-        charisma     = qMax(charisma, ancestor.charisma / 2);
-        dexterity    = qMax(dexterity, ancestor.dexterity / 2);
-        gold        += qMax(1, ancestor.gold / 10);
     }
 
     // --- Food / hunger ---

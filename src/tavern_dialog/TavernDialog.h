@@ -11,7 +11,7 @@ class QPushButton;
 class QCheckBox;
 class QTextEdit;
 
-// Tavern/Inn: rest to restore HP/mana, cure status effects, advance time.
+// Tavern/Inn: rest to restore HP/mana, cure status effects.
 class TavernDialog : public QDialog {
     Q_OBJECT
 
@@ -27,7 +27,6 @@ public:
 public:
     void onRestClicked();
     void onCureClicked();
-    void onAdvanceTimeClicked();
     void onExitClicked();
     void onRecruitClicked();
 
@@ -43,7 +42,6 @@ private:
     QCheckBox *m_cureBlindCheck = nullptr;
     QPushButton *m_restBtn = nullptr;
     QPushButton *m_cureBtn = nullptr;
-    QPushButton *m_advanceBtn = nullptr;
     QPushButton *m_exitBtn = nullptr;
     QPushButton *m_recruitBtn = nullptr;
 };

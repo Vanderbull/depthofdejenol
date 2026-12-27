@@ -94,15 +94,14 @@ party-filtered deposit that button implies is not wired.
 ---
 
 ### The Tavern — `src/tavern_dialog/TavernDialog.cpp` (FULL)
-Rest, cure, and advance time for the party; costs via `GoldSinks`, gold via party gold.
+Rest and cure for the party; costs via `GoldSinks`, gold via party gold.
 
 **What you can do / how it works**
-- **Rest** (1–24 h, default 8): cost = `hours * restCostPerHour() * livingMembers`; restores HP,
-  Mana, and hunger (`restoreHunger(hours*25)`) for all living members.
+- **Rest** (always 8 h): cost = `restCost(8, livingMembers)`; restores HP,
+  Mana, and hunger (`restoreHunger(8*25)`) for all living members. Every living member pays.
 - **Cure** (Poison / Blindness checkboxes): cost = `curePoisonCost() + cureBlindnessCost()`;
   removes the status flags and persists via `setCharacterStatus`. Requires ≥1 checked.
-- **Advance Time (1 year)**: `incrementPartyAge(1)`.
-- Shows party gold / HP / Mana / status (Poisoned·Blinded). Exit.
+- Shows party gold / whole-party HP/Mana/hunger/status (Poisoned·Blinded·On fire·Snared). Exit.
 
 **Status**: fully implemented.
 

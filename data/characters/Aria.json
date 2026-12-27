@@ -5,8 +5,6 @@
     "BankInventory": [
     ],
     "Charisma": 10,
-    "Children": [
-    ],
     "Constitution": 12,
     "Dexterity": 11,
     "DungeonLevel": 1,
@@ -53,7 +51,6 @@
     "SkillPoints": 0,
     "SpellSlots": [
     ],
-    "Spouse": "",
     "StatPoints": 0,
     "StatusFlags": 16,
     "Strength": 12,
