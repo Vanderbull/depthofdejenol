@@ -236,9 +236,6 @@ public:
     QPushButton *m_rotateRightButton;
     QPushButton *m_stairsUpButton;
     QPushButton *m_stairsDownButton;
-    // Experience Management Members
-    QLabel *m_experienceLabel;
-    void updateExperienceLabel();
     // Gold Management Members
     QLabel *m_goldLabel;
     void updateGoldLabel();

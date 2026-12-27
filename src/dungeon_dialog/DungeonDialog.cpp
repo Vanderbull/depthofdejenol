@@ -14,6 +14,7 @@
 #include "src/library_dialog/BestiaryDialog.h"
 #include "character.h"
 #include "src/core/DungeonThemes.h"
+#include "src/core/LevelTable.h"
 #include "src/core/DungeonFloorGenerator.h"
 #include "src/core/DungeonLevelState.h"
 #include "src/core/MonsterBalance.h"
@@ -1143,7 +1144,6 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
         qCritical() << "CRITICAL: gameStateManager is NULL!";
         return; 
     }
-    m_experienceLabel = new QLabel(this);
     m_standaloneMinimap = new MinimapDialog(this);
     QScreen *screen = QGuiApplication::primaryScreen();
     if (screen) {
@@ -1300,18 +1300,16 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     infoLayout->addWidget(m_locationLabel, 0, 0, 1, 2);
     m_compassLabel = new QLabel("Facing North");
     infoLayout->addWidget(m_compassLabel, 1, 0);
-    // Display Character Alignment as part of info
-    QString alignment = gameStateManager::instance()->getGameValue("CurrentCharacterAlignment").toString();
-    if (alignment.isEmpty()) alignment = "Neutral";
-    QLabel *alignmentLabel = new QLabel(QString("Alignment: **%1**").arg(alignment));
-    infoLayout->addWidget(alignmentLabel, 1, 1);
     rightPanelLayout->addWidget(infoBox);
     m_objectiveLabel = new QLabel(this);
     m_objectiveLabel->setWordWrap(true);
     m_objectiveLabel->setStyleSheet("color: #cfc;");
     rightPanelLayout->addWidget(m_objectiveLabel);
-    updateExperienceLabel();
-    rightPanelLayout->addWidget(m_experienceLabel);
+    // Refresh the party status (per-character HP/XP) on any party change.
+    connect(gameStateManager::instance(), &gameStateManager::gameValueChanged,
+            this, [this](const QString& key, const QVariant&) {
+                if (key == "party_data") updatePartyPanel();
+            });
     // 2. Gold Display
     m_goldLabel = new QLabel();
     updateGoldLabel(); // Call to update label with GameState value
@@ -1545,17 +1543,6 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
                                 ? "front" : "back"));
         updateCombatUI();
     });
-}
-
-void DungeonDialog::updateExperienceLabel()
-{
-    // Retrieve Experience from gameStateManager
-    // Assuming the key is "PlayerExperience"
-    quint64 currentXP = gameStateManager::instance()->getGameValue("PlayerExperience").toULongLong();
-    if (m_experienceLabel) {
-        QString xpString = QStringLiteral("%L1").arg(currentXP);
-        m_experienceLabel->setText(QString("Experience: **%1 XP**").arg(xpString));
-    }
 }
 
 void DungeonDialog::enterLevel(int level, bool movingUp)
@@ -3146,15 +3133,31 @@ void DungeonDialog::updatePartyPanel()
 
     const auto rowText = [](CombatRow r) { return r == CombatRow::Front ? QStringLiteral("front") : QStringLiteral("back"); };
     auto addMember = [&](const QString& name, bool isPlayer, int charIdx, bool alive,
-                         int hp, int maxHp, int hunger, int maxHunger, bool showRow, CombatRow row) {
+                         int hp, int maxHp, const Character* member, bool showRow, CombatRow row) {
         const bool active = isPlayer && charIdx == activeChar;
         const QString hpText = (alive && hp > 0) ? QString("%1/%2").arg(hp).arg(maxHp) : QStringLiteral("DEAD");
-        QString text = QString("%1%2%3: %4")
+        const int hunger = member ? member->hunger : -1;
+        const int maxHunger = member ? member->maxHunger : -1;
+
+        // Per-character XP: current XP / total XP needed for the next level.
+        QString xpText;
+        if (member) {
+            const LevelTable& lt = LevelTable::instance();
+            const int xp = member->experience;
+            const int level = member->level;
+            xpText = (level >= lt.maxLevel())
+                ? QStringLiteral("XP MAX")
+                : QStringLiteral("XP %1/%2").arg(xp).arg(lt.totalXpForLevel(level + 1));
+        }
+
+        QString text = QString("%1%2%3")
                            .arg(active ? QStringLiteral("▶ ") : QString())
                            .arg(name)
-                           .arg(showRow ? QString(" [%1]").arg(rowText(row)) : QString())
-                           .arg(hpText);
+                           .arg(showRow ? QString(" [%1]").arg(rowText(row)) : QString());
+        if (!xpText.isEmpty()) text += QString(": %1").arg(xpText);
+        text += QString(" — %1").arg(hpText);
         if (hunger >= 0) text += QString(" — Hunger %1/%2").arg(hunger).arg(maxHunger);
+
         QListWidgetItem* item = new QListWidgetItem(text);
         item->setData(Qt::UserRole, (isPlayer && charIdx >= 0) ? charIdx : -1);
         QColor color;
@@ -3174,14 +3177,13 @@ void DungeonDialog::updatePartyPanel()
             if (!p.isPlayer && !p.isCompanion) continue; // party only (skip monsters)
             const Character* c = (p.isPlayer && p.charIdx >= 0 && p.charIdx < members.size()) ? &members[p.charIdx] : nullptr;
             addMember(p.name, p.isPlayer, p.charIdx, p.isAlive, p.hp, p.maxHp,
-                      c ? c->hunger : -1, c ? c->maxHunger : -1, true, p.row);
+                      c, true, p.row);
         }
     } else {
         // Out of combat: all party members (no reliable formation row outside a fight).
         for (int i = 0; i < members.size(); ++i) {
             const Character& c = members[i];
-            addMember(c.name, true, i, c.hp > 0, c.hp, c.maxHp,
-                      c.hunger, c.maxHunger, false, CombatRow::Front);
+            addMember(c.name, true, i, c.hp > 0, c.hp, c.maxHp, &c, false, CombatRow::Front);
         }
     }
 }
