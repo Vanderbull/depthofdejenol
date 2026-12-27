@@ -453,7 +453,7 @@ public:
     // size capped at 4 groups of up to 4 (pack enemies).
     void spawnWanderingMonster();
     void revealAroundPlayer(int x, int y, int z);
-    void populateRandomTreasures(int level, QRandomGenerator& rng);
+    void populateRandomTreasures(int level, int treasureCount, QRandomGenerator& rng);
     void processTreasureOpening();
     // 6.4b: apply the effect of a chest trap (teleporter/blackout/fate/
     // item-destroy) when a trapped chest is opened without being disarmed.

@@ -8,9 +8,9 @@
 #include <QVariantMap>
 #include <QRandomGenerator>
 
-// Builds a group of monsters from MDATA5 data.
-// Uses numGroups (number of groups) and hits (monsters per group) to determine
-// how many monsters spawn and their stats.
+// Builds combat participants for a monster encounter.
+// TEMPORARY: one monster per spawn (no packs) while the group-spawn issue is
+// isolated. Stats come from the MDATA5/bestiary row for monsterName.
 class EncounterBuilder {
 public:
     // Build a list of CombatParticipants for a monster encounter.
@@ -26,11 +26,8 @@ public:
         int ngPlusLevel = 0,
         int floorLevel = 1);
 
-    // Get the number of monsters that would spawn for this type.
-    static int getGroupSize(const QString& monsterName,
-                            const QList<QVariantMap>& monsterData);
-
-    // Get a display name for a specific monster in a group (e.g. "Orc 1", "Orc 2").
+    // Get a display name for a monster instance (the first keeps the base name;
+    // later instances get a numeric suffix, e.g. "Orc 2").
     static QString getMonsterName(const QString& baseName, int index);
 
     // Pure: the in-band thematic monster pool for a floor. Candidates are the

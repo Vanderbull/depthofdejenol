@@ -133,7 +133,7 @@ void DungeonDialog::showEvent(QShowEvent *event) {
     audioManager::instance()->playMusic("qrc:/resources/audio/ogg/dungeonsc.ogg");
 }
 
-void DungeonDialog::populateRandomTreasures(int level, QRandomGenerator& rng)
+void DungeonDialog::populateRandomTreasures(int level, int treasureCount, QRandomGenerator& rng)
 {
     gameStateManager* gsm = gameStateManager::instance();
     // MDATA3 is loaded into m_itemData in gameStateManager
@@ -142,11 +142,14 @@ void DungeonDialog::populateRandomTreasures(int level, QRandomGenerator& rng)
         qDebug() << "MDATA3 not loaded or empty.";
         return;
     }
+    // The theme's treasure count is the number of treasure tiles to place; the
+    // old hard-coded 100 ignored it (and the level) and flooded every floor.
+    const int targetItems = qMax(0, treasureCount);
     int itemsPlaced = 0;
     int chestCount = 0;
     int attempts = 0;
     const int maxAttempts = 100000;
-    while (itemsPlaced < 100 && attempts < maxAttempts) {
+    while (itemsPlaced < targetItems && attempts < maxAttempts) {
         ++attempts;
         // 1. Pick a random coordinate
         int x = rng.bounded(MAP_SIZE);
@@ -182,7 +185,8 @@ void DungeonDialog::populateRandomTreasures(int level, QRandomGenerator& rng)
             itemsPlaced++;
         }
     }
-    qDebug() << "Successfully placed" << itemsPlaced << "items from MDATA3 on level" << level;
+    qDebug() << "Successfully placed" << itemsPlaced << "of" << targetItems
+             << "treasure items on level" << level;
 }
 
 void DungeonDialog::revealAroundPlayer(int x, int y, int z=0)
@@ -631,9 +635,8 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
 
 // Wandering monsters (dynamic spawns). Triggered by movement, door-opening and
 // rest; respawn indefinitely so a level is never permanently cleared. Each
-// trigger has a chance (~30%) to stir a pack: up to 4 groups of up to 4
-// (pack enemies), capped at 12 bodies for encounter fairness. They never occupy
-// a wall/water/pit/stairs/treasure/existing-monster tile.
+// trigger has a chance (~30%) to stir a single mob (temporary). They never
+// occupy a wall/water/pit/stairs/treasure/existing-monster tile.
 void DungeonDialog::spawnWanderingMonster()
 {
     if (m_isInCombat) return;
@@ -668,10 +671,8 @@ void DungeonDialog::spawnWanderingMonster()
         : EncounterBuilder::pickWeightedMonster(thematic, monsterTable, level, rng);
     if (monsterName.isEmpty()) monsterName = "Orc";
 
-    // Up to 4 groups of up to 4 (pack enemies), capped at 12 bodies.
-    const int groupCount = 1 + rng.bounded(4);   // 1-4 groups
-    const int perGroup = 1 + rng.bounded(4);      // 1-4 per group
-    const int total = qMin(groupCount * perGroup, 12);
+    // TEMPORARY: single monster per wandering spawn (no pack roll).
+    const int total = 1;
     static const QPair<int, int> ringOffsets[] = {
         {1, 0}, {-1, 0}, {0, 1}, {0, -1},
         {1, 1}, {-1, -1}, {1, -1}, {-1, 1}
@@ -687,7 +688,7 @@ void DungeonDialog::spawnWanderingMonster()
         if (m_monsterPositions.contains(p)) return false;
         return !placed.contains(p);
     };
-    for (int i = 0; i < total && i < 8; ++i) {
+    for (int i = 0; i < total; ++i) {
         const QPair<int, int> p(spawnPos.first + ringOffsets[i].first,
                                 spawnPos.second + ringOffsets[i].second);
         if (!validRingTile(p)) continue;
@@ -704,8 +705,10 @@ void DungeonDialog::spawnWanderingMonster()
         }
     }
     if (spawned > 0)
-        logMessage(QString("<font color='yellow'>Wandering monsters stir nearby: %1 x%2!</font>")
-                       .arg(monsterName).arg(spawned));
+        logMessage(spawned == 1
+            ? QString("<font color='yellow'>%1 stirs nearby!</font>").arg(monsterName)
+            : QString("<font color='yellow'>Wandering monsters stir nearby: %1 x%2!</font>")
+                  .arg(monsterName).arg(spawned));
 }
 
 int DungeonDialog::distanceBetween(QPair<int, int> a, QPair<int, int> b)
@@ -1636,7 +1639,7 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
     // Treasures go on the freshly generated floor (never walls/stairs), from a
     // dedicated seeded RNG so the whole floor is reproducible per level.
     QRandomGenerator treasureRng(static_cast<quint32>(level * 2654435761u) ^ 0x9E3779B9u);
-    populateRandomTreasures(theme.treasureCount, treasureRng);
+    populateRandomTreasures(level, theme.treasureCount, treasureRng);
     // Scale the number of special tiles with the theme.
     generateSpecialTiles(theme.monsterCount + theme.trapCount, levelRng);
     // v6.2.0 slice 6.2c: place a rune-lever puzzle linked to a locked chest.
@@ -2478,25 +2481,29 @@ void DungeonDialog::provokeMonsterGroupOf(int monsterIdx) {
     }
 }
 
+// Strip a trailing instance number ("Orc 2" -> "Orc") so combat participants
+// can be matched against map tiles, which store the base monster name.
+static QString monsterTemplateName(const QString& name)
+{
+    const int space = name.lastIndexOf(' ');
+    if (space > 0) {
+        bool ok = false;
+        const QString suffix = name.mid(space + 1);
+        if (suffix.size() <= 3 && suffix.toInt(&ok) && ok) return name.left(space);
+    }
+    return name;
+}
+
 void DungeonDialog::buildMonsterGroups() {
     if (!m_combatState) return;
     // Group the flat monster instances by template (strip a trailing " <digits>"
     // instance suffix). Players and companions are not monster groups; companions
     // auto-act and, if their bind breaks, spawn as their own Hostile group (§4).
-    auto templateKey = [](const QString& name) {
-        const int space = name.lastIndexOf(' ');
-        if (space > 0) {
-            bool ok = false;
-            const QString suffix = name.mid(space + 1);
-            if (suffix.size() <= 3 && suffix.toInt(&ok) && ok) return name.left(space);
-        }
-        return name;
-    };
     QMap<QString, QList<int>> groups;
     for (int i = 0; i < m_combatState->participantCount(); ++i) {
         const CombatParticipant& p = m_combatState->participant(i);
         if (p.isPlayer || p.isCompanion) continue;
-        groups[templateKey(p.name)].append(i);
+        groups[monsterTemplateName(p.name)].append(i);
     }
     for (auto it = groups.constBegin(); it != groups.constEnd(); ++it)
         m_combatState->addGroup(it.key(), it.value(), Attitude::Hostile, 0);
@@ -2635,15 +2642,20 @@ QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
     // 4b. Deaths: log them and drop dead monsters from the map positions.
     for (const QString& d : m_deathHandler->processDeaths())
         logLine("Kills", d + floorSuffix);
-    QSet<QString> deadMonsters;
+    // Remove ONE map tile per dead monster. Erasing by name (every tile carrying
+    // a dead monster's name) used to wipe an entire pack off the map when a single
+    // member died — drop the tile for the monster that actually died instead.
+    bool removedPos = false;
     for (int i = 0; i < m_combatState->participantCount(); ++i) {
         const CombatParticipant& p = m_combatState->participant(i);
-        if (!p.isPlayer && !p.isCompanion && !p.isAlive) deadMonsters.insert(p.name);
-    }
-    bool removedPos = false;
-    for (auto it = m_monsterPositions.begin(); it != m_monsterPositions.end(); ) {
-        if (deadMonsters.contains(it.value())) { it = m_monsterPositions.erase(it); removedPos = true; }
-        else ++it;
+        if (p.isPlayer || p.isCompanion || p.isAlive) continue;
+        for (auto it = m_monsterPositions.begin(); it != m_monsterPositions.end(); ++it) {
+            if (it.value() == monsterTemplateName(p.name)) {
+                m_monsterPositions.erase(it);
+                removedPos = true;
+                break;
+            }
+        }
     }
     if (removedPos) { renderWireframeView(); drawMinimap(); }
 
@@ -4170,36 +4182,8 @@ void DungeonDialog::renderWireframeView() {
     int xs[] = {0, 75, 120, 150}; 
     int ys[] = {0, 75, 120, 150};
 
-    // Group same-named monsters on adjacent (8-conn) tiles so labels can show a count.
-    QMap<QPair<int, int>, int> monsterGroupSize;
-    QMap<QPair<int, int>, bool> monsterProcessed;
-    for (auto it = m_monsterPositions.constBegin(); it != m_monsterPositions.constEnd(); ++it) {
-        if (monsterProcessed.value(it.key())) continue;
-        const QString nm = it.value();
-        QList<QPair<int, int>> comp;
-        QMap<QPair<int, int>, bool> compSeen;
-        QList<QPair<int, int>> queue;
-        queue.append(it.key());
-        compSeen.insert(it.key(), true);
-        while (!queue.isEmpty()) {
-            const QPair<int, int> c = queue.takeFirst();
-            comp.append(c);
-            for (int dx = -1; dx <= 1; ++dx)
-                for (int dy = -1; dy <= 1; ++dy) {
-                    if (dx == 0 && dy == 0) continue;
-                    const QPair<int, int> n(c.first + dx, c.second + dy);
-                    if (compSeen.contains(n)) continue;
-                    if (!m_monsterPositions.contains(n)) continue;
-                    if (m_monsterPositions.value(n) != nm) continue;
-                    compSeen.insert(n, true);
-                    queue.append(n);
-                }
-        }
-        for (const auto& c : comp) {
-            monsterGroupSize.insert(c, comp.size());
-            monsterProcessed.insert(c, true);
-        }
-    }
+    // TEMPORARY: single-monster spawns. Each map tile is one mob; no stack
+    // grouping/count is drawn. (Re-enable the adjacency grouping with packs.)
 
     for (int d = 2; d >= 0; --d) {
         // 1. Calculate tile coordinates for the CENTER path
@@ -4310,7 +4294,8 @@ void DungeonDialog::renderWireframeView() {
         // Check if there is a monster at this coordinate
         const bool hasMonster = m_monsterPositions.contains({tx, ty});
         const QString monsterName = hasMonster ? m_monsterPositions.value({tx, ty}) : QString();
-        const int groupCount = hasMonster ? monsterGroupSize.value({tx, ty}, 1) : 0;
+        // TEMPORARY: single-monster spawns. Each tile is one mob; no stack count.
+        const int groupCount = hasMonster ? 1 : 0;
 
         // ... (draw floor and side walls)
 

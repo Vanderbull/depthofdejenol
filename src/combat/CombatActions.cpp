@@ -89,28 +89,10 @@ int CombatActions::attackFor(int attackerIdx, int targetIndex, QString& result, 
     bool anyHit = false;
     QString log;
 
-    // The melee streak lives on a *group*: resolve swings across every living
-    // member of the target's group, continuing on a kill (next monster) and
-    // ending on a miss/non-lethal. This restores carry-over that a single-target
-    // loop lost (party couldn't clear a group in its turn -> instant wipe).
-    // If the target isn't in any group, fall back to a single target.
-    int groupIdx = -1;
-    for (int g = 0; g < m_state->groupCount(); ++g) {
-        const MonsterGroup* grp = m_state->group(g);
-        if (grp && grp->memberIndices.contains(targetIndex)) { groupIdx = g; break; }
-    }
-    QList<int> targets;
-    if (groupIdx >= 0) {
-        const MonsterGroup* grp = m_state->group(groupIdx);
-        bool targetSeen = false;
-        for (int mi : grp->memberIndices) {
-            if (!targetSeen && mi == targetIndex) targetSeen = true;
-            if (targetSeen && m_state->participant(mi).isAlive) targets.append(mi);
-        }
-        if (!targetSeen) targets = m_state->livingMembers(groupIdx);  // target not in group -> all living
-    } else {
-        targets = QList<int>{targetIndex};
-    }
+    // One attack = one target. A group does not make one hit sweep the pack:
+    // killing one member must leave the rest at their current HP. The next
+    // action targets the next living monster (or the player's chosen target).
+    QList<int> targets{ targetIndex };
     int swingCount = 0;
     const int maxSwings = swings * qMax(1, targets.size());  // hard cap so a no-miss streak can't loop forever
     for (int ti = 0; ti < targets.size() && swingCount < maxSwings; ++ti) {
@@ -156,7 +138,8 @@ int CombatActions::attackFor(int attackerIdx, int targetIndex, QString& result, 
                 t.hp = 0; t.isAlive = false;
                 log += QString("%1 hits %2 for %3 damage — %4 is slain!").arg(attacker.name).arg(t.name).arg(dmg).arg(t.name);
                 SoundEffects::instance()->play(SoundEffects::Type::Death);
-                // kill -> continue to the next living monster in the group
+                // kill -> this attack ends on the kill; the next action targets the next
+                // living monster in the group (do not sweep the group here).
                 break;
             } else {
                 log += QString("%1 hits %2 for %3 damage.").arg(attacker.name).arg(t.name).arg(dmg);

@@ -91,18 +91,12 @@ QList<CombatParticipant> EncounterBuilder::buildEncounter(
     const bool bestiaryShape = !mdataShape &&
                                monsterInfo.contains("level") && monsterInfo.contains("groups");
 
-    int numGroups = readInt(monsterInfo, "numGroups", "groups", 1);
-    int perGroup;
-    if (mdataShape)          perGroup = qMax(1, monsterInfo.value("ingroup").toInt());
-    else if (bestiaryShape)  perGroup = 1;
-    else                     perGroup = qMax(1, monsterInfo.value("hits").toInt());
-
-    // Group sizes: up to 4 groups per encounter; pack groups up to 4 members.
-    numGroups = qBound(1, numGroups, 4);
-    perGroup = qBound(1, perGroup, 4);
-    // Total monsters in the encounter.
-    int totalMonsters = numGroups * perGroup;
-    if (totalMonsters < 1) totalMonsters = 1;
+    // TEMPORARY: single-monster encounters. Every spawn is exactly one mob, so
+    // stack counts/group sweeps can't recur. To restore packs, roll 1..the
+    // monster's group number here.
+    const bool hasTableHp = (mdataShape || bestiaryShape)
+        ? monsterInfo.value("hits").toInt() > 0
+        : true;  // legacy rows derive HP from Constitution
 
     // Base HP. MDATA5 and bestiary rows carry it directly in "hits"; legacy
     // rows build it from Constitution.
@@ -134,16 +128,25 @@ QList<CombatParticipant> EncounterBuilder::buildEncounter(
     if (baseSwings < 1) baseSwings = 1;
     if (baseSwings > 4) baseSwings = 4;  // keep multi-attack sane
 
-    // Create individual monsters with slight variation
-    for (int i = 0; i < totalMonsters; ++i) {
+    // Create the monster (TEMPORARY: one per encounter; no pack roll).
+    const int spawnCount = 1;
+
+    for (int i = 0; i < spawnCount; ++i) {
         CombatParticipant p;
         p.name = getMonsterName(monsterName, i + 1);
         p.isPlayer = false;
 
-        // Slight HP variation (±10%)
-        int hpVariation = baseHp / 10;
-        p.hp = baseHp + (i % 3 - 1) * hpVariation;  // -1, 0, +1 variation
-        if (p.hp < 1) p.hp = 1;
+        // Every participant gets its own HP pool (never a shared group value).
+        // When the table carries no usable HP, fall back to a per-index value so
+        // each monster still has valid, independent HP.
+        int hp;
+        if (hasTableHp) {
+            const int hpVariation = baseHp / 10;
+            hp = baseHp + (i % 3 - 1) * hpVariation;  // -1, 0, +1 variation
+        } else {
+            hp = 20 + (i % 3) * 5;
+        }
+        p.hp = qMax(1, hp);
         p.maxHp = p.hp;
 
         // New Game Plus scaling: monsters get stronger each cycle.
@@ -318,23 +321,6 @@ void EncounterBuilder::applyMonsterSkill(CombatParticipant& p)
     const int dexBonus = qMax(0, (p.dex - 10) / 2);
     p.skillLevels.insert(QStringLiteral("Swordsmanship"),
                         CombatActions::attackerSkill(p) - dexBonus);
-}
-
-int EncounterBuilder::getGroupSize(const QString& monsterName,
-                                   const QList<QVariantMap>& monsterData)
-{
-    for (const QVariantMap& m : monsterData) {
-        if (m["name"].toString() == monsterName) {
-            const bool bestiaryShape = m.contains("level") || m.contains("groups");
-            int numGroups = readInt(m, "numGroups", "groups", 1);
-            int perGroup = bestiaryShape ? 1 : m["hits"].toInt();
-            int total = numGroups * perGroup;
-            if (total < 1) total = 1;
-            if (total > 10) total = 10;
-            return total;
-        }
-    }
-    return 1;  // Default: 1 monster
 }
 
 QString EncounterBuilder::getMonsterName(const QString& baseName, int index)
