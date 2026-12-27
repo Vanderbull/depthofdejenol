@@ -44,7 +44,6 @@ GeneralStore::GeneralStore(QWidget *parent)
     setWindowTitle("General Store");
     applyCityDialogSize(this);
     setupUi();
-    setupStyling();
     loadItemsFromCsv("src/general_store/items.csv");
     populateShopItems();
     populateHeroCombo();
@@ -152,22 +151,6 @@ void GeneralStore::setupUi()
     connect(m_uncurseButton, &QPushButton::clicked, this, &GeneralStore::uncurseSelectedItem);
     connect(m_combineButton, &QPushButton::clicked, this, &GeneralStore::combineSelectedItems);
     connect(m_heroCombo, &QComboBox::currentIndexChanged, this, &GeneralStore::onHeroChanged);
-}
-
-void GeneralStore::setupStyling()
-{
-    // Apply cohesive dark fantasy store styling
-    setStyleSheet(
-        "QDialog { background-color: #2B2B2B; color: #E0E0E0; }"
-        "QTableWidget, QListWidget, QTextEdit { background-color: #1E1E1E; color: #DCDCDC; border: 1px solid #444; gridline-color: #333; }"
-        "QHeaderView::section { background-color: #3C3F41; color: #FFFFFF; padding: 4px; border: 1px solid #444; }"
-        "QPushButton { background-color: #3C3F41; color: #FFFFFF; border: 1px solid #555; padding: 6px 12px; border-radius: 3px; font-weight: bold; }"
-        "QPushButton:hover { background-color: #4C5052; border-color: #FFD700; }"
-        "QPushButton:disabled { background-color: #2A2A2A; color: #666; border-color: #333; }"
-        "QComboBox { background-color: #3C3F41; color: #FFFFFF; border: 1px solid #555; padding: 4px 8px; border-radius: 3px; }"
-        "QComboBox:hover { border-color: #FFD700; }"
-        "QComboBox QAbstractItemView { background-color: #1E1E1E; color: #DCDCDC; selection-background-color: #4C5052; border: 1px solid #555; }"
-    );
 }
 
 void GeneralStore::updateFrame()

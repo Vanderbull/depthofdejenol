@@ -463,7 +463,7 @@ void theCity::on_generalStoreButton_clicked() {
     // 2. Trigger local processing (music, text updates, etc.)
     processLocation(GameConstants::CityLocation::GeneralStore);
     // 3. Open the Dialog
-    GeneralStore *store = new GeneralStore(nullptr);
+    GeneralStore *store = new GeneralStore(this);
     store->setAttribute(Qt::WA_DeleteOnClose);
 
     store->setWindowFlags(Qt::Window | Qt::WindowStaysOnTopHint);

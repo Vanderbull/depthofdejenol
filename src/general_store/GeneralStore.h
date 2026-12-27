@@ -41,7 +41,6 @@ private slots:
 
 private:
     void setupUi();
-    void setupStyling();
     void populateShopItems();
     void populatePlayerInventory();
     void updateCharacterHeader();
