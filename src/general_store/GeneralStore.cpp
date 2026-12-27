@@ -47,6 +47,7 @@ GeneralStore::GeneralStore(QWidget *parent)
     setupStyling();
     loadItemsFromCsv("src/general_store/items.csv");
     populateShopItems();
+    populateHeroCombo();
     populatePlayerInventory();
     updateCharacterHeader();
     // --- Frame Timer Setup (~60 FPS update cycle) ---
@@ -62,13 +63,18 @@ void GeneralStore::setupUi()
     mainLayout->setContentsMargins(12, 12, 12, 12);
     // --- Top Bar: Character Status & Gold ---
     QHBoxLayout *topHeaderLayout = new QHBoxLayout();
-    m_charInfoLabel = new QLabel("Character: -", this);
-    m_charInfoLabel->setStyleSheet("font-weight: bold; font-size: 14px;");
+    m_heroLabel = new QLabel("Hero:", this);
+    m_heroLabel->setStyleSheet("font-weight: bold; font-size: 14px;");
+
+    m_heroCombo = new QComboBox(this);
+    m_heroCombo->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    m_heroCombo->setMinimumWidth(220);
 
     m_goldLabel = new QLabel("Gold: 0 GP", this);
     m_goldLabel->setStyleSheet("font-weight: bold; font-size: 14px;");
 
-    topHeaderLayout->addWidget(m_charInfoLabel);
+    topHeaderLayout->addWidget(m_heroLabel);
+    topHeaderLayout->addWidget(m_heroCombo);
     topHeaderLayout->addStretch();
     topHeaderLayout->addWidget(m_goldLabel);
     mainLayout->addLayout(topHeaderLayout);
@@ -145,8 +151,7 @@ void GeneralStore::setupUi()
     connect(m_identifyButton, &QPushButton::clicked, this, &GeneralStore::identifySelectedItem);
     connect(m_uncurseButton, &QPushButton::clicked, this, &GeneralStore::uncurseSelectedItem);
     connect(m_combineButton, &QPushButton::clicked, this, &GeneralStore::combineSelectedItems);
-
-    gameStateManager::instance()->getCurrentCharacter();
+    connect(m_heroCombo, &QComboBox::currentIndexChanged, this, &GeneralStore::onHeroChanged);
 }
 
 void GeneralStore::setupStyling()
@@ -159,47 +164,58 @@ void GeneralStore::setupStyling()
         "QPushButton { background-color: #3C3F41; color: #FFFFFF; border: 1px solid #555; padding: 6px 12px; border-radius: 3px; font-weight: bold; }"
         "QPushButton:hover { background-color: #4C5052; border-color: #FFD700; }"
         "QPushButton:disabled { background-color: #2A2A2A; color: #666; border-color: #333; }"
+        "QComboBox { background-color: #3C3F41; color: #FFFFFF; border: 1px solid #555; padding: 4px 8px; border-radius: 3px; }"
+        "QComboBox:hover { border-color: #FFD700; }"
+        "QComboBox QAbstractItemView { background-color: #1E1E1E; color: #DCDCDC; selection-background-color: #4C5052; border: 1px solid #555; }"
     );
 }
 
 void GeneralStore::updateFrame()
 {
-    // 1. Update the UI text elements with the latest game state values
     updateCharacterHeader();
-
-    // Debug log to trace frame-by-frame updates
-    Character current = gameStateManager::instance()->getCurrentCharacter();
-    Q_UNUSED(current);
 }
 
 void GeneralStore::updateCharacterHeader()
 {
-    Character current = gameStateManager::instance()->getCurrentCharacter();
-    // Show the active character's per-character on-hand gold and bank gold
-    long long bankGold = static_cast<long long>(gameStateManager::instance()->getBankGold(gameStateManager::instance()->getActiveCharacterIndex()));
+    auto *gsm = gameStateManager::instance();
+    const int heroIdx = selectedHeroIndex();
+    const int bankIdx = (heroIdx >= 0) ? heroIdx : gsm->getActiveCharacterIndex();
     m_goldLabel->setText(QString("Gold: %1 GP (Bank: %2 GP)")
-                             .arg(gameStateManager::instance()->getGold())
-                             .arg(bankGold));
+                             .arg(gsm->getGold())
+                             .arg(gsm->getBankGold(bankIdx)));
+}
 
-        // Read the age defensively: the party list can be empty (a fresh store
-    // opened with no party, or a test), and .first()/.at(0) on an empty list is
-    // undefined behaviour — this crashed the store.
-    int age = 0;
-    const QVariantList states = gameStateManager::instance()->getGameStates();
-    if (!states.isEmpty()) {
-        const QVariantList members = states.first().toMap()
-            .value("Party").toMap().value("Members").toList();
-        if (!members.isEmpty()) {
-            age = members.at(0).toMap().value("Age").toInt();
-        }
+int GeneralStore::selectedHeroIndex() const
+{
+    return m_heroCombo ? m_heroCombo->currentIndex() : -1;
+}
+
+void GeneralStore::onHeroChanged(int /*index*/)
+{
+    updateCharacterHeader();
+    populatePlayerInventory();
+    m_itemDetailsText->clear();
+}
+
+void GeneralStore::populateHeroCombo()
+{
+    auto *gsm = gameStateManager::instance();
+    const QList<Character> &party = gsm->getPC();
+    const int previous = m_heroCombo->currentIndex();
+    m_heroCombo->blockSignals(true);
+    m_heroCombo->clear();
+    for (int i = 0; i < party.size(); ++i) {
+        const Character &c = party.at(i);
+        m_heroCombo->addItem(QString("%1 (%2 Lvl %3)")
+                                 .arg(c.name).arg(c.race).arg(c.level), i);
     }
-
-    qDebug() << "Age is:" << age;
-
-    m_charInfoLabel->setText(QString("Hero: %1 (%2 Lvl %3)")
-                                 .arg(current.name.isEmpty() ? "Hero" : current.name)
-                                 .arg(current.race)
-                                 .arg(current.level));
+    int target = previous;
+    if (target < 0 || target >= party.size())
+        target = gsm->getCurrentCharacterIndex();
+    if (target < 0 || target >= party.size())
+        target = party.isEmpty() ? -1 : 0;
+    m_heroCombo->setCurrentIndex(target);
+    m_heroCombo->blockSignals(false);
 }
 void GeneralStore::loadItemsFromCsv(const QString& filePath)
 {
@@ -333,7 +349,11 @@ void GeneralStore::populateShopItems()
 void GeneralStore::populatePlayerInventory()
 {
     m_playerInventoryList->clear();
-    Character current = gameStateManager::instance()->getCurrentCharacter();
+    const int heroIdx = selectedHeroIndex();
+    if (heroIdx < 0) return;
+    const auto &party = gameStateManager::instance()->getPC();
+    if (heroIdx >= party.size()) return;
+    const Character &current = party.at(heroIdx);
     for (int idx = 0; idx < current.inventory.size(); ++idx) {
         const HeldItem& item = current.inventory[idx];
         // Show the charge count for charged items (potions/scrolls/wands/orbs/
@@ -446,6 +466,9 @@ void GeneralStore::buySelectedItem()
 
     QString itemName = item["name"].toString();
 
+    const int activeIdx = selectedHeroIndex();
+    if (activeIdx < 0) return;
+
     // All purchases use party gold exclusively
     if (!gameStateManager::instance()->spendGold(cost)) {
         QMessageBox::warning(this, "Insufficient Gold",
@@ -454,7 +477,6 @@ void GeneralStore::buySelectedItem()
         return;
     }
 
-    int activeIdx = gameStateManager::instance()->getCurrentCharacterIndex();
     gameStateManager::instance()->addItemToCharacter(activeIdx, makeHeldItem(itemName));
 
     updateCharacterHeader();
@@ -467,8 +489,11 @@ void GeneralStore::sellSelectedItem()
     if (!selected) return;
 
     QString itemName = inventoryCleanName(selected);
-    int activeIdx = gameStateManager::instance()->getCurrentCharacterIndex();
-    Character current = gameStateManager::instance()->getCurrentCharacter();
+    const int activeIdx = selectedHeroIndex();
+    if (activeIdx < 0) return;
+    const auto &party = gameStateManager::instance()->getPC();
+    if (activeIdx >= party.size()) return;
+    Character current = party.at(activeIdx);
 
     int itemIdx = findItemByName(current.inventory, itemName);
     if (itemIdx >= 0) {
@@ -495,8 +520,11 @@ void GeneralStore::identifySelectedItem()
         return;
     }
     QString rawItemName = inventoryCleanName(selectedItem);
-    int activeIdx = gameStateManager::instance()->getCurrentCharacterIndex();
-    Character current = gameStateManager::instance()->getCurrentCharacter();
+    const int activeIdx = selectedHeroIndex();
+    if (activeIdx < 0) return;
+    const auto &party = gameStateManager::instance()->getPC();
+    if (activeIdx >= party.size()) return;
+    Character current = party.at(activeIdx);
     // 2. Check if the item is already identified
     // (Assuming unidentified items follow a naming convention or meta-property)
     if (!rawItemName.startsWith("Unidentified") && !rawItemName.contains("?")) {
@@ -558,8 +586,11 @@ void GeneralStore::uncurseSelectedItem()
         return;
     }
     QString rawItemName = inventoryCleanName(selectedItem);
-    int activeIdx = gameStateManager::instance()->getCurrentCharacterIndex();
-    Character current = gameStateManager::instance()->getCurrentCharacter();
+    const int activeIdx = selectedHeroIndex();
+    if (activeIdx < 0) return;
+    const auto &party = gameStateManager::instance()->getPC();
+    if (activeIdx >= party.size()) return;
+    Character current = party.at(activeIdx);
     // 2. Query item metadata to check for cursed status
     QVariantMap itemStats = gameStateManager::instance()->getItemStats(rawItemName);
     bool isCursed = itemStats.value("cursed", false).toBool() || rawItemName.contains("Cursed", Qt::CaseInsensitive);
@@ -624,8 +655,11 @@ void GeneralStore::combineSelectedItems()
         return;
     }
 
-    int activeIdx = gameStateManager::instance()->getCurrentCharacterIndex();
-    Character current = gameStateManager::instance()->getCurrentCharacter();
+    const int activeIdx = selectedHeroIndex();
+    if (activeIdx < 0) return;
+    const auto &party = gameStateManager::instance()->getPC();
+    if (activeIdx >= party.size()) return;
+    Character current = party.at(activeIdx);
 
     // Resolve the exact inventory entries (populatePlayerInventory stores the
     // inventory index in Qt::UserRole — needed so duplicate names don't pick

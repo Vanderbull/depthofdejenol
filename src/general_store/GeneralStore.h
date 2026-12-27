@@ -32,6 +32,7 @@ private slots:
     void updateFrame();
     void onShopSelectionChanged();
     void onPlayerInventorySelectionChanged();
+    void onHeroChanged(int index);
     void buySelectedItem();
     void sellSelectedItem();
     void identifySelectedItem();
@@ -44,10 +45,13 @@ private:
     void populateShopItems();
     void populatePlayerInventory();
     void updateCharacterHeader();
+    void populateHeroCombo();
+    int selectedHeroIndex() const;
     void loadItemsFromCsv(const QString& filePath);
 
     // Dynamic UI Elements
-    QLabel *m_charInfoLabel = nullptr;
+    QLabel *m_heroLabel = nullptr;
+    QComboBox *m_heroCombo = nullptr;
     QLabel *m_goldLabel = nullptr;
 
     QTableWidget *m_shopTable = nullptr;
