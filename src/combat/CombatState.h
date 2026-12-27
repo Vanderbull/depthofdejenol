@@ -11,7 +11,11 @@
 #include <QMap>
 #include <QString>
 
+#include "StatusEffects.h"
+
 enum class CombatRow { Front, Back };
+
+using EntityId = quint32; // 0 == invalid; assigned by CombatState::addParticipant
 
 // A single combat participant (party member or monster).
 struct CombatParticipant {
@@ -27,6 +31,7 @@ struct CombatParticipant {
     bool hostile = false;     // broken companion: fights the party as an enemy
     bool isAlive = true;
     int charIdx = -1;      // party index for players (0-based); -1 for monsters/companions
+    EntityId id = 0;        // stable entity handle (0 until added to a CombatState)
     bool hasActed = false;  // true once this participant has acted this round
     bool isDefending = false;  // true after Defend; halves incoming damage this round
     bool fightingOff = false;   // true after Disengage (F): this character skips its auto-attack
@@ -54,6 +59,10 @@ struct CombatParticipant {
     // Mana (for spellcasting)
     int mana = 0;
     int maxMana = 0;
+
+    // Status effects (canonical component). The flat fields below are a
+    // projection written by statusfx::syncLegacy() for UI/save/compat.
+    QVector<StatusEffect> statusEffects;
 
     // Status effects (bitmask from GameConstants::EntityStatus)
     uint statusFlags = 0;
@@ -161,6 +170,15 @@ public:
     CombatParticipant& participant(int index) { return m_participants[index]; }
     const CombatParticipant& participant(int index) const { return m_participants[index]; }
 
+    // Stable entity handles (stage 2). The index remains the storage key and
+    // every index-based API above keeps working; IDs are unique, non-zero, and
+    // never reused (even across clear()).
+    EntityId entityId(int index) const;
+    int indexOfEntity(EntityId id) const;
+    CombatParticipant* participantById(EntityId id);
+    const CombatParticipant* participantById(EntityId id) const;
+    int entityCount() const { return m_participants.size(); }
+
     // Skill checks: return skill level + dex bonus for a skill name.
     // participantIndex defaults to the current turn's participant.
     int skillMod(const QString& skillName, int participantIndex = -1) const;
@@ -218,6 +236,7 @@ private:
     int m_forcedCurrent = -1;    // >=0 overrides the initiative cursor (one-off legacy action)
     QList<MonsterGroup> m_groups;
     int m_selectedGroup = 0;
+    EntityId m_nextEntityId = 1; // 0 is the invalid id
     float m_tickTimer = 0.0f;
     float m_tickInterval = 2.0f;  // seconds per combat tick (design: ~2-3s)
 };

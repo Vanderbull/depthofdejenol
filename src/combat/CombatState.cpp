@@ -1,12 +1,17 @@
 #include "CombatState.h"
+#include "StatusEffects.h"
 #include <QRandomGenerator>
 #include <algorithm>
 #include "src/skill/SkillDatabase.h"
 
 CombatState::CombatState() {}
 
-void CombatState::addParticipant(const CombatParticipant& p) {
-    m_participants.append(p);
+void CombatState::addParticipant(const CombatParticipant& p)
+{
+    CombatParticipant copy = p;
+    copy.id = m_nextEntityId++; // stable handle; never reused
+    statusfx::importLegacy(copy); // companions built from flat fields get a component
+    m_participants.append(copy);
 }
 
 void CombatState::clear() {
@@ -205,6 +210,32 @@ QList<int> CombatState::reachablePlayerIndices(bool ranged) const {
         if (ranged || p.row == CombatRow::Front) result.append(i);
     }
     return result;
+}
+
+EntityId CombatState::entityId(int index) const
+{
+    if (index < 0 || index >= m_participants.size()) return 0;
+    return m_participants.at(index).id;
+}
+
+int CombatState::indexOfEntity(EntityId id) const
+{
+    if (id == 0) return -1;
+    for (int i = 0; i < m_participants.size(); ++i)
+        if (m_participants.at(i).id == id) return i;
+    return -1;
+}
+
+CombatParticipant* CombatState::participantById(EntityId id)
+{
+    const int i = indexOfEntity(id);
+    return i < 0 ? nullptr : &m_participants[i];
+}
+
+const CombatParticipant* CombatState::participantById(EntityId id) const
+{
+    const int i = indexOfEntity(id);
+    return i < 0 ? nullptr : &m_participants[i];
 }
 
 void CombatState::markActed(int index) {

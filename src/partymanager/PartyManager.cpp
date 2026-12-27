@@ -12,6 +12,11 @@ PartyManager::PartyManager(QObject *parent)
     // Initialize with an empty party if needed
 }
 
+void PartyManager::rebuildPartyLinks()
+{
+    m_links.rebuild(m_party);
+}
+
 Character& PartyManager::getMember(int index) {
     if (m_party.members.isEmpty()) {
         static Character nullChar;
@@ -60,6 +65,7 @@ void PartyManager::addExperienceToCharacter(int index, int amount) {
     }
 
     emit partyUpdated();
+    rebuildPartyLinks();
 }
 
 void PartyManager::applyLevelUpGains(Character& c) {
@@ -138,5 +144,6 @@ void PartyManager::updateMemberStatus(int index, bool isAlive) {
             m_party.members[index].addStatus(StatusFlag::Dead);
         }
         emit partyUpdated();
+        rebuildPartyLinks();
     }
 }

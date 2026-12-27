@@ -493,9 +493,8 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
     }
     // Door collision: a locked door blocks movement; an undiscovered secret
     // door is indistinguishable from a wall until found.
-    auto doorIt = m_hiddenDoorPositions.find(newPos);
-    if (doorIt != m_hiddenDoorPositions.end()) {
-        const DoorState& door = doorIt.value();
+    if (m_floorDoors.hasDoor(newPos)) {
+        const DoorState door = m_floorDoors.doorAt(newPos);
         if (door.secret && !m_visitedTiles.contains(newPos)) {
             logMessage("A solid wall blocks your path.");
             return;
@@ -515,7 +514,7 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
             }
             if (hasKey) {
                 // Unlock with the key and pass through.
-                doorIt.value().locked = false;
+                m_floorDoors.setDoorLocked(newPos, false);
                 logMessage(QString("The %1 turns in the lock; the door opens.").arg(door.keyName));
                 JournalDialog::addEntry("Exploration",
                     QString("Unlocked a locked door (key: %1).").arg(door.keyName));
@@ -530,7 +529,7 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
                 QString reason;
                 QRandomGenerator rng(QRandomGenerator::global()->generate());
                 const auto res = DoorAndSearch::tryPickLock(
-                    doorIt.value(), pickSkill, dexMod, dc, rng, reason);
+                    m_floorDoors.doorAt(newPos), pickSkill, dexMod, dc, rng, reason);
                 if (res == DungeonCheckResult::Success) {
                     logMessage(QString("<font color='gold'>You pick the lock; the door opens.</font>"));
                     JournalDialog::addEntry("Exploration", reason);
@@ -543,6 +542,7 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
         }
         spawnWanderingMonster(); // locked door opened/passed: wandering monsters stir
     }
+    syncFloorDoorsToMaps();
     // Record current position as a breadcrumb before moving
     m_breadcrumbPath.append({currentX, currentY});
     if (m_breadcrumbPath.size() > MAX_BREADCRUMBS) {
@@ -615,9 +615,9 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
     DungeonHandlers::handlePit(this, newX, newY); // Added pit check
     
     // v6.2.0 slice 6.2c: stepping on a rune-lever activates it (skill-gated).
-    if (m_puzzleLeverPositions.contains(qMakePair(newX, newY))
-        && !m_solvedPuzzles.contains(qMakePair(newX, newY)))
-        tryActivatePuzzle(qMakePair(newX, newY));
+    const QPair<int, int> leverPos = qMakePair(newX, newY);
+    if (m_floorDoors.hasLever(leverPos) && !m_floorDoors.isSolved(leverPos))
+        tryActivatePuzzle(leverPos);
     updateTorchState();
     logMessage(QString("You move to (%1, %2).").arg(newX).arg(newY));
 
@@ -656,7 +656,7 @@ void DungeonDialog::spawnWanderingMonster()
             if (m_waterPositions.contains(p) || m_pitPositions.contains(p)) continue;
             if (p == m_stairsUpPosition || p == m_stairsDownPosition) continue;
             if (m_treasurePositions.contains(p)) continue;
-            if (m_monsterPositions.contains(p)) continue;
+            if (m_floorMonsters.contains(p)) continue;
             candidates.append(p);
         }
     }
@@ -686,7 +686,7 @@ void DungeonDialog::spawnWanderingMonster()
         if (m_waterPositions.contains(p) || m_pitPositions.contains(p)) return false;
         if (p == m_stairsUpPosition || p == m_stairsDownPosition) return false;
         if (m_treasurePositions.contains(p)) return false;
-        if (m_monsterPositions.contains(p)) return false;
+        if (m_floorMonsters.contains(p)) return false;
         return !placed.contains(p);
     };
     for (int i = 0; i < total; ++i) {
@@ -694,14 +694,14 @@ void DungeonDialog::spawnWanderingMonster()
                                 spawnPos.second + ringOffsets[i].second);
         if (!validRingTile(p)) continue;
         placed.insert(p);
-        m_monsterPositions.insert(p, monsterName);
+        m_floorMonsters.spawn(p, monsterName);
         ++spawned;
     }
     if (spawned == 0 && !candidates.isEmpty()) {
         // Ring fully blocked (e.g., alcove): fall back to one valid tile near the player.
         const QPair<int, int> p = candidates.first();
         if (validRingTile(p)) {
-            m_monsterPositions.insert(p, monsterName);
+            m_floorMonsters.spawn(p, monsterName);
             ++spawned;
         }
     }
@@ -710,6 +710,7 @@ void DungeonDialog::spawnWanderingMonster()
             ? QString("<font color='yellow'>%1 stirs nearby!</font>").arg(monsterName)
             : QString("<font color='yellow'>Wandering monsters stir nearby: %1 x%2!</font>")
                   .arg(monsterName).arg(spawned));
+    syncFloorMonstersToMaps();
 }
 
 int DungeonDialog::distanceBetween(QPair<int, int> a, QPair<int, int> b)
@@ -838,6 +839,45 @@ QVector<QPair<int, int>> astarPath(QPair<int, int> start, QPair<int, int> goal,
 }
 } // namespace
 
+void DungeonDialog::rebuildFloorMonsters()
+{
+    m_floorMonsters = FloorMonsters(m_monsterPositions);
+}
+
+void DungeonDialog::syncFloorMonstersToMaps()
+{
+    m_monsterPositions = m_floorMonsters.monsters();
+}
+
+void DungeonDialog::rebuildFloorTraps()
+{
+    m_floorTraps = FloorTraps(m_trapPositions, m_triggeredTraps);
+}
+
+void DungeonDialog::syncFloorTrapsToMaps()
+{
+    m_trapPositions = m_floorTraps.traps();
+    m_triggeredTraps = m_floorTraps.triggered();
+}
+
+void DungeonDialog::rebuildFloorDoors()
+{
+    FloorDoors::Doors doors = m_hiddenDoorPositions;
+    FloorDoors::Levers levers = m_puzzleLeverChest;
+    FloorDoors::Solved solved = m_solvedPuzzles;
+    m_floorDoors = FloorDoors(doors, levers, solved);
+}
+
+void DungeonDialog::syncFloorDoorsToMaps()
+{
+    m_hiddenDoorPositions = m_floorDoors.doors();
+    m_puzzleLeverChest = m_floorDoors.levers();
+    m_puzzleLeverPositions.clear();
+    for (const auto& lever : m_floorDoors.levers().keys())
+        m_puzzleLeverPositions.insert(lever);
+    m_solvedPuzzles = m_floorDoors.solved();
+}
+
 void DungeonDialog::moveMonsters()
 {
     gameStateManager* gsm = gameStateManager::instance();
@@ -845,8 +885,9 @@ void DungeonDialog::moveMonsters()
     int py = gsm->getGameValue("DungeonY").toInt();
     QPair<int, int> playerPos = qMakePair(px, py);
 
+    const auto& monsters = m_floorMonsters.monsters();
     QMap<QPair<int, int>, QString> newPositions;
-    for (auto it = m_monsterPositions.begin(); it != m_monsterPositions.end(); ++it) {
+    for (auto it = monsters.begin(); it != monsters.end(); ++it) {
         QPair<int, int> oldPos = it.key();
         QString name = it.value();
 
@@ -858,7 +899,7 @@ void DungeonDialog::moveMonsters()
                 astarPath(oldPos, playerPos, m_obstaclePositions, MAP_MIN, MAP_MAX);
             if (path.size() >= 2) {
                 const QPair<int, int> next = path.at(1); // path[0] == oldPos; step to take
-                if (next != playerPos && !m_monsterPositions.contains(next)
+                if (next != playerPos && !m_floorMonsters.contains(next)
                     && !newPositions.contains(next) && !m_obstaclePositions.contains(next)) {
                     newPositions.insert(next, name);
                     moved = true;
@@ -872,7 +913,7 @@ void DungeonDialog::moveMonsters()
             int bestDist = dist;
             for (const QPair<int, int>& n : neighbors) {
                 if (n == playerPos) continue;
-                if (m_monsterPositions.contains(n)) continue;
+                if (m_floorMonsters.contains(n)) continue;
                 if (newPositions.contains(n)) continue;
                 int d = distanceBetween(n, playerPos);
                 if (d < bestDist) {
@@ -902,7 +943,7 @@ void DungeonDialog::moveMonsters()
 
             // Don't step onto the player or another monster (including ones already moved this tick).
             if (newPos == playerPos) continue;
-            if (m_monsterPositions.contains(newPos)) continue;
+            if (m_floorMonsters.contains(newPos)) continue;
             if (newPositions.contains(newPos)) continue;
 
             // Move is valid.
@@ -910,17 +951,9 @@ void DungeonDialog::moveMonsters()
         }
     }
 
-    // Apply moves: remove old, insert new.
-    for (auto it = newPositions.constBegin(); it != newPositions.constEnd(); ++it) {
-        // Find the old position by name (names are unique per floor).
-        for (auto old = m_monsterPositions.begin(); old != m_monsterPositions.end(); ++old) {
-            if (old.value() == it.value()) {
-                m_monsterPositions.erase(old);
-                break;
-            }
-        }
-        m_monsterPositions.insert(it.key(), it.value());
-    }
+    // Apply moves through the facade (removes the old tile by name, inserts the new one).
+    m_floorMonsters.applyMoves(newPositions);
+    syncFloorMonstersToMaps();
 }
 
 void DungeonDialog::updateCompass(const QString& direction)
@@ -979,11 +1012,13 @@ void DungeonDialog::generateSpecialTiles(int tileCount, QRandomGenerator& rng)
     m_studPositions.clear();
     m_chutePositions.clear();
     m_monsterPositions.clear();
+    m_floorMonsters = FloorMonsters();
     //m_treasurePositions.clear();
     m_trapPositions.clear();
+    m_floorTraps.clearTrapsOnly();
     m_waterPositions.clear();
     m_teleporterPositions.clear();
-    m_hiddenDoorPositions.clear();
+    m_floorDoors.clearDoorsOnly();
     gameStateManager* gsm = gameStateManager::instance();
 int currentLevel = gsm->getGameValue("DungeonLevel").toInt();
     QPair<int, int> playerPos = {gsm->getGameValue("DungeonX").toInt(), gsm->getGameValue("DungeonY").toInt()};
@@ -1063,7 +1098,7 @@ int currentLevel = gsm->getGameValue("DungeonLevel").toInt();
             if (pos.first != -1) {
                 const char* trapTypes[] = {"Spike", "Poison Needler", "Dart", "Pit Cover", "Snare"};
                 int idx = rng.bounded(5);
-                m_trapPositions.insert(pos, trapTypes[idx]);
+                m_floorTraps.addTrap(pos, trapTypes[idx]);
             }
         }
         else if (roll < 90) { // 5% Quicksand — destroys dropped items on it
@@ -1072,6 +1107,7 @@ int currentLevel = gsm->getGameValue("DungeonLevel").toInt();
         }
         
     }
+    syncFloorTrapsToMaps();
     // Laired monsters (fixed locations): a fixed number of lairs at
     // predetermined coordinates (room centers / chest tiles) with specific
     // monster types (weighted by the floor's depth band). Their presence is
@@ -1082,21 +1118,22 @@ int currentLevel = gsm->getGameValue("DungeonLevel").toInt();
         const QPair<int, int> playerPos = getCurrentPosition();
         for (int i = 0; i < lairCount; ++i) {
             QPair<int, int> lairPos = getValidRoomTile();
-            if (lairPos.first == -1 || m_monsterPositions.contains(lairPos)
+            if (lairPos.first == -1 || m_floorMonsters.contains(lairPos)
                 || m_treasurePositions.contains(lairPos)
                 || lairPos == m_stairsUpPosition || lairPos == m_stairsDownPosition
                 || lairPos == playerPos) {
                 lairPos = getAnyFloorTile();
             }
             if (lairPos.first == -1) continue;
-            if (m_monsterPositions.contains(lairPos)) continue;
+            if (m_floorMonsters.contains(lairPos)) continue;
             if (lairPos == m_stairsUpPosition || lairPos == m_stairsDownPosition) continue;
             QString monsterName = thematicMonsters.isEmpty() ? "Orc"
                 : EncounterBuilder::pickWeightedMonster(thematicMonsters, monsterTable, currentLevel, rng);
             if (monsterName.isEmpty()) monsterName = "Orc";
-            m_monsterPositions.insert(lairPos, monsterName);
+            m_floorMonsters.spawn(lairPos, monsterName);
         }
     }
+    syncFloorMonstersToMaps();
     if (currentLevel == 1) {
         QList<QPair<int, int>> wallList = m_obstaclePositions.values();
         bool placed = false;
@@ -1124,7 +1161,7 @@ int currentLevel = gsm->getGameValue("DungeonLevel").toInt();
                     door.secret = true;
                     door.locked = false;
                     door.difficulty = DoorAndSearch::secretDoorDifficulty(currentLevel);
-                    m_hiddenDoorPositions.insert(wallPos, door);
+                    m_floorDoors.addDoor(wallPos, door);
                     qDebug() << "Accessible Hidden Door placed in wall at:" << wallPos << " next to floor at:" << neighbor;
                     placed = true;
                     break; 
@@ -1133,6 +1170,7 @@ int currentLevel = gsm->getGameValue("DungeonLevel").toInt();
             if (placed) break;
         }
     }
+    syncFloorDoorsToMaps();
 }
 // --- Constructor Implementation ---
 DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
@@ -1463,7 +1501,7 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     m_combatActions = new CombatActions(m_combatState, m_turnEngine);
     m_monsterAI = new MonsterAI(m_combatState, m_turnEngine, m_combatActions);
     m_monsterAI->setGameState(gameStateManager::instance());
-    m_deathHandler = new CombatDeathHandler(m_combatState, m_turnEngine, m_combatActions);
+    m_deathHandler = new CombatDeathHandler(m_combatState, m_turnEngine, m_combatActions, &m_deathLoot);
     m_turnEngine->setCombatState(m_combatState);
 
     // --- Combat UI ---
@@ -1574,6 +1612,7 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
     if (registry.hasLevel(level)) {
         const LevelSnapshot* snap = registry.level(level);
         m_monsterPositions = snap->monsterPositions;
+        rebuildFloorMonsters();
         m_treasurePositions = snap->treasurePositions;
         m_lootChests = snap->lootChests;
         m_droppedItems = snap->droppedItems;
@@ -1583,11 +1622,14 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
         m_stairsDownPosition = snap->stairsDown;
         m_trapPositions = snap->trapPositions;
         m_triggeredTraps = snap->triggeredTraps;
+        rebuildFloorTraps();
         m_openedChests = snap->openedChests;
         // v6.2.0 slice 6.2c: restore lever puzzles.
         m_puzzleLeverPositions = snap->puzzleLeverPositions;
         m_puzzleLeverChest = snap->puzzleLeverChest;
         m_solvedPuzzles = snap->solvedPuzzles;
+        rebuildFloorDoors();
+        rebuildFloorChests();
         m_roomFloorTiles.clear();
 
         // Some of the cleared monsters have moved back in.
@@ -1597,6 +1639,7 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
         const QList<QString> weightedPool = EncounterBuilder::weightedExpansion(bandPool, table, level);
         registry.respawnMonsters(level, 0.3, theme.monsterCount, respawnRng, weightedPool, m_obstaclePositions);
         m_monsterPositions = registry.level(level)->monsterPositions;
+        rebuildFloorMonsters();
 
         QPair<int, int> landing = movingUp ? m_stairsDownPosition : m_stairsUpPosition;
         gsm->setDungeonLevel(level);
@@ -1638,7 +1681,8 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
         if (!roomTiles.isEmpty()) {
             QPair<int, int> bossPos = roomTiles.at(levelRng.bounded(roomTiles.size()));
             if (bossPos != m_stairsUpPosition && bossPos != m_stairsDownPosition) {
-                m_monsterPositions.insert(bossPos, theme.bossName);
+                m_floorMonsters.spawn(bossPos, theme.bossName, /*replaceExisting*/true);
+                syncFloorMonstersToMaps();
                 logMessage(QString("<font color='red'>A dreadful presence stirs: %1!</font>")
                            .arg(theme.bossName));
             }
@@ -1666,6 +1710,11 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
     snap.puzzleLeverPositions = m_puzzleLeverPositions;
     snap.puzzleLeverChest = m_puzzleLeverChest;
     snap.solvedPuzzles = m_solvedPuzzles;
+    rebuildFloorChests();
+    rebuildFloorMonsters();
+    syncFloorMonstersToMaps();
+    syncFloorTrapsToMaps();
+    syncFloorDoorsToMaps();
     registry.store(snap);
 
     // 6. Update Game State and UI
@@ -1869,10 +1918,10 @@ void DungeonDialog::on_fightButton_clicked()
 
 bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
 {
-    if (!m_monsterPositions.contains(pos)) return false;
+    if (!m_floorMonsters.contains(pos)) return false;
 
     gameStateManager* gsm = gameStateManager::instance();
-    QString monsterName = m_monsterPositions.value(pos);
+    QString monsterName = m_floorMonsters.nameAt(pos);
     int level = gsm->getGameValue("DungeonLevel").toInt();
     bool isBoss;
     if (m_inAbyss) {
@@ -2110,7 +2159,8 @@ bool DungeonDialog::fleeCombat()
         // Remove the monster from the map so the player can step onto this
         // tile again without combat restarting immediately.
         QPair<int, int> pos = getCurrentPosition();
-        m_monsterPositions.remove(pos);
+        m_floorMonsters.remove(pos);
+        syncFloorMonstersToMaps();
         renderWireframeView();
         drawMinimap();
 
@@ -2636,15 +2686,13 @@ QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
     for (int i = 0; i < m_combatState->participantCount(); ++i) {
         const CombatParticipant& p = m_combatState->participant(i);
         if (p.isPlayer || p.isCompanion || p.isAlive) continue;
-        for (auto it = m_monsterPositions.begin(); it != m_monsterPositions.end(); ++it) {
-            if (it.value() == monsterTemplateName(p.name)) {
-                m_monsterPositions.erase(it);
-                removedPos = true;
-                break;
-            }
-        }
+        if (m_floorMonsters.removeOneNamed(monsterTemplateName(p.name)))
+            removedPos = true;
     }
-    if (removedPos) { renderWireframeView(); drawMinimap(); }
+    if (removedPos) {
+        syncFloorMonstersToMaps();
+        renderWireframeView(); drawMinimap();
+    }
 
     // 5. Tick status effects (per tick instead of per round).
     for (const QString& s : m_combatActions->tickStatusEffects()) logLine("Magic", s);
@@ -2763,6 +2811,11 @@ void DungeonDialog::handleVictory()
     int gold = VictoryReward::calculateGold(m_combatMonsterName, monsters, level, gsm->getNgPlusLevel());
     QStringList loot = VictoryReward::calculateLoot(m_combatMonsterName, monsters, level, gsm->getNgPlusLevel());
 
+    // docs/ECS.md stage 3: one victory-loot event per victory, deduped by a
+    // per-victory key; the reward/chest flow below remains the old path.
+    ++m_victoryLootKey;
+    m_deathLoot.enqueueVictoryLoot(m_victoryLootKey, m_combatMonsterName, loot, gold, xp);
+
     // Persistent Guild Encyclopedia: record the defeat (loot drops are
     // recorded when the chest is opened).
     {
@@ -2820,21 +2873,24 @@ void DungeonDialog::handleVictory()
     const QPair<int, int> lootPos = { gsm->getGameValue("DungeonX").toInt(),
                                      gsm->getGameValue("DungeonY").toInt() };
     if (!loot.isEmpty()) {
-        m_treasurePositions.insert(lootPos, "Loot Chest");
-        m_lootChests.insert(lootPos, loot);
-        logMessage(QString("<font color='gold'>📦 A treasure chest holds %1 loot item(s). Open it to claim.</font>").arg(loot.size()));
-        // 6.4b: rig the chest with a trap (45% chance).
+        QString trapType;
         if (QRandomGenerator::global()->bounded(100) < 45) {
             static const QStringList trapTypes = {"Teleporter", "Blackout", "Fate", "Item Destroyer"};
-            m_chestTraps.insert(lootPos, trapTypes.at(QRandomGenerator::global()->bounded(trapTypes.size())));
-            logMessage(QString("<font color='orange'>The chest is rigged with a %1 trap! Disarm it or cast Charm of Opening before opening.</font>").arg(m_chestTraps.value(lootPos)));
+            trapType = trapTypes.at(QRandomGenerator::global()->bounded(trapTypes.size()));
         }
+        m_floorChests.addLootChest(lootPos, loot, trapType);
+        syncFloorChestsToMaps();
+        logMessage(QString("<font color='gold'>📦 A treasure chest holds %1 loot item(s). Open it to claim.</font>").arg(loot.size()));
+        // 6.4b: rig the chest with a trap (45% chance).
+        if (!trapType.isEmpty())
+            logMessage(QString("<font color='orange'>The chest is rigged with a %1 trap! Disarm it or cast Charm of Opening before opening.</font>").arg(trapType));
     }
 
     // Remove monster from map
     QPair<int, int> pos = { gsm->getGameValue("DungeonX").toInt(),
                             gsm->getGameValue("DungeonY").toInt() };
-    m_monsterPositions.remove(pos);
+    m_floorMonsters.remove(pos);
+    syncFloorMonstersToMaps();
 
     // Boss defeated?
     if (m_combatIsBoss) {
@@ -2917,17 +2973,17 @@ void DungeonDialog::startAbyssRun()
 
     // Reset the member floor state so the Abyss generates cleanly.
     m_monsterPositions.clear();
+    m_floorMonsters = FloorMonsters();
     m_treasurePositions.clear();
     m_visitedTiles.clear();
     m_lockedChests.clear();
     m_chestKeys.clear();
     m_openedChests.clear();
     m_triggeredTraps.clear();
+    m_floorTraps = FloorTraps();
     m_stairsUpPosition = {-1, -1};
     m_stairsDownPosition = {-1, -1};
-    m_puzzleLeverPositions.clear();
-    m_puzzleLeverChest.clear();
-    m_solvedPuzzles.clear();
+    m_floorDoors.clearPuzzlesOnly();
     m_roomFloorTiles.clear();
     m_bodyPositions.clear();
     m_MonsterAttitude.clear();
@@ -3014,6 +3070,25 @@ void DungeonDialog::handlePartyWipe()
 void DungeonDialog::storeCurrentFloorSnapshot()
 {
     DungeonLevelRegistry& registry = DungeonLevelRegistry::instance();
+    // The facade is canonical; refresh the projections before copying them into
+    // the snapshot. If the facade was not built (shouldn't happen after
+    // enterLevel), rebuild from the maps rather than dropping them.
+    if (m_floorChests.count() == 0
+        && (!m_treasurePositions.isEmpty() || !m_lootChests.isEmpty()
+            || !m_openedChests.isEmpty() || !m_chestTraps.isEmpty()
+            || !m_lockedChests.isEmpty() || !m_chestKeys.isEmpty()))
+        rebuildFloorChests();
+    syncFloorChestsToMaps();
+    if (m_floorMonsters.count() == 0 && !m_monsterPositions.isEmpty())
+        rebuildFloorMonsters();
+    syncFloorMonstersToMaps();
+    if (m_floorTraps.count() == 0 && !m_trapPositions.isEmpty())
+        rebuildFloorTraps();
+    syncFloorTrapsToMaps();
+    if (m_floorDoors.empty() && (!m_hiddenDoorPositions.isEmpty() || !m_puzzleLeverPositions.isEmpty()
+        || !m_puzzleLeverChest.isEmpty() || !m_solvedPuzzles.isEmpty()))
+        rebuildFloorDoors();
+    syncFloorDoorsToMaps();
     const int level = gameStateManager::instance()->getGameValue("DungeonLevel").toInt();
     LevelSnapshot snap;
     snap.level = level;
@@ -3379,7 +3454,7 @@ void DungeonDialog::on_searchButton_clicked()
 
     // Hidden doors on this floor, as searchable DoorStates.
     QMap<QPair<int, int>, DoorState> doors;
-    for (auto it = m_hiddenDoorPositions.constBegin(); it != m_hiddenDoorPositions.constEnd(); ++it) {
+    for (auto it = m_floorDoors.doors().constBegin(); it != m_floorDoors.doors().constEnd(); ++it) {
         DoorState d = it.value();
         d.position = it.key();
         d.secret = true;
@@ -3408,7 +3483,7 @@ void DungeonDialog::on_searchButton_clicked()
 
     // Also search for traps in the same 3x3 area.
     QList<QPair<int, int>> foundTraps;
-    int trapCount = DoorAndSearch::searchForTraps(m_trapPositions, currentPos.first, currentPos.second,
+    int trapCount = DoorAndSearch::searchForTraps(m_floorTraps.traps(), currentPos.first, currentPos.second,
                                                   wisdom, intelligence, floorLevel, foundTraps, rng, searchLevel);
     if (trapCount > 0) {
         for (const QPair<int, int>& pos : foundTraps) {
@@ -3440,19 +3515,20 @@ void DungeonDialog::on_disarmButton_clicked()
         gsm->getGameValue("DungeonY").toInt()
     };
 
+    FloorTraps& traps = m_floorTraps;
     // Check if there is a trap at the player's position.
-    if (!m_trapPositions.contains(pos)) {
+    if (!traps.contains(pos)) {
         logMessage("There is no trap here to disarm.");
         return;
     }
 
     // Already triggered traps cannot be disarmed.
-    if (m_triggeredTraps.contains(pos)) {
+    if (traps.isTriggered(pos)) {
         logMessage("The trap has already been triggered.");
         return;
     }
 
-    QString trapType = m_trapPositions.value(pos);
+    QString trapType = traps.typeAt(pos);
     int floorLevel = gsm->getGameValue("DungeonLevel").toInt();
 
     const auto& members = gsm->getPartyMembers();
@@ -3484,8 +3560,8 @@ void DungeonDialog::on_disarmButton_clicked()
 
     if (checkResult == DungeonCheckResult::Success) {
         // Disarm and consume the trap (it no longer exists).
-        m_trapPositions.remove(pos);
-        m_triggeredTraps.remove(pos);
+        traps.disarm(pos);
+        syncFloorTrapsToMaps();
         logMessage(QString("<font color='green'>You successfully disarm the %1 trap!</font>").arg(trapType));
         SoundEffects::instance()->play(SoundEffects::Type::SecretDoor);
         JournalDialog::addEntry("Exploration",
@@ -3881,26 +3957,60 @@ void DungeonDialog::handleSurfaceExit()
     this->close();
 }
 
+void DungeonDialog::rebuildFloorChests()
+{
+    FloorChests::Maps maps;
+    maps.treasurePositions = m_treasurePositions;
+    maps.lootChests = m_lootChests;
+    maps.lockedChests = m_lockedChests;
+    maps.chestKeys = m_chestKeys;
+    maps.chestTraps = m_chestTraps;
+    maps.openedChests = m_openedChests;
+    m_floorChests = FloorChests::fromMaps(maps);
+}
+
+void DungeonDialog::syncFloorChestsToMaps()
+{
+    FloorChests::Maps maps;
+    maps.treasurePositions = m_treasurePositions;
+    maps.lootChests = m_lootChests;
+    maps.lockedChests = m_lockedChests;
+    maps.chestKeys = m_chestKeys;
+    maps.chestTraps = m_chestTraps;
+    maps.openedChests = m_openedChests;
+    m_floorChests.applyToMaps(maps);
+    m_treasurePositions = maps.treasurePositions;
+    m_lootChests = maps.lootChests;
+    m_lockedChests = maps.lockedChests;
+    m_chestKeys = maps.chestKeys;
+    m_chestTraps = maps.chestTraps;
+    m_openedChests = maps.openedChests;
+}
+
 void DungeonDialog::processTreasureOpening()
 {
     gameStateManager* gsm = gameStateManager::instance();
-    QPair<int, int> pos = {
+    const QPair<int, int> pos = {
         gsm->getGameValue("DungeonX").toInt(),
         gsm->getGameValue("DungeonY").toInt()
     };
-    if (m_treasurePositions.contains(pos)) {
-        // Already opened — nothing left to take.
-        if (m_openedChests.contains(pos)) {
-            logMessage("<font color='gray'>The chest is already empty.</font>");
-            return;
-        }
+    const FloorChest* entity = m_floorChests.atTile(pos);
+    if (!entity)
+        return;
 
-        QString treasure = m_treasurePositions.value(pos);
-        int activeIdx = gsm->getGameValue("ActiveCharacterIndex").toInt(); //
+    if (entity->opened) {
+        logMessage("<font color='gray'>The chest is already empty.</font>");
+        return;
+    }
 
-        // Post-combat loot chest (6.4a): award the whole bundle, unidentified.
-        if (m_lootChests.contains(pos)) {
-            for (const QString& itemName : m_lootChests.value(pos)) {
+    // Post-combat loot bundle: the old branch order pays the bundle before any
+    // trap/lock check and leaves those maps intact (quirk frozen in FloorChests).
+    if (entity->kind == FloorChest::Kind::Loot) {
+        const auto out = m_floorChests.open(entity->id, { false, false, false },
+                                           *QRandomGenerator::global());
+        if (out.opened) {
+            const int activeIdx = gsm->getGameValue("ActiveCharacterIndex").toInt();
+            for (const QString& itemName : out.items) {
                 HeldItem lootItem;
                 lootItem.name = itemName;
                 lootItem.identified = false;  // dungeon loot starts unidentified
@@ -3909,119 +4019,129 @@ void DungeonDialog::processTreasureOpening()
                 // stats stay hidden until identified).
                 const ItemDef* lootDef = ItemDatabase::instance().byName(itemName);
                 Library::recordItemSeen(itemName, lootDef ? lootDef->id : -1);
-                if (const ItemDef* def = ItemDatabase::instance().byName(itemName)) {
-                    lootItem.M4E97 = static_cast<int16_t>(def->id);
-                }
+                if (lootDef)
+                    lootItem.M4E97 = static_cast<int16_t>(lootDef->id);
                 gsm->addItemToCharacter(activeIdx, lootItem);
                 logMessage(QString("<font color='gold'>💰 Loot: %1 (unidentified)</font>").arg(itemName));
             }
-            m_lootChests.remove(pos);
-            m_treasurePositions.remove(pos);
-            m_openedChests.insert(pos);
-            DungeonLevelRegistry::instance().levelForEdit(gsm->getGameValue("DungeonLevel").toInt()).openedChests = m_openedChests;
+            syncFloorChestsToMaps();
+            drawMinimap();
+        }
+        return;
+    }
+
+    const QString trapType = entity->trapType;
+    const QString requiredKey = entity->requiredKey;
+    const bool wasLocked = entity->locked;
+
+    bool trapDisarmed = true;
+    if (!trapType.isEmpty()) {
+        const Character actor = gsm->getCurrentCharacter();
+        const QString disarmSkillName =
+            (actor.skillLevel("DisarmTrap") > 0) ? QString("DisarmTrap") : QString("Thievery");
+        const int disarmSkill = actor.skillLevel(disarmSkillName);
+        const int dexMod = qMax(0, (actor.dexterity - 10) / 2);
+        const int floorLevel = gsm->getGameValue("DungeonLevel").toInt();
+        // Wire traps_calculations: the disarm chance informs the check DC.
+        const double disarmPct = disarmTrapChance(actor.dexterity, actor.wisdom,
+                floorLevel,
+                disarmSkillName == "Thievery" ? 1.0 : 0.0,
+                /*mLvl*/ 1, floorLevel);
+        const int difficulty = qBound(2, static_cast<int>(disarmPct), 98);
+        QRandomGenerator rng(QRandomGenerator::global()->generate());
+        const auto checkResult = DoorAndSearch::checkSkill(disarmSkill, dexMod, difficulty, rng);
+        if (checkResult != DungeonCheckResult::Success) {
+            // Old behaviour: the trap fires and the chest stays closed. The
+            // facade call consumes/clears the trap and returns the trigger.
+            m_floorChests.open(entity->id, { false, false, false }, *QRandomGenerator::global());
+            logMessage(QString("<font color='red'>The %1 trap triggers as you open the chest!</font>").arg(trapType));
+            applyChestTrapEffect(pos, trapType);
+            syncFloorChestsToMaps();
             drawMinimap();
             return;
         }
+    }
 
-        // 6.4b: chest trap — disarm via Thievery/DisarmTrap (traps_calculations)
-        // before opening; failure triggers the effect instead of awarding loot.
-        if (m_chestTraps.contains(pos)) {
-            const QString trapType = m_chestTraps.value(pos);
-            const Character actor = gsm->getCurrentCharacter();
-            const QString disarmSkillName =
-                (actor.skillLevel("DisarmTrap") > 0) ? QString("DisarmTrap") : QString("Thievery");
-            const int disarmSkill = actor.skillLevel(disarmSkillName);
-            const int dexMod = qMax(0, (actor.dexterity - 10) / 2);
-            const int floorLevel = gsm->getGameValue("DungeonLevel").toInt();
-            // Wire traps_calculations: the disarm chance informs the check DC.
-            const double disarmPct = disarmTrapChance(actor.dexterity, actor.wisdom,
-                    floorLevel,
-                    disarmSkillName == "Thievery" ? 1.0 : 0.0,
-                    /*mLvl*/ 1, floorLevel);
-            const int difficulty = qBound(2, static_cast<int>(disarmPct), 98);
-            QRandomGenerator rng(QRandomGenerator::global()->generate());
-            const auto checkResult = DoorAndSearch::checkSkill(disarmSkill, dexMod, difficulty, rng);
-            if (checkResult == DungeonCheckResult::Success) {
-                m_chestTraps.remove(pos);
-                logMessage(QString("<font color='green'>You disarm the %1 trap on the chest!</font>").arg(trapType));
-            } else {
-                // Trigger the trap instead of awarding the loot.
-                logMessage(QString("<font color='red'>The %1 trap triggers as you open the chest!</font>").arg(trapType));
-                applyChestTrapEffect(pos, trapType);
-                m_chestTraps.remove(pos);
-                drawMinimap();
-                return;
-            }
-        }
-
-        // Locked chest: requires a specific key item, or a successful PickLock.
-        if (m_lockedChests.contains(pos)) {
-            QString requiredKey = m_chestKeys.value(pos);
-            bool hasKey = false;
-            auto& members = gsm->getPartyMembers();
-            for (const auto& member : members) {
-                for (const auto& item : member.inventory) {
-                    if (item.name == requiredKey) {
-                        hasKey = true;
-                        break;
-                    }
+    bool hasKey = false;
+    bool pickSucceeded = false;
+    QString pickReason;
+    if (wasLocked) {
+        bool keyHeld = false;
+        for (const auto& member : gsm->getPartyMembers()) {
+            for (const auto& item : member.inventory) {
+                if (item.name == requiredKey) {
+                    keyHeld = true;
+                    break;
                 }
-                if (hasKey) break;
             }
-            if (!hasKey) {
-                // No key: attempt to pick the lock (PickLock, or Thievery as base).
-                const Character actor = gsm->getCurrentCharacter();
-                int pickSkill = actor.skillLevel("PickLock");
-                if (pickSkill <= 0) pickSkill = actor.skillLevel("Thievery");
-                const int dexMod = qMax(0, (actor.dexterity - 10) / 2);
-                const int floorLevel = gsm->getGameValue("DungeonLevel").toInt();
-                const int dc = 10 + floorLevel;
-                DoorState chest{pos, requiredKey, /*locked*/true, /*secret*/false, /*difficulty*/0};
-                QString reason;
-                QRandomGenerator rng(QRandomGenerator::global()->generate());
-                const auto res = DoorAndSearch::tryPickLock(chest, pickSkill, dexMod, dc, rng, reason);
-                if (res == DungeonCheckResult::Success) {
-                    m_lockedChests.remove(pos);
-                    m_chestKeys.remove(pos);
-                    logMessage(QString("<font color='gold'>You pick the chest lock; it opens.</font>"));
-                    JournalDialog::addEntry("Exploration", reason);
-                } else {
-                    logMessage(QString("<font color='orange'>The chest is locked. It needs the %1. (%2)</font>")
-                               .arg(requiredKey, reason));
-                    JournalDialog::addEntry("Exploration",
-                        QString("Failed to pick locked chest (%1): %2").arg(requiredKey, reason));
-                    return;
-                }
-            } else {
-                logMessage(QString("<font color='gold'>You unlock the chest with the %1!</font>").arg(requiredKey));
-                JournalDialog::addEntry("Exploration",
-                    QString("Unlocked a locked chest (key: %1).").arg(requiredKey));
-                m_lockedChests.remove(pos);
-                m_chestKeys.remove(pos);
-            }
+            if (keyHeld) break;
         }
-
-        if (treasure.contains("Gold")) {
-            // Existing Gold logic...
-            quint64 foundGold = QRandomGenerator::global()->bounded(500, 5000);
-            gsm->addGold(static_cast<int>(foundGold));
-            logMessage(QString("You gain %L1 Gold.").arg(foundGold));
+        if (keyHeld) {
+            hasKey = true;
         } else {
-            // Add item to character inventory
+            // No key: attempt to pick the lock (PickLock, or Thievery as base).
+            const Character actor = gsm->getCurrentCharacter();
+            int pickSkill = actor.skillLevel("PickLock");
+            if (pickSkill <= 0) pickSkill = actor.skillLevel("Thievery");
+            const int dexMod = qMax(0, (actor.dexterity - 10) / 2);
+            const int dc = 10 + gsm->getGameValue("DungeonLevel").toInt();
+            DoorState doorState{ pos, requiredKey, /*locked*/true, /*secret*/false, /*difficulty*/0 };
+            QRandomGenerator rng(QRandomGenerator::global()->generate());
+            const auto res = DoorAndSearch::tryPickLock(doorState, pickSkill, dexMod, dc, rng, pickReason);
+            pickSucceeded = (res == DungeonCheckResult::Success);
+        }
+    }
+
+    const auto out = m_floorChests.open(entity->id,
+                                      { hasKey, pickSucceeded, trapDisarmed },
+                                      *QRandomGenerator::global());
+
+    if (!trapType.isEmpty() && trapDisarmed)
+        logMessage(QString("<font color='green'>You disarm the %1 trap on the chest!</font>").arg(trapType));
+
+    if (out.unlocked) {
+        if (out.unlock == FloorChests::OpenOutcome::UnlockMethod::Key) {
+            logMessage(QString("<font color='gold'>You unlock the chest with the %1!</font>").arg(requiredKey));
+            JournalDialog::addEntry("Exploration",
+                QString("Unlocked a locked chest (key: %1).").arg(requiredKey));
+        } else {
+            logMessage("<font color='gold'>You pick the chest lock; it opens.</font>");
+            JournalDialog::addEntry("Exploration", pickReason);
+        }
+    }
+
+    if (out.opened) {
+        const int activeIdx = gsm->getGameValue("ActiveCharacterIndex").toInt();
+        for (const QString& itemName : out.items) {
             HeldItem lootItem;
-            lootItem.name = treasure;
+            lootItem.name = itemName;
             lootItem.identified = false;  // dungeon loot starts unidentified
-            if (const ItemDef* def = ItemDatabase::instance().byName(treasure)) {
+            if (const ItemDef* def = ItemDatabase::instance().byName(itemName)) {
                 lootItem.M4E97 = static_cast<int16_t>(def->id);
             }
             gsm->addItemToCharacter(activeIdx, lootItem);
-            logMessage(QString("You found a %1 and added it to your inventory!").arg(treasure));
+            logMessage(QString("You found a %1 and added it to your inventory!").arg(itemName));
         }
-        m_treasurePositions.remove(pos);
-        m_openedChests.insert(pos);
-        DungeonLevelRegistry::instance().levelForEdit(gsm->getGameValue("DungeonLevel").toInt()).openedChests = m_openedChests;
+        if (out.gold > 0) {
+            gsm->addGold(out.gold);
+            logMessage(QString("You gain %L1 Gold.").arg(out.gold));
+        }
+        syncFloorChestsToMaps();
         drawMinimap();
+        return;
     }
+
+    if (out.locked) {
+        logMessage(QString("<font color='orange'>The chest is locked. It needs the %1. (%2)</font>")
+                   .arg(requiredKey, pickReason));
+        JournalDialog::addEntry("Exploration",
+            QString("Failed to pick locked chest (%1): %2").arg(requiredKey, pickReason));
+        syncFloorChestsToMaps();
+        return;
+    }
+
+    // Unreachable for a chest that existed and was not opened/locked/triggered.
+    syncFloorChestsToMaps();
 }
 
 // 6.4b: apply the effect of a chest trap when a trapped chest is opened
@@ -4071,9 +4191,7 @@ void DungeonDialog::applyChestTrapEffect(const QPair<int, int>& pos, const QStri
 void DungeonDialog::generatePuzzles(QRandomGenerator& rng)
 {
     Q_UNUSED(rng);
-    m_puzzleLeverPositions.clear();
-    m_puzzleLeverChest.clear();
-    m_solvedPuzzles.clear();
+    m_floorDoors.clearPuzzlesOnly();
     if (m_lockedChests.isEmpty()) return;
 
     const QPair<int, int> chest = *m_lockedChests.begin();
@@ -4093,8 +4211,8 @@ void DungeonDialog::generatePuzzles(QRandomGenerator& rng)
     }
     if (!found) return;  // no adjacent free tile; skip this floor's puzzle
 
-    m_puzzleLeverPositions.insert(lever);
-    m_puzzleLeverChest.insert(lever, chest);
+    m_floorDoors.addLever(lever, chest);
+    syncFloorDoorsToMaps();
     logMessage(QString("<font color='gold'>A rune-lever sits beside the locked chest at (%1, %2).</font>")
                .arg(lever.first).arg(lever.second));
 }
@@ -4104,9 +4222,9 @@ void DungeonDialog::generatePuzzles(QRandomGenerator& rng)
 // retryable. High skill raises the odds of Success vs. Failure.
 void DungeonDialog::tryActivatePuzzle(const QPair<int, int>& leverPos)
 {
-    if (m_solvedPuzzles.contains(leverPos)) return;
-    auto it = m_puzzleLeverChest.constFind(leverPos);
-    if (it == m_puzzleLeverChest.constEnd()) return;
+    if (m_floorDoors.isSolved(leverPos)) return;
+    auto it = m_floorDoors.levers().constFind(leverPos);
+    if (it == m_floorDoors.levers().constEnd()) return;
     const QPair<int, int> chest = it.value();
 
     gameStateManager* gsm = gameStateManager::instance();
@@ -4121,9 +4239,12 @@ void DungeonDialog::tryActivatePuzzle(const QPair<int, int>& leverPos)
     QRandomGenerator rng(QRandomGenerator::global()->generate());
     const auto res = DoorAndSearch::checkSkill(skill, dexMod, dc, rng);
     if (res == DungeonCheckResult::Success || res == DungeonCheckResult::PartialSuccess) {
-        m_solvedPuzzles.insert(leverPos);
+        m_floorDoors.markSolved(leverPos);
         m_lockedChests.remove(chest);
         m_chestKeys.remove(chest);
+        m_floorChests.unlockChest(chest);
+        syncFloorChestsToMaps();
+        syncFloorDoorsToMaps();
         logMessage(QString("<font color='gold'>The rune-lever clicks; the chest at (%1, %2) unlocks.</font>")
                    .arg(chest.first).arg(chest.second));
         JournalDialog::addEntry("Exploration",
@@ -4294,8 +4415,8 @@ void DungeonDialog::renderWireframeView() {
         }
 
         // Check if there is a monster at this coordinate
-        const bool hasMonster = m_monsterPositions.contains({tx, ty});
-        const QString monsterName = hasMonster ? m_monsterPositions.value({tx, ty}) : QString();
+        const bool hasMonster = m_floorMonsters.contains({tx, ty});
+        const QString monsterName = hasMonster ? m_floorMonsters.nameAt({tx, ty}) : QString();
         // TEMPORARY: single-monster spawns. Each tile is one mob; no stack count.
         const int groupCount = hasMonster ? 1 : 0;
 
@@ -4667,6 +4788,8 @@ void DungeonDialog::applySpellCastResult(const QString& spellName, const SpellRe
         else for (const auto& n : nb) { if (m_chestTraps.contains(n)) { target = n; break; } }
         if (target.first >= 0) {
             m_chestTraps.remove(target);
+            m_floorChests.clearTrap(target);
+            syncFloorChestsToMaps();
             logMessage(QString("<font color='green'>Charm of Opening dispels the chest trap at (%1, %2)!</font>").arg(target.first).arg(target.second));
         } else {
             logMessage("Charm of Opening: no trapped chest in sight.");
@@ -4687,7 +4810,8 @@ void DungeonDialog::applySpellCastResult(const QString& spellName, const SpellRe
 
                 if (!m_combatState->participant(targetIdx).isAlive) {
                     QPair<int, int> pos = getCurrentPosition();
-                    m_monsterPositions.remove(pos);
+                    m_floorMonsters.remove(pos);
+                    syncFloorMonstersToMaps();
                     renderWireframeView();
                     drawMinimap();
                 }

@@ -49,8 +49,9 @@ void DungeonHandlers::handleAntimagic(DungeonDialog* dialog, int x, int y)
 void DungeonHandlers::handleTrap(DungeonDialog* dialog, int x, int y)
 {
     QPair<int, int> pos = {x, y};
-    if (dialog->m_trapPositions.contains(pos) && !dialog->m_triggeredTraps.contains(pos)) {
-        QString trapType = dialog->m_trapPositions.value(pos);
+    FloorTraps& traps = dialog->floorTraps();
+    if (traps.canTrigger(pos)) {
+        QString trapType = traps.typeAt(pos);
         gameStateManager* gsm = gameStateManager::instance();
         auto& members = gsm->getPartyMembers();
         if (members.isEmpty()) return;
@@ -93,7 +94,8 @@ void DungeonHandlers::handleTrap(DungeonDialog* dialog, int x, int y)
         }
 
         SoundEffects::instance()->play(SoundEffects::Type::Trap);
-        dialog->m_triggeredTraps.insert(pos);
+        traps.markTriggered(pos);
+        dialog->syncFloorTrapsToMapsForHandlers();
         dialog->drawMinimap();
     }
 };

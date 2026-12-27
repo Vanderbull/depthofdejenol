@@ -3,6 +3,7 @@
 
 #include <QObject>
 #include "character.h"
+#include "src/combat/PartyLinks.h"
 
 class PartyManager : public QObject {
     Q_OBJECT
@@ -11,6 +12,7 @@ public:
 
     // Getters
     Party& currentParty() { return m_party; }
+    const PartyLinks& partyLinks() const { return m_links; }
     Character& getMember(int index);
     bool isWholePartyDead() const;
 
@@ -24,14 +26,16 @@ public:
     
     // Data conversion (for UI/Saving)
     QVariantMap getPartyAsMap() const { return m_party.toMap(); }
-    void loadPartyFromMap(const QVariantMap &map) { m_party.loadFromMap(map); }
+    void loadPartyFromMap(const QVariantMap &map) { m_party.loadFromMap(map); rebuildPartyLinks(); }
 
 signals:
     void partyUpdated(); // Tell the UI to refresh
     void leveledUp(int memberIndex, int newLevel);
 
 private:
+    void rebuildPartyLinks();
     Party m_party;
+    PartyLinks m_links;
 };
 
 #endif

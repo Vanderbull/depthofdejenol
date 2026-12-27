@@ -1,0 +1,63 @@
+{
+    "Age": 21,
+    "Alignment": "Neutral",
+    "BankGold": 0,
+    "BankInventory": [
+    ],
+    "Charisma": 10,
+    "Children": [
+    ],
+    "Constitution": 12,
+    "Dexterity": 11,
+    "DungeonLevel": 1,
+    "DungeonX": 17,
+    "DungeonY": 10,
+    "Equipped": [
+    ],
+    "Experience": 0,
+    "Gold": 1650,
+    "GuildAcceptedQuests": {
+    },
+    "GuildCompletedQuests": {
+    },
+    "GuildExperience": {
+        "Warriors Guild": 0
+    },
+    "GuildLevels": {
+        "Warriors Guild": 1
+    },
+    "HP": 0,
+    "Hunger": 99,
+    "Intelligence": 9,
+    "Inventory": [
+        {
+            "charges": 0,
+            "equipped": 0,
+            "id": 366,
+            "identified": true,
+            "name": "Rations"
+        }
+    ],
+    "Level": 1,
+    "Mana": 16,
+    "MaxHP": 24,
+    "MaxHunger": 100,
+    "MaxMana": 16,
+    "Name": "Aria",
+    "PlayTimeSeconds": 0,
+    "Race": "Human",
+    "SchoolProficiency": {
+    },
+    "SkillLevels": {
+    },
+    "SkillPoints": 0,
+    "SpellSlots": [
+    ],
+    "Spouse": "",
+    "StatPoints": 0,
+    "StatusFlags": 16,
+    "Strength": 12,
+    "Wisdom": 8,
+    "isAlive": false,
+    "row": 0
+}

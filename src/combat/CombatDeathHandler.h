@@ -4,6 +4,7 @@
 #include "CombatState.h"
 #include "TurnEngine.h"
 #include "CombatActions.h"
+#include "DeathLoot.h"
 #include <QString>
 #include <QStringList>
 
@@ -11,7 +12,8 @@
 // Bridges combat state to party/game state.
 class CombatDeathHandler {
 public:
-    CombatDeathHandler(CombatState* state, TurnEngine* engine, CombatActions* actions);
+    CombatDeathHandler(CombatState* state, TurnEngine* engine, CombatActions* actions,
+                       DeathLoot* loot = nullptr);
 
     // Check if combat is over due to party wipe (all players dead).
     bool isPartyWipe() const;
@@ -45,6 +47,7 @@ private:
     CombatState* m_state;
     TurnEngine* m_engine;
     CombatActions* m_actions;
+    DeathLoot* m_loot = nullptr; // optional additive event queue (docs/ECS.md stage 3)
 };
 
 #endif // COMBATDEATHHANDLER_H

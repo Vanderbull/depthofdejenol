@@ -209,11 +209,3 @@ outside the module being read.
 - **This document is static analysis.** Nothing has been built or exercised. Claims
   about current behavior are backed by file/line references above; runtime behavior,
   saves, and UI integration remain unverified until a stage is implemented and tested.
-
-## 10. Reference material
-
-- `docs/IDEA.md` — copy of the current game concept, including the rescue/corpse
-  mechanic that motivates persistent floor entities. The root `IDEA.md` was restored
-  to its original one-line version as requested.
-- `docs/ARCHITECTURE.md`, `docs/CODE_DOCS.md`, and `docs/modules/combat.md` for the
-  current module map and combat details.

@@ -1,8 +1,9 @@
 #include "CombatDeathHandler.h"
 #include "src/core/SoundEffects.h"
 
-CombatDeathHandler::CombatDeathHandler(CombatState* state, TurnEngine* engine, CombatActions* actions)
-    : m_state(state), m_engine(engine), m_actions(actions) {}
+CombatDeathHandler::CombatDeathHandler(CombatState* state, TurnEngine* engine, CombatActions* actions,
+                                       DeathLoot* loot)
+    : m_state(state), m_engine(engine), m_actions(actions), m_loot(loot) {}
 
 bool CombatDeathHandler::isPartyWipe() const {
     if (!m_state) return false;
@@ -51,6 +52,9 @@ QStringList CombatDeathHandler::processDeaths() {
             p.deathAnnounced = true;
             messages.append(QString("%1 has fallen!").arg(p.name));
             SoundEffects::instance()->play(SoundEffects::Type::Death);
+            // docs/ECS.md stage 3: additive death event (deduped by participant id);
+            // the announcement/sound above remains the old path.
+            if (m_loot) m_loot->enqueueDeath(p.id, p.charIdx, p.name, {-1, -1}, {}, 0, 0);
         }
     }
 

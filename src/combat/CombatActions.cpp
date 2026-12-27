@@ -1,4 +1,5 @@
 #include "CombatActions.h"
+#include "StatusEffects.h"
 #include "src/core/GameConstants.h"
 #include "src/core/SoundEffects.h"
 #include "src/items/ItemDatabase.h"
@@ -573,12 +574,7 @@ int CombatActions::applySpellDamageBySchool(int targetIndex, const QString& spel
     if (school == SpellMechanics::School::Cold) {
         const int turns = SpellMechanics::coldSlowTurns(*spell);
         const int pct = SpellMechanics::coldSlowPercent(*spell);
-        // Restore any previous slow before applying a fresh one, so the speed
-        // penalty never stacks with itself.
-        target.speed += target.slowAmount;
-        target.slowAmount = qMax(1, target.speed * pct / 100);
-        target.speed = qMax(1, target.speed - target.slowAmount);
-        target.slowDuration = turns;
+        statusfx::applySlow(target, turns, pct);
         extra = QString(" %1 is slowed by %2% for %3 rounds!")
             .arg(target.name).arg(pct).arg(turns);
     }
@@ -586,12 +582,12 @@ int CombatActions::applySpellDamageBySchool(int targetIndex, const QString& spel
     // --- Mind: stun, with a chance to confuse ---
     if (school == SpellMechanics::School::Mind && !slain) {
         const int stun = SpellMechanics::mindStunTurns(*spell);
-        target.stunDuration = qMax(target.stunDuration, stun);
+        statusfx::applyStun(target, stun);
         extra = QString(" %1 is stunned for %2 rounds!").arg(target.name).arg(stun);
 
         const int confusePct = SpellMechanics::mindConfuseChance(*spell);
         if (QRandomGenerator::global()->bounded(100) < confusePct) {
-            target.confusionDuration = qMax(target.confusionDuration, stun + 1);
+            statusfx::applyConfuse(target, stun + 1);
             extra += QString(" %1 is confused!").arg(target.name);
         }
     }
@@ -683,15 +679,20 @@ void CombatActions::applyStatus(int targetIndex, uint statusFlag, int duration, 
     }
 
     CombatParticipant& target = m_state->participant(targetIndex);
-    target.statusFlags |= statusFlag;
 
-    // Set duration based on status type
-    if (statusFlag & GameConstants::Poisoned) {
-        target.poisonDuration = duration;
-    } else if (statusFlag & GameConstants::Blinded) {
-        target.blindDuration = duration;
-    } else if (statusFlag & GameConstants::OnFire) {
-        target.fireDuration = duration;
+    StatusType type = StatusType::Poison;
+    bool known = false;
+    if (statusFlag & GameConstants::Poisoned)     { type = StatusType::Poison; known = true; }
+    else if (statusFlag & GameConstants::Blinded) { type = StatusType::Blind;  known = true; }
+    else if (statusFlag & GameConstants::OnFire)  { type = StatusType::Fire;   known = true; }
+
+    if (known)
+        statusfx::apply(target, type, duration);
+    else {
+        // Bits outside the component (e.g. Snared) are not timed effects here;
+        // keep the legacy bit so behaviour is unchanged.
+        target.statusFlags |= statusFlag;
+        statusfx::syncLegacy(target);
     }
 
     QString statusName;
@@ -721,90 +722,8 @@ int CombatActions::getStatusDuration(int index, uint statusFlag) const {
 QStringList CombatActions::tickStatusEffects() {
     QStringList messages;
     if (!m_state) return messages;
-
-    for (int i = 0; i < m_state->participantCount(); ++i) {
-        CombatParticipant& p = m_state->participant(i);
-        if (!p.isAlive) continue;
-
-        // Poison DoT: 1-3 damage per round
-        if (p.statusFlags & GameConstants::Poisoned) {
-            int damage = 1 + QRandomGenerator::global()->bounded(3);
-            p.hp -= damage;
-            messages.append(QString("%1 takes %2 poison damage!").arg(p.name).arg(damage));
-            if (p.hp <= 0) {
-                p.hp = 0;
-                p.isAlive = false;
-                messages.append(QString("%1 dies from poison!").arg(p.name));
-                continue;
-            }
-            p.poisonDuration--;
-            if (p.poisonDuration <= 0) {
-                p.statusFlags &= ~GameConstants::Poisoned;
-                messages.append(QString("%1 is no longer poisoned.").arg(p.name));
-            }
-        }
-
-        // On Fire DoT: 2-5 damage per round
-        if (p.statusFlags & GameConstants::OnFire) {
-            int damage = 2 + QRandomGenerator::global()->bounded(4);
-            p.hp -= damage;
-            messages.append(QString("%1 takes %2 fire damage!").arg(p.name).arg(damage));
-            if (p.hp <= 0) {
-                p.hp = 0;
-                p.isAlive = false;
-                messages.append(QString("%1 dies from fire!").arg(p.name));
-                continue;
-            }
-            p.fireDuration--;
-            if (p.fireDuration <= 0) {
-                p.statusFlags &= ~GameConstants::OnFire;
-                messages.append(QString("%1 is no longer on fire.").arg(p.name));
-            }
-        }
-
-        // Blind duration
-        if (p.statusFlags & GameConstants::Blinded) {
-            p.blindDuration--;
-            if (p.blindDuration <= 0) {
-                p.statusFlags &= ~GameConstants::Blinded;
-                messages.append(QString("%1 is no longer blinded.").arg(p.name));
-            }
-        }
-
-        // Confusion duration
-        if (p.confusionDuration > 0) {
-            p.confusionDuration--;
-            if (p.confusionDuration <= 0) {
-                messages.append(QString("%1 is no longer confused.").arg(p.name));
-            }
-        }
-
-        // Cold slow: the speed penalty is restored when it expires.
-        if (p.slowDuration > 0) {
-            p.slowDuration--;
-            if (p.slowDuration <= 0) {
-                p.speed += p.slowAmount;
-                p.slowAmount = 0;
-                messages.append(QString("%1 is no longer slowed.").arg(p.name));
-            }
-        }
-
-        // Mind stun: the participant loses its turn while it lasts.
-        if (p.stunDuration > 0) {
-            p.stunDuration--;
-            if (p.stunDuration <= 0) {
-                messages.append(QString("%1 recovers from the stun.").arg(p.name));
-            }
-        }
-
-        // Regeneration: monsters with canRegenerate heal each round.
-        if (p.canRegenerate && p.isAlive && p.hp < p.maxHp) {
-            int heal = qMin(p.regenerateAmount, p.maxHp - p.hp);
-            p.hp += heal;
-            messages.append(QString("%1 regenerates %2 HP.").arg(p.name).arg(heal));
-        }
-    }
-
+    for (int i = 0; i < m_state->participantCount(); ++i)
+        statusfx::tick(m_state->participant(i), messages);
     return messages;
 }
 
@@ -837,10 +756,12 @@ void CombatActions::cureStatus(int targetIndex, uint statusFlag, QString& result
         return;
     }
 
-    target.statusFlags &= ~statusFlag;
-    if (statusFlag & GameConstants::Poisoned) target.poisonDuration = 0;
-    if (statusFlag & GameConstants::Blinded) target.blindDuration = 0;
-    if (statusFlag & GameConstants::OnFire) target.fireDuration = 0;
+    if (statusFlag & GameConstants::Poisoned) statusfx::remove(target, StatusType::Poison);
+    if (statusFlag & GameConstants::Blinded)  statusfx::remove(target, StatusType::Blind);
+    if (statusFlag & GameConstants::OnFire)   statusfx::remove(target, StatusType::Fire);
+    if (!(statusFlag & (GameConstants::Poisoned | GameConstants::Blinded | GameConstants::OnFire)))
+        target.statusFlags &= ~statusFlag; // unknown bit: legacy clear only
+    statusfx::syncLegacy(target);
 
     QString statusName;
     if (statusFlag & GameConstants::Poisoned) statusName = "poisoned";
@@ -888,8 +809,7 @@ bool CombatActions::useItemFor(int actorIdx, int itemIndex, Character& user, QSt
                      .arg(participant.name).arg(itemName).arg(actual);
     } else if (lower.contains("cure") || lower.contains("poison")) {
         bool had = (participant.statusFlags & GameConstants::Poisoned) != 0;
-        participant.statusFlags &= ~GameConstants::Poisoned;
-        participant.poisonDuration = 0;
+        statusfx::remove(participant, StatusType::Poison);
         result = had ? QString("%1 uses %2 — the poison is cured.")
                            .arg(participant.name).arg(itemName)
                      : QString("%1 uses %2 — nothing to cure.")
@@ -1252,7 +1172,7 @@ CombatActions::SkillCheckResult CombatActions::shieldBash(int targetIndex, int d
                 .arg(target.name).arg(actor.name).arg(bashDamage);
             SoundEffects::instance()->play(SoundEffects::Type::Hit);
         } else {
-            targetRef.stunDuration = 1;
+            statusfx::applyStunExact(targetRef, 1);
             result = QStringLiteral("%1 is bashed by %2 for %3 damage and stunned for a round!")
                 .arg(target.name).arg(actor.name).arg(bashDamage);
             SoundEffects::instance()->play(SoundEffects::Type::Hit);

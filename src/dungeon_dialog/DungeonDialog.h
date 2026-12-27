@@ -29,7 +29,12 @@
 #include "src/combat/EncounterBuilder.h"
 #include "src/combat/VictoryReward.h"
 #include "src/combat/CombatDeathHandler.h"
+#include "src/combat/DeathLoot.h"
 #include "src/core/DoorAndSearch.h"
+#include "FloorChests.h"
+#include "FloorMonsters.h"
+#include "FloorTraps.h"
+#include "FloorDoors.h"
 #include "MiniMapDialog.h"
 #include <QObject>
 
@@ -199,6 +204,10 @@ public:
     PartyInfoDialog *m_charSheet = nullptr; // Track the window here
     QMap<QPair<int, int>, QString> m_monsterPositions; // public for tests
     QPair<int, int> getCurrentPosition(); // The helper function
+    // Component accessors for the trap handler/refactor (systems, not UI).
+    FloorTraps& floorTraps() { return m_floorTraps; }
+    const FloorTraps& floorTraps() const { return m_floorTraps; }
+    void syncFloorTrapsToMapsForHandlers() { syncFloorTrapsToMaps(); }
     // 6.4e: dropped-item persistence + quicksand hazards.
     void dropItemOnFloor(int characterIndex, int inventoryIndex);
     void pickUpDroppedItemsAt(QPair<int, int> pos);
@@ -249,6 +258,8 @@ public:
     CombatActions* m_combatActions = nullptr;
     MonsterAI* m_monsterAI = nullptr;
     CombatDeathHandler* m_deathHandler = nullptr;
+    DeathLoot m_deathLoot;
+    quint32 m_victoryLootKey = 0;
     bool m_inCombat = false;
     QString m_combatMonsterName;
     int m_combatMonsterLevel = 1;
@@ -414,12 +425,16 @@ public:
     QSet<QPair<int, int>> m_lockedChests;      // chests that need a key
     QMap<QPair<int, int>, QString> m_chestKeys; // chest pos -> key name
     QSet<QPair<int, int>> m_openedChests;      // chests already opened
+    FloorChests m_floorChests;                  // canonical chest/loot table; the maps above are projections
+    FloorMonsters m_floorMonsters;               // canonical floor-monster table; the map above is a projection
     QSet<QPair<int, int>> m_triggeredTraps;
+    FloorTraps m_floorTraps;                      // canonical floor-trap table; the maps above are projections
     // v6.2.0 slice 6.2c: lever puzzles. Stepping on a lever requires a skill
     // check; on success it unlocks a linked locked chest (no key needed).
     QSet<QPair<int, int>> m_puzzleLeverPositions;      // lever tiles
     QMap<QPair<int, int>, QPair<int, int>> m_puzzleLeverChest; // lever -> chest
     QSet<QPair<int, int>> m_solvedPuzzles;             // levers already activated
+    FloorDoors m_floorDoors;                           // canonical doors/levers/solved; the maps above are projections
     void generatePuzzles(QRandomGenerator& rng);
     void tryActivatePuzzle(const QPair<int, int>& leverPos);
     QMap<QString, QString> m_MonsterAttitude;
@@ -452,6 +467,14 @@ public:
     void revealAroundPlayer(int x, int y, int z);
     void populateRandomTreasures(int level, int treasureCount, QRandomGenerator& rng);
     void processTreasureOpening();
+    void rebuildFloorChests();
+    void syncFloorChestsToMaps();
+    void rebuildFloorMonsters();
+    void syncFloorMonstersToMaps();
+    void rebuildFloorTraps();
+    void syncFloorTrapsToMaps();
+    void rebuildFloorDoors();
+    void syncFloorDoorsToMaps();
     // 6.4b: apply the effect of a chest trap (teleporter/blackout/fate/
     // item-destroy) when a trapped chest is opened without being disarmed.
     void applyChestTrapEffect(const QPair<int, int>& pos, const QString& trapType);

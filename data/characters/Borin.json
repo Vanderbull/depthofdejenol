@@ -1,0 +1,70 @@
+{
+    "Age": 33,
+    "Alignment": "Neutral",
+    "BankGold": 0,
+    "BankInventory": [
+    ],
+    "Charisma": 6,
+    "Children": [
+    ],
+    "Constitution": 15,
+    "Dexterity": 10,
+    "DungeonLevel": 1,
+    "DungeonX": 20,
+    "DungeonY": 12,
+    "Equipped": [
+    ],
+    "Experience": 561,
+    "Gold": 1200,
+    "GuildAcceptedQuests": {
+    },
+    "GuildCompletedQuests": {
+    },
+    "GuildExperience": {
+        "Warriors Guild": 163
+    },
+    "GuildLevels": {
+        "Warriors Guild": 7
+    },
+    "HP": 0,
+    "Hunger": 80,
+    "Intelligence": 7,
+    "Inventory": [
+        {
+            "charges": 0,
+            "equipped": 0,
+            "id": 366,
+            "identified": true,
+            "name": "Rations"
+        },
+        {
+            "charges": 0,
+            "equipped": 0,
+            "id": 1,
+            "identified": true,
+            "name": "Gnarled Hands"
+        }
+    ],
+    "Level": 5,
+    "Mana": 18,
+    "MaxHP": 60,
+    "MaxHunger": 100,
+    "MaxMana": 18,
+    "Name": "Borin",
+    "PlayTimeSeconds": 0,
+    "Race": "Dwarf",
+    "SchoolProficiency": {
+    },
+    "SkillLevels": {
+    },
+    "SkillPoints": 0,
+    "SpellSlots": [
+    ],
+    "Spouse": "",
+    "StatPoints": 0,
+    "StatusFlags": 16,
+    "Strength": 16,
+    "Wisdom": 9,
+    "isAlive": false,
+    "row": 0
+}
