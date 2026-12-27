@@ -64,6 +64,7 @@
 #include <QGraphicsView>
 #include <QInputDialog>
 #include <QShowEvent>
+#include <QStatusBar>
 
 
 // Constants that depend on MAP_SIZE (which is now in the header)
@@ -84,7 +85,6 @@ void DungeonDialog::setupControls() {
         {"Rest",    &DungeonDialog::on_restButton_clicked},
         {"Talk",    &DungeonDialog::on_talkButton_clicked},
         {"Search",  &DungeonDialog::on_searchButton_clicked},
-        {"Disarm",  &DungeonDialog::on_disarmButton_clicked},
         {"Pickup",  &DungeonDialog::on_pickupButton_clicked},
         {"Drop",    &DungeonDialog::on_dropButton_clicked},
         {"Open",    &DungeonDialog::on_openButton_clicked},
@@ -92,7 +92,6 @@ void DungeonDialog::setupControls() {
         {"Chest",   &DungeonDialog::on_chestButton_clicked},
         {"Teleport",&DungeonDialog::on_teleportButton_clicked},
         {"Stairs",  &DungeonDialog::on_stairsButton_clicked},
-        {"Help",    &DungeonDialog::on_helpButton_clicked},
     };
 
     // Loop through and create them automatically
@@ -372,10 +371,10 @@ void DungeonDialog::logMessage(const QString& message)
 
 void DungeonDialog::updateGoldLabel()
 {
-    // Party gold is the single source of truth for on-hand gold.
-    int partyGold = gameStateManager::instance()->getGold();
+    // Active character gold is the single source of truth for on-hand gold.
+    int gold = gameStateManager::instance()->getGold();
     if (m_goldLabel) {
-        m_goldLabel->setText(QString("You have a total of **%1 Gold**.").arg(partyGold));
+        m_goldLabel->setText(QString("Gold: %1").arg(gold));
     }
 }
 // --- Party Management Helper Function ---
@@ -1239,8 +1238,26 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     }
     // -----------------------------------------------------------------
     // --- Main Layout Setup ---
-    QHBoxLayout *rootLayout = new QHBoxLayout(this);
+    QVBoxLayout *rootLayout = new QVBoxLayout(this);
     setupControls();
+
+    // Top status bar: gold info lives here (not in the sidebar).
+    QStatusBar *statusBar = new QStatusBar(this);
+    m_goldLabel = new QLabel;
+    statusBar->addWidget(m_goldLabel);
+    rootLayout->addWidget(statusBar);
+
+    QHBoxLayout *mainLayout = new QHBoxLayout;
+    mainLayout->setContentsMargins(0, 0, 0, 0);
+    rootLayout->addLayout(mainLayout, 1);
+
+    // Refresh the status-bar gold whenever the active character's gold changes
+    // (refreshUI emits these keys on add/spend/character switch).
+    connect(gameStateManager::instance(), &gameStateManager::gameValueChanged,
+            this, [this](const QString& key, const QVariant&) {
+                if (key == "CurrentCharacterGold" || key == "PlayerGold") updateGoldLabel();
+            });
+    updateGoldLabel();
 
     // MainMenu.qss is inherited down the chain GameMenu -> theCity -> this
     // dialog, and its QPushButton rule pins every button to
@@ -1256,7 +1273,7 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     actionLayout->setSpacing(4);
     actionLayout->setContentsMargins(0, 0, 0, 0);
 
-    QStringList actions = {"Fight", "Spell", "Spell Buffers", "Rest", "Eat", "Talk", "Search", "Pickup", "Drop", "Open", "Map", "Chest", "Teleport", "Exit", "Stairs Up", "Stairs Down"};
+    QStringList actions = {"Fight", "Spell", "Spell Buffers", "Rest", "Eat", "Talk", "Search", "Pickup", "Drop", "Open", "Map", "Chest", "Teleport", "Exit", "Stairs"};
     int row = 0, col = 0;
     for (const QString& name : actions) {
         if (m_controls.contains(name)) {
@@ -1306,7 +1323,7 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     logLayout->addWidget(m_messageLog);
     leftPanelLayout->addWidget(logBox, 1);
 
-    rootLayout->addLayout(leftPanelLayout, 3);
+    mainLayout->addLayout(leftPanelLayout, 3);
 
     // --- Right Panel: fixed-width sidebar (info, party, minimap, controls) ---
     // The sidebar holds more content than fits at the dialog's minimum height
@@ -1326,7 +1343,7 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     sidebarScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     sidebarScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     sidebarScroll->setFixedWidth(360);
-    rootLayout->addWidget(sidebarScroll, 0);
+    mainLayout->addWidget(sidebarScroll, 0);
 
     QVBoxLayout *rightPanelLayout = new QVBoxLayout(rightPanel);
     rightPanelLayout->setSpacing(8);
@@ -1348,11 +1365,6 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
             this, [this](const QString& key, const QVariant&) {
                 if (key == "party_data") updatePartyPanel();
             });
-    // 2. Gold Display
-    m_goldLabel = new QLabel();
-    updateGoldLabel(); // Call to update label with GameState value
-    rightPanelLayout->addWidget(m_goldLabel);
-
     // 3. Party Status Panel (real-time HP)
     QGroupBox* partyBox = new QGroupBox("Party Status");
     QVBoxLayout* partyBoxLayout = new QVBoxLayout(partyBox);
@@ -1450,15 +1462,6 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     moveLayout->addWidget(m_rightButton, 1, 2);
     moveLayout->addWidget(m_backtrackButton, 2, 0, 1, 3);
     rightPanelLayout->addWidget(moveBox);
-    // 6. Stairs Buttons
-    //QHBoxLayout *stairsLayout = new QHBoxLayout();
-    //QPushButton *stairsUpButton = new QPushButton("Stairs Up");
-    //QPushButton *stairsDownButton = new QPushButton("Stairs Down");
-    //stairsLayout->addWidget(stairsUpButton);
-    //stairsLayout->addWidget(stairsDownButton);
-    //rightPanelLayout->addLayout(stairsLayout);
-    // 6. Stairs Buttons
-    //QHBoxLayout *stairsLayout = new QHBoxLayout();
     // Connections (Movements)
     connect(m_upButton, &QPushButton::clicked, this, &DungeonDialog::moveForward);
     connect(m_downButton, &QPushButton::clicked, this, &DungeonDialog::moveBackward);
@@ -1480,9 +1483,6 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
 //    connect(m_chestButton, &QPushButton::clicked, this, &DungeonDialog::on_chestButton_clicked);
 //    connect(m_exitButton, &QPushButton::clicked, this, &DungeonDialog::on_exitButton_clicked);
 //    connect(m_teleportButton, &QPushButton::clicked, this, &DungeonDialog::on_teleportButton_clicked);
-    // Connections (Stairs)
-//    connect(stairsDownButton, &QPushButton::clicked, this, &DungeonDialog::on_stairsDownButton_clicked);
-//    connect(stairsUpButton, &QPushButton::clicked, this, &DungeonDialog::on_stairsUpButton_clicked);
     // --- Finalize the viewport ---
     // The wireframe renderer draws into a logical 300x300 coordinate space.
     // Pin the scene rect so the view can scale it up to fill the window.
@@ -3507,82 +3507,6 @@ void DungeonDialog::on_talkButton_clicked()
     logMessage("You try talking, but the silence replies.");
 }
 
-void DungeonDialog::on_disarmButton_clicked()
-{
-    gameStateManager* gsm = gameStateManager::instance();
-    QPair<int, int> pos = {
-        gsm->getGameValue("DungeonX").toInt(),
-        gsm->getGameValue("DungeonY").toInt()
-    };
-
-    FloorTraps& traps = m_floorTraps;
-    // Check if there is a trap at the player's position.
-    if (!traps.contains(pos)) {
-        logMessage("There is no trap here to disarm.");
-        return;
-    }
-
-    // Already triggered traps cannot be disarmed.
-    if (traps.isTriggered(pos)) {
-        logMessage("The trap has already been triggered.");
-        return;
-    }
-
-    QString trapType = traps.typeAt(pos);
-    int floorLevel = gsm->getGameValue("DungeonLevel").toInt();
-
-    const auto& members = gsm->getPartyMembers();
-    if (members.isEmpty()) {
-        logMessage("No party member to disarm the trap.");
-        return;
-    }
-
-    // Active character makes the check; prefer the dedicated DisarmTrap
-    // skill, falling back to the general Thievery base.
-    const Character actor = gsm->getCurrentCharacter();
-    const QString disarmSkillName =
-        (actor.skillLevel("DisarmTrap") > 0) ? QString("DisarmTrap") : QString("Thievery");
-    const int disarmSkill = actor.skillLevel(disarmSkillName);
-    const int dexMod = qMax(0, (actor.dexterity - 10) / 2);
-    const int difficulty = 10 + floorLevel; // increases with dungeon depth
-
-    QRandomGenerator rng(QRandomGenerator::global()->generate());
-    const auto checkResult = DoorAndSearch::checkSkill(disarmSkill, dexMod, difficulty, rng);
-
-    // Notify the UI of the skill check result.
-    const CombatActions::SkillCheckResult signalResult =
-        (checkResult == DungeonCheckResult::Success)
-            ? CombatActions::SkillCheckResult::Success
-        : (checkResult == DungeonCheckResult::PartialSuccess)
-            ? CombatActions::SkillCheckResult::PartialSuccess
-            : CombatActions::SkillCheckResult::Failure;
-    emit skillCheckResult(disarmSkillName, signalResult);
-
-    if (checkResult == DungeonCheckResult::Success) {
-        // Disarm and consume the trap (it no longer exists).
-        traps.disarm(pos);
-        syncFloorTrapsToMaps();
-        logMessage(QString("<font color='green'>You successfully disarm the %1 trap!</font>").arg(trapType));
-        SoundEffects::instance()->play(SoundEffects::Type::SecretDoor);
-        JournalDialog::addEntry("Exploration",
-            QString("Disarmed a %1 trap on floor %2.").arg(trapType).arg(floorLevel));
-    } else if (checkResult == DungeonCheckResult::PartialSuccess) {
-        // Partial success: trap triggers but the player weakened it.
-        logMessage(QString("<font color='orange'>You partially disarm the %1 trap; it triggers anyway!</font>").arg(trapType));
-        JournalDialog::addEntry("Exploration",
-            QString("Partial disarm of a %1 trap (it triggered).").arg(trapType));
-        DungeonHandlers::handleTrap(this, pos.first, pos.second);
-    } else {
-        // Failure: trap fully triggers.
-        logMessage(QString("<font color='red'>You fail to disarm the %1 trap!</font>").arg(trapType));
-        JournalDialog::addEntry("Exploration",
-            QString("Failed to disarm a %1 trap (it triggered).").arg(trapType));
-        DungeonHandlers::handleTrap(this, pos.first, pos.second);
-    }
-
-    drawMinimap();
-}
-
 void DungeonDialog::on_chestButton_clicked() 
 {
     processTreasureOpening();
@@ -3748,10 +3672,6 @@ void DungeonDialog::openHelpOverlay()
     dlg->show(); dlg->raise(); dlg->activateWindow();
 }
 
-void DungeonDialog::on_helpButton_clicked()
-{
-    openHelpOverlay();
-}
 // Suppress unused parameter warnings
 void DungeonDialog::spawnMonsters(const QString& , int ) 
 {

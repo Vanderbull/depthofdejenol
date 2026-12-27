@@ -120,13 +120,11 @@ private slots:
     void on_takeButton_clicked();
     void on_openButton_clicked();
     void on_searchButton_clicked();
-    void on_disarmButton_clicked();
     void on_talkButton_clicked();
     void on_stairsButton_clicked();
     void useStairs();
     void dispatchAction(const QString& actionId, QKeyEvent* event);
     void openHelpOverlay();
-    void on_helpButton_clicked();
     void on_questButton_clicked();   // 6.3c: open the main quest chain in-dungeon
     void on_chestButton_clicked();
     void onEventTriggered(const GameEvent& event);
@@ -243,8 +241,6 @@ public:
     QPushButton *m_rightButton;
     QPushButton *m_rotateLeftButton;
     QPushButton *m_rotateRightButton;
-    QPushButton *m_stairsUpButton;
-    QPushButton *m_stairsDownButton;
     // Gold Management Members
     QLabel *m_goldLabel;
     void updateGoldLabel();
