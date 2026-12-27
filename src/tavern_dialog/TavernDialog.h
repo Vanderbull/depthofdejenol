@@ -8,7 +8,6 @@
 
 class QLabel;
 class QPushButton;
-class QSpinBox;
 class QCheckBox;
 class QTextEdit;
 
@@ -32,7 +31,6 @@ public:
     void onExitClicked();
     void onRecruitClicked();
 
-    QSpinBox *m_hoursSpin = nullptr;
     QTextEdit *m_log = nullptr;
 
 private:
@@ -40,9 +38,7 @@ private:
     void refreshStatus();
 
     QLabel *m_goldLabel = nullptr;
-    QLabel *m_hpLabel = nullptr;
-    QLabel *m_manaLabel = nullptr;
-    QLabel *m_statusLabel = nullptr;
+    QLabel *m_partyLabel = nullptr;
     QCheckBox *m_curePoisonCheck = nullptr;
     QCheckBox *m_cureBlindCheck = nullptr;
     QPushButton *m_restBtn = nullptr;
