@@ -1,6 +1,16 @@
 # Release Notes
 
-**Latest:** v7.26.0 — World Content/UI Wiring (1–16 Floors + Selector)
+**Latest:** v7.26.2 — World Generation Aligned to the Real Dungeon
+
+## v7.26.2 — World Generation Aligned to the Real Dungeon (2026-12-27)
+
+The world preview was still generating 48x48/8 rooms with a level-mixed seed. `WorldFacade` now matches `DungeonDialog::enterLevel`: 30x30, 40 rooms, seed `level + 12345`. The dialog/probe use the same parameters. Probe levels 1–16 are deterministic/valid/distinct.
+
+### Known caveats
+- Debug map markers (yellow start / blue up stairs / orange down stairs) are still the preview’s own overlays; they are not yet sourced from the real dungeon landing/stairs.
+- Stairs are placed from the floor start; the real `enterLevel` places them from the landing/current position. The real-flow wiring slice loads the actual floor/player/stairs and draws the minimap icons.
+
+**Verified:** clean debug game build green; world probe levels 1–16 deterministic/valid/distinct; render tool builds. Runtime/UI/legibility: player playtest.
 
 ## v7.26.0 — World Content/UI Wiring (1–16 Floors + Selector) (2026-12-27)
 

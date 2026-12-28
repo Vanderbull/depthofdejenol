@@ -30,15 +30,15 @@ QString cityLocationName(GameConstants::CityLocation location)
     return QStringLiteral("Unknown");
 }
 
-World generateWorld(std::uint32_t seed, int mapSize, int roomCount, int level)
+World generateWorld(int mapSize, int roomCount, int level)
 {
     World world;
-    world.seed = seed;
+    world.seed = static_cast<std::uint32_t>(level) + 12345u;
     world.level = level;
     world.mapSize = mapSize;
     world.roomCount = roomCount;
 
-    QRandomGenerator rng(seed);
+    QRandomGenerator rng(world.seed);
     world.floor = generateFloorLayout(rng, mapSize, roomCount);
 
     QSet<QPair<int, int>> rock;

@@ -75,7 +75,7 @@ void WorldPreviewDialog::regenerate()
 
 void WorldPreviewDialog::build()
 {
-    m_world = generateWorld(m_seed, 48, 8, m_level);
+    m_world = generateWorld(30, 40, m_level);
 
     WorldRenderer renderer;
     QGraphicsScene *scene = renderer.buildScene(m_world);

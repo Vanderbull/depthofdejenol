@@ -23,7 +23,8 @@ build + playtest before closing.
   `tools/engine_world` probe/render + debug `world` command (existing dungeon/city
   untouched). Dungeon/city content/UI wiring: level-aware WorldFacade (1–16) +
   floor selector in `WorldPreviewDialog` + 16-level probe; next: real dungeon/city
-  flow wiring.
+  flow wiring. v7.26.2: world generation aligned to the real dungeon (30x30/40
+  rooms/level+12345); markers/stairs still need the real-flow wiring.
 
 ## Fixed — v7.15.0 (all five v7.14.0 companion-combat caveats)
 Implemented and verified (clean build 0 errors; `make check` guards pass 3/3).

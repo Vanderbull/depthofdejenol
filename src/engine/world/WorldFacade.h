@@ -21,8 +21,8 @@ struct World {
 };
 
 // Deterministic dungeon floor + stairs + floor theme + the real city locations.
-World generateWorld(std::uint32_t seed, int mapSize = 48, int roomCount = 8,
-                    int level = 1);
+// Matches DungeonDialog::enterLevel: MAP_SIZE 30, 40 rooms, seed level + 12345.
+World generateWorld(int mapSize = 30, int roomCount = 40, int level = 1);
 
 QString cityLocationName(GameConstants::CityLocation location);
 

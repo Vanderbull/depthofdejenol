@@ -59,11 +59,10 @@ bool worldValid(const World &world)
 int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv);
-    const std::uint32_t seed = 0x51ed1u;
 
     for (int level = 1; level <= DungeonThemes::MAX_DEPTH; ++level) {
-        const World a = generateWorld(seed, 48, 8, level);
-        const World b = generateWorld(seed, 48, 8, level);
+        const World a = generateWorld(30, 40, level);
+        const World b = generateWorld(30, 40, level);
 
         if (!worldValid(a) || a.level != level || a.theme.level != level) {
             qCritical().noquote() << "world probe: invalid world for level" << level;
@@ -91,5 +90,16 @@ int main(int argc, char **argv)
                          << "deterministic yes"
                          << "valid yes";
     }
+
+    const World first = generateWorld(30, 40, 1);
+    const World last = generateWorld(30, 40, DungeonThemes::MAX_DEPTH);
+    if (first.floor.walkable == last.floor.walkable &&
+        first.floor.roomTiles == last.floor.roomTiles &&
+        first.floor.playerStart == last.floor.playerStart &&
+        first.stairs.up == last.stairs.up && first.stairs.down == last.stairs.down) {
+        qCritical().noquote() << "world probe: floor layout identical across levels";
+        return 1;
+    }
+    qInfo().noquote() << "world probe: cross-level layouts differ yes";
     return 0;
 }
