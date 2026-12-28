@@ -89,8 +89,8 @@ QGraphicsScene *WorldRenderer::buildScene(const World &world)
         }
     }
 
-    auto *start = scene->addRect(px + world.floor.playerStart.first * tile + tile * 0.25,
-                                py + world.floor.playerStart.second * tile + tile * 0.25,
+    auto *start = scene->addRect(px + world.playerPosition.first * tile + tile * 0.25,
+                                py + world.playerPosition.second * tile + tile * 0.25,
                                 tile * 0.5, tile * 0.5, QPen(), QBrush(QColor("#d8b45a")));
     Q_UNUSED(start);
 

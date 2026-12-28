@@ -17,7 +17,11 @@
 #include <cstdint>
 #include <limits>
 
-WorldPreviewDialog::WorldPreviewDialog(QWidget *parent) : QDialog(parent)
+WorldPreviewDialog::WorldPreviewDialog(QWidget *parent, int level,
+                                      const QPair<int, int> &playerPosition,
+                                      const StairPair &stairs)
+    : QDialog(parent), m_level(level), m_playerPosition(playerPosition),
+      m_stairs(stairs)
 {
     setWindowTitle(tr("World Preview"));
 
@@ -75,7 +79,10 @@ void WorldPreviewDialog::regenerate()
 
 void WorldPreviewDialog::build()
 {
-    m_world = generateWorld(30, 40, m_level);
+    if (m_playerPosition.first >= 0)
+        m_world = generateWorld(30, 40, m_level, m_playerPosition, m_stairs);
+    else
+        m_world = generateWorld(30, 40, m_level);
 
     WorldRenderer renderer;
     QGraphicsScene *scene = renderer.buildScene(m_world);
@@ -91,14 +98,14 @@ void WorldPreviewDialog::build()
         return names.join(QStringLiteral(", "));
     }();
     m_log->setPlainText(
-        QString("seed %1 | floor %2 — %3 | rooms %4 | start (%5,%6) | "
+        QString("seed %1 | floor %2 — %3 | rooms %4 | player (%5,%6) | "
                 "up (%7,%8) down (%9,%10) | %11 city locations: %12")
             .arg(m_world.seed)
             .arg(m_world.level)
             .arg(m_world.theme.name)
             .arg(m_world.roomCount)
-            .arg(m_world.floor.playerStart.first)
-            .arg(m_world.floor.playerStart.second)
+            .arg(m_world.playerPosition.first)
+            .arg(m_world.playerPosition.second)
             .arg(m_world.stairs.up.first)
             .arg(m_world.stairs.up.second)
             .arg(m_world.stairs.down.first)

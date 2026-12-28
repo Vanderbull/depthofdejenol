@@ -2,6 +2,45 @@
 
 #include <QRandomGenerator>
 #include <QSet>
+#include <QStringList>
+
+// Same floor/theme, but place the real player position/stairs (from the dungeon
+// snapshot/save) instead of the generated floor start/placed stairs.
+World generateWorld(int mapSize, int roomCount, int level,
+                   const QPair<int, int> &playerPosition,
+                   const StairPair &stairs)
+{
+    World world = generateWorld(mapSize, roomCount, level);
+    world.playerPosition = playerPosition;
+    world.stairs = stairs;
+    return world;
+}
+
+// Build a world directly from the live DungeonDialog floor (actual obstacles,
+// room tiles, player/stairs), rather than regenerating it.
+World fromDungeonFloor(const QSet<QPair<int, int>> &walkable,
+                       const QSet<QPair<int, int>> &roomTiles,
+                       const QPair<int, int> &player,
+                       const StairPair &stairs,
+                       int level)
+{
+    World world;
+    world.seed = static_cast<std::uint32_t>(level) + 12345u;
+    world.level = level;
+    world.mapSize = 30;
+    world.roomCount = 40;
+    world.floor.walkable = walkable;
+    world.floor.roomTiles = roomTiles;
+    world.floor.playerStart = player;
+    world.playerPosition = player;
+    world.stairs = stairs;
+    world.theme = DungeonThemes::forLevel(level);
+    for (int i = 0; i <= int(GameConstants::CityLocation::Tavern); ++i) {
+        if (i != int(GameConstants::CityLocation::None))
+            world.cityLocations.append(static_cast<GameConstants::CityLocation>(i));
+    }
+    return world;
+}
 
 QString cityLocationName(GameConstants::CityLocation location)
 {
@@ -49,6 +88,7 @@ World generateWorld(int mapSize, int roomCount, int level)
         }
     }
     world.stairs = placeStairs(rng, rock, world.floor.playerStart, mapSize);
+    world.playerPosition = world.floor.playerStart;
     world.theme = DungeonThemes::forLevel(level);
 
     for (int i = 0; i <= int(GameConstants::CityLocation::Tavern); ++i) {

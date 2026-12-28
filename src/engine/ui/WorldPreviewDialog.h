@@ -18,7 +18,11 @@ class QLabel;
 class WorldPreviewDialog : public QDialog {
     Q_OBJECT
 public:
-    explicit WorldPreviewDialog(QWidget *parent = nullptr);
+    explicit WorldPreviewDialog(QWidget *parent = nullptr,
+                           int level = 1,
+                           const QPair<int, int> &playerPosition = {-1, -1},
+                           const StairPair &stairs =
+                               {QPair<int, int>{-1, -1}, QPair<int, int>{-1, -1}});
     ~WorldPreviewDialog() override;
 
 private slots:
@@ -33,6 +37,8 @@ private:
     QGraphicsScene *m_scene = nullptr;
     World m_world;
     int m_level = 1;
+    QPair<int, int> m_playerPosition{-1, -1};
+    StairPair m_stairs{QPair<int, int>{-1, -1}, QPair<int, int>{-1, -1}};
     std::uint32_t m_seed = 0x51ed1u;
 };
 

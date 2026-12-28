@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.26.2 — World Generation Aligned to the Real Dungeon
+**Latest:** v7.27.0 — World Marker Alignment + Actual-Floor Source
+
+## v7.27.0 — World Marker Alignment + Actual-Floor Source (2026-12-27)
+
+The debug `world` preview now takes the current level/player and the level snapshot's stairs from the dungeon/save, and the debug map uses those positions for the yellow/blue/orange markers. `WorldFacade::fromDungeonFloor()` was added to build a world directly from a live floor (walkable/room tiles/player/stairs) instead of regenerating it; the live `DungeonDialog` wiring is the next increment.
+
+### Verified
+- Clean debug game build green; world probe levels 1–16 deterministic/valid/distinct; render tool builds.
+- Runtime/UI/legibility: player playtest.
 
 ## v7.26.2 — World Generation Aligned to the Real Dungeon (2026-12-27)
 

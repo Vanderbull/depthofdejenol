@@ -5,6 +5,7 @@
 #include "src/library_dialog/Library.h"
 #include "engine/ui/EngineCombatPreviewDialog.h"
 #include "engine/ui/WorldPreviewDialog.h"
+#include "core/DungeonLevelState.h"
 #include "core/gameStateManager.h"
 #include <QtWidgets>
 #include <QStringList>
@@ -245,7 +246,17 @@ void PlaytestConsole::runCommand(const QString &line) {
         append(PlaytestOverlay::toggle() ? tr("overlay shown") : tr("overlay hidden"));
     } else if (cmd == "world") {
         append(tr("opening world preview..."));
-        auto *dialog = new WorldPreviewDialog(this);
+        auto *gsm = gameStateManager::instance();
+        const int level = gsm->getGameValue("DungeonLevel").toInt();
+        const QPair<int, int> player{
+            gsm->getGameValue("DungeonX").toInt(),
+            gsm->getGameValue("DungeonY").toInt()};
+        StairPair stairs{QPair<int, int>{-1, -1}, QPair<int, int>{-1, -1}};
+        if (level > 0) {
+            if (const LevelSnapshot *snap = DungeonLevelRegistry::instance().level(level))
+                stairs = {snap->stairsUp, snap->stairsDown};
+        }
+        auto *dialog = new WorldPreviewDialog(this, level, player, stairs);
         dialog->exec();
         append(tr("world preview closed"));
         delete dialog;
