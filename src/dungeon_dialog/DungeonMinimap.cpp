@@ -1,6 +1,7 @@
 #include "DungeonDialog.h"
 #include "../core/gameStateManager.h"
 #include <QGraphicsPixmapItem>
+#include <QGraphicsOpacityEffect>
 #include <QGraphicsPolygonItem>
 #include <QPen>
 #include <QBrush>
@@ -158,17 +159,7 @@ void DungeonDialog::drawMinimap()
             }
         }
     }
-    // 5. Draw Monsters (Red Ellipses)
-    for (auto it = m_monsterPositions.begin(); it != m_monsterPositions.end(); ++it) {
-        QPair<int, int> pos = it.key();
-        // Only show if the tile is visited or "Reveal All" is on
-        if (revealAll || m_visitedTiles.contains(pos)) {
-            scene->addEllipse(pos.first * TILE_SIZE + TILE_SIZE/4, 
-                              pos.second * TILE_SIZE + TILE_SIZE/4, 
-                              TILE_SIZE/2, TILE_SIZE/2, 
-                              QPen(Qt::black), QBrush(Qt::red));
-        }
-    }
+    // 5. Monsters are drawn later, on top of every tile (red dots).
     // 6. Draw Treasure/Chests (Yellow Rectangles)
     for (auto it = m_treasurePositions.begin(); it != m_treasurePositions.end(); ++it) {
         QPair<int, int> pos = it.key();
@@ -183,10 +174,12 @@ void DungeonDialog::drawMinimap()
     for (auto it = m_trapPositions.begin(); it != m_trapPositions.end(); ++it) {
         QPair<int, int> pos = it.key();
         if (revealAll || m_visitedTiles.contains(pos)) {
-            scene->addRect(pos.first * TILE_SIZE + TILE_SIZE/4, 
+            QGraphicsRectItem* trapRect = scene->addRect(pos.first * TILE_SIZE + TILE_SIZE/4,
                            pos.second * TILE_SIZE + TILE_SIZE/4, 
                            TILE_SIZE/2, TILE_SIZE/2, 
                            QPen(Qt::black), QBrush(Qt::darkGreen));
+            // Guide order: traps sit below corpses/items/monsters/party.
+            trapRect->setZValue(1);
         }
     }
     // 7.5. Draw Antimagic Fields (Only if visited)
@@ -310,36 +303,39 @@ void DungeonDialog::drawMinimap()
         }
     }
 
-    // 8. Draw Fog of War Overlay
-    if (!revealAll) {
-        for (int x = 0; x < MAP_SIZE; ++x) { 
-            for (int y = 0; y < MAP_SIZE; ++y) {
-                if (!m_visitedTiles.contains({x, y})) {
-                    if (!fogPixmap.isNull()) {
-                        // Use the image tile
-                        QGraphicsPixmapItem* fogTile = scene->addPixmap(scaledFog);
-                        fogTile->setPos(x * TILE_SIZE, y * TILE_SIZE);
-                    } else {
-                        // Fallback to semi-transparent black if image is missing
-                        scene->addRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE, 
-                                       Qt::NoPen, QBrush(QColor(0, 0, 0, 220))); 
+    // 8. Draw Fog of War Overlay + per-tile light levels
+        if (!revealAll) {
+            for (int x = 0; x < MAP_SIZE; ++x) {
+                for (int y = 0; y < MAP_SIZE; ++y) {
+                    if (!m_visitedTiles.contains({x, y})) {
+                        if (!fogPixmap.isNull()) {
+                            // Use the image tile
+                            QGraphicsPixmapItem* fogTile = scene->addPixmap(scaledFog);
+                            fogTile->setPos(x * TILE_SIZE, y * TILE_SIZE);
+                        } else {
+                            // Fallback to semi-transparent black if image is missing
+                            scene->addRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE,
+                                           Qt::NoPen, QBrush(QColor(0, 0, 0, 220)));
+                        }
+                    } else if (lightLevelAt(x, y) == 1) {
+                        // Explored but outside the torch: dark overlay.
+                        scene->addRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE,
+                                       Qt::NoPen, QBrush(QColor(0, 0, 0, 150)));
                     }
                 }
             }
         }
-    }
-    // Draw Breadcrumb Trail
-    for (int i = 0; i < m_breadcrumbPath.size(); ++i) {
-        QPair<int, int> pos = m_breadcrumbPath.at(i);   
-        // Calculate opacity so older dots fade out
-        int opacity = static_cast<int>((static_cast<float>(i) / m_breadcrumbPath.size()) * 150);
-        // Draw a small subtle dot in the center of the tile
-        scene->addEllipse(pos.first * TILE_SIZE + (TILE_SIZE / 3), 
-                            pos.second * TILE_SIZE + (TILE_SIZE / 3), 
-                            TILE_SIZE / 4, TILE_SIZE / 4, 
-                            Qt::NoPen, 
-                            //QBrush(QColor(0, 200, 255, opacity))); // Fading cyan trail
-                            QBrush(QColor(255, 255, 0, opacity + 100))); // Brighter yellow trail
+    // 8b. Monsters on top of all tiles (red dots).
+    for (auto it = m_monsterPositions.begin(); it != m_monsterPositions.end(); ++it) {
+        const QPair<int, int> pos = it.key();
+        if (revealAll || m_visitedTiles.contains(pos)) {
+            QGraphicsEllipseItem* dot = scene->addEllipse(
+                pos.first * TILE_SIZE + TILE_SIZE / 4,
+                pos.second * TILE_SIZE + TILE_SIZE / 4,
+                TILE_SIZE / 2, TILE_SIZE / 2,
+                QPen(Qt::black), QBrush(Qt::red));
+            dot->setZValue(1000);
+        }
     }
     // 9. Draw Player Arrow (Blue)
     QGraphicsPolygonItem* playerArrow = new QGraphicsPolygonItem();
@@ -363,7 +359,9 @@ void DungeonDialog::drawMinimap()
     playerArrow->setTransformOriginPoint(TILE_SIZE / 2, TILE_SIZE / 2);
     playerArrow->setRotation(rotation);
     playerArrow->setPos(currentPos.first * TILE_SIZE, currentPos.second * TILE_SIZE);
+    playerArrow->setZValue(6000);
     scene->addItem(playerArrow);
+    // 10. Character icon is drawn in the final pass after corpses (see end).
     // Render into the integrated minimap panel (always present).
     if (m_miniMapViewIntegrated) {
         m_miniMapViewIntegrated->setScene(scene);
@@ -387,16 +385,22 @@ void DungeonDialog::drawMinimap()
             if (!bodyPixmap.isNull()) {
                 QGraphicsPixmapItem* bodyTile = scene->addPixmap(scaledBody);
                 bodyTile->setPos(pos.first * TILE_SIZE, pos.second * TILE_SIZE);
-                bodyTile->setZValue(1); 
+                bodyTile->setZValue(2);
+                                // Guide: corpses recede below live icons (low opacity).
+                                QGraphicsOpacityEffect* fade = new QGraphicsOpacityEffect;
+                                                fade->setOpacity(0.65);
+                                                bodyTile->setGraphicsEffect(fade);
             } else {
                 // Fallback: Draw a red cross if the image is missing
-                scene->addRect(pos.first * TILE_SIZE + 2, pos.second * TILE_SIZE + 2, 
-                               TILE_SIZE - 4, TILE_SIZE - 4, 
+                scene->addRect(pos.first * TILE_SIZE + 2, pos.second * TILE_SIZE + 2,
+                               TILE_SIZE - 4, TILE_SIZE - 4,
                                QPen(Qt::red), QBrush(Qt::red));
             }
         }
     }
 
+    // Final pass: no gold/yellow character icon; the blue player arrow is the
+    // character marker. (Removed per request.)
 }
 
 void DungeonDialog::updateMinimap(int x, int y, int z=0)

@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.1 — Live Floor Snapshot + World Preview Segfault Fix
+**Latest:** v7.27.2 — Tile Rendering Guide + Tavern Rest Fix
+
+## v7.27.2 — Tile Rendering Guide + Tavern Rest Fix (2026-12-28)
+
+Per-tile light levels (0 unexplored, 1 explored/dark, 2 torch-lit) now drive the minimap's dark overlay for explored-unlit tiles. Monster markers are red dots on top (z 1000); the player arrow is z 6000; traps z 1; corpses z 2 with 0.65 opacity; the gold/yellow character icon was removed. Tavern rest now heals on the HP source of truth (`hp > 0`) instead of the stale `isAlive` flag.
+
+### Verified
+- Clean debug build green.
+- Runtime/UI/legibility: player playtest (minimap layering, tavern rest).
 
 ## v7.27.1 — Live Floor Snapshot + World Preview Segfault Fix (2026-12-28)
 

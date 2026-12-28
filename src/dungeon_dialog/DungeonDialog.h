@@ -383,6 +383,9 @@ public:
     void restForTorch();
     bool torchLit() const;
     int torchFuel() const;
+    // Per-tile light level: 0 unexplored/dark, 1 explored but outside the
+    // torch, 2 lit by the torch. Used by the minimap/3D shading.
+    int lightLevelAt(int x, int y) const;
     // Map generation/management
     // Change all coordinate-based containers to use TilePos
     QSet<TilePos> m_visitedTiles3D; 

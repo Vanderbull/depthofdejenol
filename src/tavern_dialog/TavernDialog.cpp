@@ -138,7 +138,9 @@ void TavernDialog::onRestClicked() {
     // Everyone alive pays and is restored: they eat and may need mana/hunger.
     const auto& members = gsm->getPartyMembers();
     int livingCount = 0;
-    for (const auto& c : members) if (c.isAlive) livingCount++;
+    // HP is the single source of truth; a stale isAlive flag must not skip a
+    // living character (or count a downed one) during rest.
+    for (const auto& c : members) if (c.hp > 0) livingCount++;
 
     int cost = restCost(hours, livingCount);
     if (cost > gsm->getGold()) {
@@ -155,7 +157,7 @@ void TavernDialog::onRestClicked() {
     // Restore HP, mana and hunger for all living members.
     auto& mutableMembers = gsm->getPartyMembers();
     for (auto& c : mutableMembers) {
-        if (!c.isAlive) continue;
+        if (c.hp <= 0) continue;
         c.hp = c.maxHp;
         c.mana = c.maxMana;
         c.restoreHunger(hours * 25);

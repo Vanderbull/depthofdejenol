@@ -210,6 +210,19 @@ bool DungeonDialog::torchLit() const
     return m_torchFuel > 0;
 }
 
+int DungeonDialog::lightLevelAt(int x, int y) const
+{
+    if (x < 0 || y < 0 || x >= MAP_SIZE || y >= MAP_SIZE)
+        return 0;
+    if (!m_visitedTiles.contains({x, y}))
+        return 0;
+    const auto player = getCurrentPosition();
+    const int radius = torchLit() ? 2 : 1;
+    const int dx = std::abs(x - player.first);
+    const int dy = std::abs(y - player.second);
+    return (torchLit() && std::max(dx, dy) <= radius) ? 2 : 1;
+}
+
 int DungeonDialog::torchFuel() const
 {
     return m_torchFuel;
