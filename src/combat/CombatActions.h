@@ -4,6 +4,7 @@
 #include "CombatState.h"
 #include "TurnEngine.h"
 #include "character.h"
+#include <QRandomGenerator>
 #include <QString>
 
 // Combat actions a player can take. Pure logic — no Qt UI dependency.
@@ -59,6 +60,9 @@ public:
     // and monsters uniformly. attackFor uses the new §5 formula (clamped hit,
     // size mod, crit 2-4x, backstab, resistances, guild combat).
     int attackFor(int attackerIdx, int targetIndex, QString& result, bool hitResolved = false);
+    // RNG-injected variant for deterministic engine runs. The public attackFor
+    // keeps the existing global-RNG behavior for the game.
+    int attackForRng(int attackerIdx, int targetIndex, QString& result, bool hitResolved, QRandomGenerator& rng);
     void defendFor(int actorIdx, QString& result);
     int castSpellFor(int casterIdx, int targetIndex, int spellPower, QString& result);
 
@@ -132,6 +136,8 @@ public:
 
     // Tick all status effects at round end. Returns a list of messages.
     QStringList tickStatusEffects();
+    // Deterministic engine overload: advances statuses with the injected RNG.
+    QStringList tickStatusEffects(QRandomGenerator& rng);
 
     // Check if a participant is blinded (reduces to-hit)
     bool isBlinded(int index) const;

@@ -2,6 +2,7 @@
 #define STATUSEFFECTS_H
 
 #include <QStringList>
+#include <QRandomGenerator>
 #include <QVector>
 #include <QtGlobal>
 
@@ -47,6 +48,9 @@ bool remove(CombatParticipant& p, StatusType type);
 
 // Advances every status on one participant by one tick and regenerates if the
 // creature can. Appends messages in the same order the old tick used.
+// Pass an injected RNG for deterministic engine runs; the two-argument form
+// keeps the game path on the global RNG.
+void tick(CombatParticipant& p, QStringList& messages, QRandomGenerator& rng);
 void tick(CombatParticipant& p, QStringList& messages);
 
 // Imports the flat fields into the component (no-op if already populated) and

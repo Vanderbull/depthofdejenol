@@ -144,13 +144,14 @@ namespace {
 // if the target died; the effect is left in place on death, matching the old
 // behaviour (the participant is dead and tick skips it).
 bool tickDamage(CombatParticipant& p, StatusType type, const char* label, int minDmg,
-                int maxDmg, const char* expireWord, QStringList& messages)
+                int maxDmg, const char* expireWord, QStringList& messages,
+                QRandomGenerator& rng)
 {
     StatusEffect* e = find(p.statusEffects, type);
     if (!e)
         return false;
 
-    const int dmg = minDmg + QRandomGenerator::global()->bounded(maxDmg - minDmg + 1);
+    const int dmg = minDmg + rng.bounded(maxDmg - minDmg + 1);
     p.hp -= dmg;
     messages << QString("%1 takes %2 %3 damage!").arg(p.name).arg(dmg).arg(label);
 
@@ -171,17 +172,17 @@ bool tickDamage(CombatParticipant& p, StatusType type, const char* label, int mi
 
 } // namespace
 
-void statusfx::tick(CombatParticipant& p, QStringList& messages)
+void statusfx::tick(CombatParticipant& p, QStringList& messages, QRandomGenerator& rng)
 {
     if (!p.isAlive)
         return;
 
-    if (tickDamage(p, StatusType::Poison, "poison", 1, 3, "poisoned", messages)) {
+    if (tickDamage(p, StatusType::Poison, "poison", 1, 3, "poisoned", messages, rng)) {
         syncLegacy(p);
         return; // old code skipped the rest of the participant on death
     }
 
-    if (tickDamage(p, StatusType::Fire, "fire", 2, 5, "on fire", messages)) {
+    if (tickDamage(p, StatusType::Fire, "fire", 2, 5, "on fire", messages, rng)) {
         syncLegacy(p);
         return;
     }
@@ -227,6 +228,12 @@ void statusfx::tick(CombatParticipant& p, QStringList& messages)
     }
 
     syncLegacy(p);
+}
+
+// Game path: keeps the historical global RNG for existing callers.
+void statusfx::tick(CombatParticipant& p, QStringList& messages)
+{
+    tick(p, messages, *QRandomGenerator::global());
 }
 
 void statusfx::importLegacy(CombatParticipant& p)

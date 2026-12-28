@@ -87,6 +87,11 @@ SOURCES += \
     src/partyinfo_dialog/partyinfodialog.cpp \
     src/bank_dialog/TradeDialog.cpp \
     src/game_resources.cpp \
+    src/core/Art.cpp \
+    src/engine/core/Rng.cpp \
+    src/engine/core/TurnScheduler.cpp \
+    src/engine/content/ContentRegistry.cpp \
+    src/engine/combat/CombatEngine.cpp \
     src/dungeon_dialog/DungeonMinimap.cpp \
     src/dungeon_dialog/DungeonHandlers.cpp \
     src/event/EventManager.cpp \
@@ -105,6 +110,24 @@ SOURCES += \
 # Typed, indexed view of MDATA3. Loaded once; consumers look items up by id or
 # name instead of scanning QVariantMaps.
 HEADERS += src/items/ItemDatabase.h
+HEADERS += src/core/Art.h
+HEADERS += src/engine/core/Rng.h
+HEADERS += src/engine/core/TurnScheduler.h
+HEADERS += src/engine/content/ContentRegistry.h
+HEADERS += src/engine/combat/CombatEngine.h
+HEADERS += src/engine/render/Renderer.h
+SOURCES += src/engine/render/QGraphicsArenaRenderer.cpp
+HEADERS += src/engine/render/QGraphicsArenaRenderer.h
+HEADERS += src/engine/combat/EnginePreview.h
+SOURCES += src/engine/combat/EnginePreview.cpp
+HEADERS += src/engine/ui/EngineCombatPreviewDialog.h
+SOURCES += src/engine/ui/EngineCombatPreviewDialog.cpp
+HEADERS += src/engine/render/WorldRenderer.h
+SOURCES += src/engine/render/WorldRenderer.cpp
+HEADERS += src/engine/world/WorldFacade.h
+SOURCES += src/engine/world/WorldFacade.cpp
+HEADERS += src/engine/ui/WorldPreviewDialog.h
+SOURCES += src/engine/ui/WorldPreviewDialog.cpp
 HEADERS += src/character_dialog/charactersheet_model.h
 HEADERS += src/character_dialog/mordorcharactersheetdialog.h
 HEADERS += src/library_dialog/Library.h
@@ -356,7 +379,7 @@ lessThan(VERSION_INT, 0): VERSION_INT = 0
 # Bump MAJOR for the first finishable release or a fundamental rework.
 # Bump MINOR for new features/mechanics. Bump PATCH for fixes/balance/polish.
 SEMVER_MAJOR = "7"
-SEMVER_MINOR = "23"
+SEMVER_MINOR = "25"
 SEMVER_PATCH = 0
 SEMVER = \"$${SEMVER_MAJOR}.$${SEMVER_MINOR}.$${SEMVER_PATCH}\"
 

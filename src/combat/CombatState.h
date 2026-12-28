@@ -138,6 +138,7 @@ public:
 
     // Initiative
     void rollInitiative();
+    void rollInitiative(QRandomGenerator& rng);
     const QList<int>& initiativeOrder() const { return m_initiativeOrder; }
 
     // Turn cycling

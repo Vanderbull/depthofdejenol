@@ -3,6 +3,8 @@
 #include "quest_board/QuestBoardDialog.h"
 #include "src/library_dialog/BestiaryDialog.h"
 #include "src/library_dialog/Library.h"
+#include "engine/ui/EngineCombatPreviewDialog.h"
+#include "engine/ui/WorldPreviewDialog.h"
 #include "core/gameStateManager.h"
 #include <QtWidgets>
 #include <QStringList>
@@ -112,6 +114,8 @@ void PlaytestConsole::runCommand(const QString &line) {
         append(tr("  Up/Down                recall command history   Tab completes command/subcommand"));
         append(tr("  (quote multi-word names, e.g. quest kill 'Large Rat' 1 5)"));
         append(tr("  overlay                    toggle the live quest/gold overlay"));
+        append(tr("  engine                    run the engine facade in a preview dialog (debug)"));
+        append(tr("  world                     run the dungeon/city world facade in a preview dialog (debug)"));
         append(tr("  snap save <name> / snap load <name>   snapshot/restore quest progress"));
         append(tr("  bug export <name>          write log + state to a bug file"));
     } else if (cmd == "clear") {
@@ -239,6 +243,18 @@ void PlaytestConsole::runCommand(const QString &line) {
                   .arg(x).arg(y).arg(gsm->getGameValue("DungeonLevel").toInt()));
     } else if (cmd == "overlay") {
         append(PlaytestOverlay::toggle() ? tr("overlay shown") : tr("overlay hidden"));
+    } else if (cmd == "world") {
+        append(tr("opening world preview..."));
+        auto *dialog = new WorldPreviewDialog(this);
+        dialog->exec();
+        append(tr("world preview closed"));
+        delete dialog;
+    } else if (cmd == "engine") {
+        append(tr("opening engine combat preview..."));
+        auto *dialog = new EngineCombatPreviewDialog(this);
+        dialog->exec();
+        append(tr("engine preview closed"));
+        delete dialog;
     } else if (cmd == "snap") {
         if (t.size() < 3) { append(tr("usage: snap save <name> | snap load <name>")); return; }
         if (t[1].toLower() == "save") snapshotSave(t[2]);
@@ -338,7 +354,7 @@ void PlaytestConsole::bugExport(const QString &name) {
 
 namespace {
 QStringList playtestCommands() {
-    return {"quests","quest","flag","inventory","teleport","overlay","snap","bug","help","clear"};
+    return {"quests","quest","flag","inventory","teleport","overlay","engine","world","snap","bug","help","clear"};
 }
 QStringList playtestSubcommands(const QString &cmd) {
     if (cmd == "quest")     return {"accept","kill","fetch","complete","reset"};

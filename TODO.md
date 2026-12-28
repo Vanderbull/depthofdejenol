@@ -3,6 +3,26 @@
 Open items / caveats to revisit. Tracked per LVC slice; verify against a real
 build + playtest before closing.
 
+## Art / rendering (first slice)
+- Bestiary now prefers resources/images/monsters/mon<picture>.jpg for pictures
+  1-13, falls back to MON*.jpg, and reports missing portraits.
+  tools/check_art.py: 401 entries, 121 via mon, 280 via MON, 0 missing; 43
+  unreferenced files (mostly generated PNGs, plus MON1.png/mage.jpg/mon13.png).
+  Mapping/adoption of the unreferenced art is a later slice.
+
+## Engine / rendering (first slice)
+- ADR-0001 + core `Rng`/`TurnScheduler` + `ContentRegistry` (bestiary) +
+  `CombatEngine` facade over existing `CombatState`/`TurnEngine`/`CombatActions`;
+  `tools/engine_probe` deterministic encounter probe. Renderer preview:
+  `src/engine/render` (`Renderer` seam + `QGraphicsArenaRenderer`, QGraphicsScene
+  arena with Art portraits/HP bars) and `tools/engine_render/render_preview`
+  (GUI + `--save` PNG). Game build green; probe PASS 3/3; preview builds and
+  offscreen-renders 1200x800. Facade/UI wiring: debug-only `engine` command opens
+  `EngineCombatPreviewDialog` (CombatEngine + renderer + log; existing combat
+  untouched). Dungeon/city slice: `engine/world` WorldFacade + `WorldRenderer` +
+  `tools/engine_world` probe/render + debug `world` command (existing dungeon/city
+  untouched). Next: dungeon/city content/UI wiring.
+
 ## Fixed — v7.15.0 (all five v7.14.0 companion-combat caveats)
 Implemented and verified (clean build 0 errors; `make check` guards pass 3/3).
 Playtest to confirm balance:

@@ -1,8 +1,10 @@
 #include "BestiaryDialog.h"
+#include "core/Art.h"
 #include "core/CityDialogSize.h"
 #include "gameStateManager.h"
 #include "character.h"
 #include <QtWidgets>
+#include <QDebug>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -112,6 +114,10 @@ const QList<QVariantMap>& cached()
 BestiaryDialog::BestiaryDialog(QWidget *parent) : QDialog(parent) {
     setupUi();
     refreshList();
+
+    const QStringList missing = Art::missingBestiaryImages(cached());
+    if (!missing.isEmpty())
+        qWarning().noquote() << "Bestiary missing portraits:" << missing;
 }
 
 BestiaryDialog::~BestiaryDialog() = default;
@@ -174,21 +180,7 @@ QString BestiaryDialog::displayName(const QString& name) {
 }
 
 QString BestiaryDialog::imagePath(const QVariantMap& entry) {
-    const QString rel = entry.value("image").toString();
-    if (rel.isEmpty()) return {};
-
-    // The dialog may run from the project root or from build/bin, so try the
-    // stored path and the same path relative to the binary's directory.
-    const QStringList candidates = {
-        rel,
-        QCoreApplication::applicationDirPath() + QLatin1Char('/') + rel,
-        QCoreApplication::applicationDirPath() + QStringLiteral("/../") + rel,
-        QStringLiteral("../") + rel,
-    };
-    for (const QString& p : candidates) {
-        if (QFile::exists(p)) return p;
-    }
-    return rel;  // let QPixmap try; isNull() tells the caller it failed
+    return Art::bestiaryImagePath(entry);
 }
 
 // ----------------------------------------------------------------------- UI
@@ -327,15 +319,15 @@ void BestiaryDialog::showEntry(const QString& name) {
         m_imageLabel->setPixmap(QPixmap());
         m_imageLabel->setText(tr("???"));
         m_descriptionText->setHtml(
-            QStringLiteral("<h2>???</h2><p>%1</p>")
+            QStringLiteral("<h2>") + QString(3, '?') +
+            QStringLiteral("</h2><p>%1</p>")
                 .arg(tr("You have not yet encountered this creature. "
                         "Its entry in the bestiary remains a mystery.")));
         return;
     }
 
-    // --- Portrait
-    const QString path = imagePath(m);
-    QPixmap pix(path);
+    // --- Portrait (cached; prefers the monsters/ set when present)
+    const QPixmap pix = Art::bestiaryPixmap(m);
     if (pix.isNull()) {
         m_imageLabel->setText(tr("No image\n(MON%1)")
                                   .arg(m.value("picture").toInt()));

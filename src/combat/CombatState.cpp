@@ -106,10 +106,14 @@ QList<AggressionResult> CombatState::advanceTick(float dt, QRandomGenerator& rng
 }
 
 void CombatState::rollInitiative() {
+    rollInitiative(*QRandomGenerator::global());
+}
+
+void CombatState::rollInitiative(QRandomGenerator& rng) {
     m_initiativeOrder.clear();
     QVector<QPair<int, int>> initiatives;  // (initiative, index)
     for (int i = 0; i < m_participants.size(); ++i) {
-        int roll = QRandomGenerator::global()->bounded(1, 21);
+        int roll = rng.bounded(1, 21);
         int initiative = roll + m_participants[i].speed + m_participants[i].dex / 2;
         initiatives.append({initiative, i});
     }

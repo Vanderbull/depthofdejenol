@@ -54,6 +54,10 @@ constexpr double kHitCoef = 0.04;  // tunable (A-D) sensitivity
 // dies mid-swings the caller/group carries the rest. Returns damage dealt, or
 // -1 on a full miss / invalid. The legacy attack() keeps the d20 path.
 int CombatActions::attackFor(int attackerIdx, int targetIndex, QString& result, bool hitResolved) {
+    return attackForRng(attackerIdx, targetIndex, result, hitResolved, *QRandomGenerator::global());
+}
+
+int CombatActions::attackForRng(int attackerIdx, int targetIndex, QString& result, bool hitResolved, QRandomGenerator& rng) {
     if (!m_state || !m_engine) { result = "No combat"; return -1; }
     if (attackerIdx < 0) { result = "No attacker"; return -1; }
     if (targetIndex < 0 || targetIndex >= m_state->participantCount()) { result = "Invalid target"; return -1; }
@@ -63,13 +67,13 @@ int CombatActions::attackFor(int attackerIdx, int targetIndex, QString& result, 
     if (!target.isAlive) { result = "Target is already dead"; return -1; }
 
     // Confusion: 25% chance to hit a random ally instead (preserve).
-    if (attacker.confusionDuration > 0 && QRandomGenerator::global()->bounded(100) < 25) {
+    if (attacker.confusionDuration > 0 && rng.bounded(100) < 25) {
         QList<int> allies;
         for (int i = 0; i < m_state->participantCount(); ++i)
             if (i != attackerIdx && m_state->participant(i).isAlive && m_state->participant(i).isPlayer == attacker.isPlayer)
                 allies.append(i);
         if (!allies.isEmpty()) {
-            int allyIdx = allies[QRandomGenerator::global()->bounded(allies.size())];
+            int allyIdx = allies[rng.bounded(allies.size())];
             CombatParticipant& ally = m_state->participant(allyIdx);
             int damage = qMax(1, static_cast<int>(attacker.att * attacker.swings * attacker.damageMod / 100.0));
             if (ally.isDefending) damage = qMax(1, damage / 2);
@@ -109,25 +113,25 @@ int CombatActions::attackFor(int attackerIdx, int targetIndex, QString& result, 
             const double hitChance = qBound(0.05,
                 0.50 + (effectiveAttack(attacker) - effectiveDefense(t)) * kHitCoef + sizeHitMod(t.sizeClass),
                 0.95);
-            bool hit = hitResolved || (QRandomGenerator::global()->bounded(10000) / 10000.0) < hitChance;
-            if (!hitResolved && QRandomGenerator::global()->bounded(100) < 5) hit = false;  // small fumble (preserve feel)
+            bool hit = hitResolved || (rng.bounded(10000) / 10000.0) < hitChance;
+            if (!hitResolved && rng.bounded(100) < 5) hit = false;  // small fumble (preserve feel)
             if (!hit) {
-                log += QString("%1 misses! ");
+                log += QString("%1 misses! ").arg(attacker.name);
                 SoundEffects::instance()->play(SoundEffects::Type::Miss);
                 result = log; return totalDamage;  // a miss ends the melee streak for the round
             }
             anyHit = true;
             // Per-swing base damage (no swings multiplier — swings are the loop).
             const double levelMult = 1.0 + (attacker.levelScale * attacker.level) / 100.0;
-            int dmg = qMax(1, static_cast<int>(attacker.att * attacker.damageMod / 100.0 * levelMult)) + QRandomGenerator::global()->bounded(0, 5);
+            int dmg = qMax(1, static_cast<int>(attacker.att * attacker.damageMod / 100.0 * levelMult)) + rng.bounded(0, 5);
             bool crit = false;
             // Crit: critChance -> x2-4 (§5).
-            if (!hitResolved && attacker.critChance > 0 && QRandomGenerator::global()->bounded(10000) / 10000.0 < attacker.critChance) {
-                dmg *= 2 + QRandomGenerator::global()->bounded(3); crit = true;
+            if (!hitResolved && attacker.critChance > 0 && rng.bounded(10000) / 10000.0 < attacker.critChance) {
+                dmg *= 2 + rng.bounded(3); crit = true;
             }
             // Backstab: backstabChance on the opening swing -> 3-4x (§3).
-            else if (s == 0 && attacker.backstabChance > 0 && QRandomGenerator::global()->bounded(10000) / 10000.0 < attacker.backstabChance) {
-                dmg *= 3 + QRandomGenerator::global()->bounded(2); crit = true;
+            else if (s == 0 && attacker.backstabChance > 0 && rng.bounded(10000) / 10000.0 < attacker.backstabChance) {
+                dmg *= 3 + rng.bounded(2); crit = true;
             }
             const double physRes = qBound(0.0, t.resistances[0], 0.95);  // per-current target (§5)
             dmg = qMax(1, static_cast<int>(dmg * (1.0 - physRes)));  // resistances (§5)
@@ -720,10 +724,14 @@ int CombatActions::getStatusDuration(int index, uint statusFlag) const {
 }
 
 QStringList CombatActions::tickStatusEffects() {
+    return tickStatusEffects(*QRandomGenerator::global());
+}
+
+QStringList CombatActions::tickStatusEffects(QRandomGenerator& rng) {
     QStringList messages;
     if (!m_state) return messages;
     for (int i = 0; i < m_state->participantCount(); ++i)
-        statusfx::tick(m_state->participant(i), messages);
+        statusfx::tick(m_state->participant(i), messages, rng);
     return messages;
 }
 

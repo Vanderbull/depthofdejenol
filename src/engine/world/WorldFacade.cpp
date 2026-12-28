@@ -1,0 +1,58 @@
+#include "engine/world/WorldFacade.h"
+
+#include <QRandomGenerator>
+#include <QSet>
+
+QString cityLocationName(GameConstants::CityLocation location)
+{
+    switch (location) {
+    case GameConstants::CityLocation::Street:
+        return QStringLiteral("Street");
+    case GameConstants::CityLocation::Guild:
+        return QStringLiteral("Guild");
+    case GameConstants::CityLocation::GeneralStore:
+        return QStringLiteral("General Store");
+    case GameConstants::CityLocation::Temple:
+        return QStringLiteral("Temple");
+    case GameConstants::CityLocation::Inn:
+        return QStringLiteral("Inn");
+    case GameConstants::CityLocation::Bank:
+        return QStringLiteral("Bank");
+    case GameConstants::CityLocation::Library:
+        return QStringLiteral("Library");
+    case GameConstants::CityLocation::Confinement:
+        return QStringLiteral("Confinement");
+    case GameConstants::CityLocation::Tavern:
+        return QStringLiteral("Tavern");
+    case GameConstants::CityLocation::None:
+        break;
+    }
+    return QStringLiteral("Unknown");
+}
+
+World generateWorld(std::uint32_t seed, int mapSize, int roomCount)
+{
+    World world;
+    world.seed = seed;
+    world.mapSize = mapSize;
+    world.roomCount = roomCount;
+
+    QRandomGenerator rng(seed);
+    world.floor = generateFloorLayout(rng, mapSize, roomCount);
+
+    QSet<QPair<int, int>> rock;
+    for (int y = 0; y < mapSize; ++y) {
+        for (int x = 0; x < mapSize; ++x) {
+            if (!world.floor.walkable.contains({x, y}))
+                rock.insert({x, y});
+        }
+    }
+    world.stairs = placeStairs(rng, rock, world.floor.playerStart, mapSize);
+    world.theme = DungeonThemes::forLevel(1);
+
+    for (int i = 0; i <= int(GameConstants::CityLocation::Tavern); ++i) {
+        if (i != int(GameConstants::CityLocation::None))
+            world.cityLocations.append(static_cast<GameConstants::CityLocation>(i));
+    }
+    return world;
+}

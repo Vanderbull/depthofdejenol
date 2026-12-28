@@ -1,6 +1,18 @@
 # Release Notes
 
-**Latest:** v7.20.0 — Combat Feed Categorization + 1-Man Combat Wipe Fix
+**Latest:** v7.25.0 — Engine Facade/UI Wiring + Dungeon/City World Facade
+
+## v7.25.0 — Engine Facade/UI Wiring + Dungeon/City World Facade (2026-12-27)
+
+Cumulative engine slice. Adds an in-house C++/Qt6 engine facade around the existing combat primitives with a deterministic probe, a QGraphicsScene arena renderer, a debug-only `engine` preview dialog, and a dungeon/city world facade (`engine/world`) with a deterministic floor/stairs/theme/city-location model, `WorldRenderer`, a `tools/engine_world` probe/render preview, and a debug-only `world` preview dialog. Existing game combat and dungeon/city flows remain authoritative; the engine views are debug/playtest windows.
+
+### Engine
+- `CombatEngine` facade over `CombatState`/`TurnEngine`/`CombatActions`; injected RNG, one seeded initiative roll per combat, deterministic logs/final state.
+- `tools/engine_probe`: 3 fixed encounters x 2 runs; determinism/HP/end/log checks; PASS 3/3.
+- `QGraphicsArenaRenderer` + `tools/engine_render/render_preview` (GUI + `--save` PNG); `EngineCombatPreviewDialog` + debug `engine` command.
+- `engine/world` WorldFacade: deterministic floor/start/stairs/floor-1 theme + 9 city locations; `WorldRenderer`; `tools/engine_world/probe` (determinism/connectivity/bounds/stairs/city) and `render_preview`; `WorldPreviewDialog` + debug `world` command.
+
+**Verified:** clean debug game build green; engine probe PASS 3/3; world probe PASS (48x48, walkable 168, rooms 143, start (2,2), stairs (10,4)/(12,4), 9 city locations, deterministic/valid); both preview binaries build and render 1200x800 PNGs. Runtime/UI/legibility: player playtest. No commit/push before this release.
 
 ## v7.20.0 — Combat Feed Categorization + 1-Man Combat Wipe Fix (2026-12-23)
 
