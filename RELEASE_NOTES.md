@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.2 — Tile Rendering Guide + Tavern Rest Fix
+**Latest:** v7.27.3 — Abyss/Temple Shared City-Location Squares + Icons
+
+## v7.27.3 — Abyss/Temple Shared City-Location Squares + Icons (2026-12-28)
+
+Temple and Abyss buttons now route through the shared city-location handler/grid like the other locations (Temple keeps its alignment gate and opens TempleDialog; Abyss still enters the Abyss dungeon). They also got the same icon/size/tooltip treatment as the other city buttons.
+
+### Verified
+- Clean debug build green.
+- Runtime/UI/legibility: player playtest (city grid buttons).
 
 ## v7.27.2 — Tile Rendering Guide + Tavern Rest Fix (2026-12-28)
 

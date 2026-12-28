@@ -203,7 +203,7 @@ void theCity::setupUi()
     templeButton->setText("Temple");
     templeButton->setToolTip("Temple");
     gridLayout->addWidget(templeButton, 4, 1);
-    connect(templeButton, &QToolButton::clicked, this, &theCity::on_templeButton_clicked);
+    connect(templeButton, &QToolButton::clicked, this, &theCity::handleLocationClick);
     bankButton = new QToolButton(this);
     tavernButton = new QToolButton(this);
     libraryButton = new QToolButton(this);
@@ -318,7 +318,7 @@ void theCity::setupUi()
     connect(journalButton,        &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(npcButton,            &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(exitButton,           &QToolButton::clicked, this, &theCity::handleLocationClick);
-    connect(abyssButton,           &QToolButton::clicked, this, &theCity::on_abyssButton_clicked);
+    connect(abyssButton,           &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(seerButton,            &QToolButton::clicked, this, &theCity::on_seerButton_clicked);
     
 
@@ -443,6 +443,14 @@ void theCity::loadButtonIcons()
     exitButton->setIcon(QIcon(GameResources::getPixmap("exit_icon")));
     exitButton->setIconSize(iconSize);
     exitButton->setToolTip("Exit to main menu");
+
+    templeButton->setIcon(QIcon(GameResources::getPixmap("dungeon")));
+    templeButton->setIconSize(iconSize);
+    templeButton->setToolTip("Temple");
+
+    abyssButton->setIcon(QIcon(GameResources::getPixmap("dungeon")));
+    abyssButton->setIconSize(iconSize);
+    abyssButton->setToolTip("Abyss");
 
     
 }
@@ -819,6 +827,23 @@ void theCity::handleLocationClick() {
     }
     else if (binder == dungeonButton) {
         on_dungeonButton_clicked();
+        return;
+    }
+    else if (binder == templeButton) {
+        QString alignmentName = gameStateManager::instance()->getGameValue("CurrentCharacterAlignment").toString();
+        auto alignment = AlignmentSystem::alignmentFromName(alignmentName);
+        if (!AlignmentSystem::canEnterLocation(alignment, "Temple")) {
+            QStringList barred = AlignmentSystem::barredLocations(alignment);
+            QMessageBox::warning(this, "Barred by Alignment",
+                QString("Your %1 alignment bars you from the Temple.\n\nBarred locations: %2")
+                    .arg(alignmentName, barred.join(", ")));
+            return;
+        }
+        processLocation(GameConstants::CityLocation::Temple);
+        subDialog = new TempleDialog(this);
+    }
+    else if (binder == abyssButton) {
+        on_abyssButton_clicked();
         return;
     }
     else if (binder == exitButton) {
