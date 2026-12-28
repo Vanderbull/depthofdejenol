@@ -32,6 +32,7 @@ private:
     QLabel *m_title = nullptr;
     QGraphicsScene *m_scene = nullptr;
     World m_world;
+    int m_level = 1;
     std::uint32_t m_seed = 0x51ed1u;
 };
 

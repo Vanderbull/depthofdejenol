@@ -2,6 +2,7 @@
 
 #include "engine/render/WorldRenderer.h"
 
+#include <QComboBox>
 #include <QGraphicsScene>
 #include <QGraphicsView>
 #include <QHBoxLayout>
@@ -44,6 +45,21 @@ WorldPreviewDialog::WorldPreviewDialog(QWidget *parent) : QDialog(parent)
     buttons->addWidget(close);
     layout->addLayout(buttons);
 
+    auto *levelRow = new QHBoxLayout;
+    auto *levelLabel = new QLabel(tr("Floor:"), this);
+    auto *levelBox = new QComboBox(this);
+    for (int level = 1; level <= DungeonThemes::MAX_DEPTH; ++level)
+        levelBox->addItem(QString::number(level), level);
+    connect(levelBox, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, [this](int index) {
+                m_level = index + 1;
+                build();
+            });
+    levelRow->addWidget(levelLabel);
+    levelRow->addWidget(levelBox);
+    levelRow->addStretch(1);
+    layout->addLayout(levelRow);
+
     resize(1240, 820);
     build();
 }
@@ -59,7 +75,7 @@ void WorldPreviewDialog::regenerate()
 
 void WorldPreviewDialog::build()
 {
-    m_world = generateWorld(m_seed);
+    m_world = generateWorld(m_seed, 48, 8, m_level);
 
     WorldRenderer renderer;
     QGraphicsScene *scene = renderer.buildScene(m_world);
@@ -75,9 +91,10 @@ void WorldPreviewDialog::build()
         return names.join(QStringLiteral(", "));
     }();
     m_log->setPlainText(
-        QString("seed %1 | floor 1 — %2 | rooms %3 | start (%4,%5) | "
-                "up (%6,%7) down (%8,%9) | %10 city locations: %11")
+        QString("seed %1 | floor %2 — %3 | rooms %4 | start (%5,%6) | "
+                "up (%7,%8) down (%9,%10) | %11 city locations: %12")
             .arg(m_world.seed)
+            .arg(m_world.level)
             .arg(m_world.theme.name)
             .arg(m_world.roomCount)
             .arg(m_world.floor.playerStart.first)
@@ -89,6 +106,8 @@ void WorldPreviewDialog::build()
             .arg(m_world.cityLocations.size())
             .arg(locations));
 
-    const QString outcome = QStringLiteral("Floor 1 — %1").arg(m_world.theme.name);
+    const QString outcome = QStringLiteral("Floor %1 — %2")
+                             .arg(m_world.level)
+                             .arg(m_world.theme.name);
     m_title->setText(tr("World preview — %1").arg(outcome));
 }

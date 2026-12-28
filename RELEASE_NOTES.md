@@ -1,6 +1,17 @@
 # Release Notes
 
-**Latest:** v7.25.0 — Engine Facade/UI Wiring + Dungeon/City World Facade
+**Latest:** v7.26.0 — World Content/UI Wiring (1–16 Floors + Selector)
+
+## v7.26.0 — World Content/UI Wiring (1–16 Floors + Selector) (2026-12-27)
+
+Increment on the v7.25.0 engine/world slice. `WorldFacade` now takes a floor/level and selects the matching `DungeonThemes` floor; `WorldPreviewDialog` exposes a Floor selector (1–16); `tools/engine_world/probe` verifies determinism/validity for all 16 floors.
+
+### World content/UI
+- `WorldFacade::generateWorld(seed, mapSize, roomCount, level)` — level-aware theme.
+- `WorldPreviewDialog` — Floor combo 1–16; selection re-renders; `Regenerate` keeps the floor.
+- `tools/engine_world/probe` — levels 1–16, all deterministic/valid.
+
+**Verified:** clean debug game build green; world probe levels 1–16 `deterministic yes / valid yes`; render 1200x800. Runtime/UI/legibility: player playtest.
 
 ## v7.25.0 — Engine Facade/UI Wiring + Dungeon/City World Facade (2026-12-27)
 

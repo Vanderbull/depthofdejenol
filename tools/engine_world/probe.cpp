@@ -61,32 +61,35 @@ int main(int argc, char **argv)
     QCoreApplication app(argc, argv);
     const std::uint32_t seed = 0x51ed1u;
 
-    const World a = generateWorld(seed);
-    const World b = generateWorld(seed);
+    for (int level = 1; level <= DungeonThemes::MAX_DEPTH; ++level) {
+        const World a = generateWorld(seed, 48, 8, level);
+        const World b = generateWorld(seed, 48, 8, level);
 
-    if (!worldValid(a)) {
-        qCritical().noquote() << "world probe: invalid generated world";
-        return 1;
-    }
-    if (a.floor.walkable != b.floor.walkable ||
-        a.floor.roomTiles != b.floor.roomTiles ||
-        a.floor.playerStart != b.floor.playerStart ||
-        a.stairs.up != b.stairs.up || a.stairs.down != b.stairs.down ||
-        a.theme.name != b.theme.name ||
-        a.cityLocations != b.cityLocations) {
-        qCritical().noquote() << "world probe: same seed produced different layouts";
-        return 1;
-    }
+        if (!worldValid(a) || a.level != level || a.theme.level != level) {
+            qCritical().noquote() << "world probe: invalid world for level" << level;
+            return 1;
+        }
+        if (a.floor.walkable != b.floor.walkable ||
+            a.floor.roomTiles != b.floor.roomTiles ||
+            a.floor.playerStart != b.floor.playerStart ||
+            a.stairs.up != b.stairs.up || a.stairs.down != b.stairs.down ||
+            a.theme.name != b.theme.name ||
+            a.cityLocations != b.cityLocations) {
+            qCritical().noquote() << "world probe: level" << level
+                                 << "same seed produced different layouts";
+            return 1;
+        }
 
-    qInfo().noquote() << "world probe:"
-                     << "map" << a.mapSize << "x" << a.mapSize
-                     << "walkable" << a.floor.walkable.size()
-                     << "rooms" << a.floor.roomTiles.size()
-                     << "start" << a.floor.playerStart
-                     << "up" << a.stairs.up
-                     << "down" << a.stairs.down
-                     << "city" << a.cityLocations.size()
-                     << "deterministic yes"
-                     << "valid yes";
+        qInfo().noquote() << "world probe level" << level
+                         << ":" << a.theme.name
+                         << "walkable" << a.floor.walkable.size()
+                         << "rooms" << a.floor.roomTiles.size()
+                         << "start" << a.floor.playerStart
+                         << "up" << a.stairs.up
+                         << "down" << a.stairs.down
+                         << "city" << a.cityLocations.size()
+                         << "deterministic yes"
+                         << "valid yes";
+    }
     return 0;
 }

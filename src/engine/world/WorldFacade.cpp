@@ -30,10 +30,11 @@ QString cityLocationName(GameConstants::CityLocation location)
     return QStringLiteral("Unknown");
 }
 
-World generateWorld(std::uint32_t seed, int mapSize, int roomCount)
+World generateWorld(std::uint32_t seed, int mapSize, int roomCount, int level)
 {
     World world;
     world.seed = seed;
+    world.level = level;
     world.mapSize = mapSize;
     world.roomCount = roomCount;
 
@@ -48,7 +49,7 @@ World generateWorld(std::uint32_t seed, int mapSize, int roomCount)
         }
     }
     world.stairs = placeStairs(rng, rock, world.floor.playerStart, mapSize);
-    world.theme = DungeonThemes::forLevel(1);
+    world.theme = DungeonThemes::forLevel(level);
 
     for (int i = 0; i <= int(GameConstants::CityLocation::Tavern); ++i) {
         if (i != int(GameConstants::CityLocation::None))

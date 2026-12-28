@@ -21,7 +21,9 @@ build + playtest before closing.
   `EngineCombatPreviewDialog` (CombatEngine + renderer + log; existing combat
   untouched). Dungeon/city slice: `engine/world` WorldFacade + `WorldRenderer` +
   `tools/engine_world` probe/render + debug `world` command (existing dungeon/city
-  untouched). Next: dungeon/city content/UI wiring.
+  untouched). Dungeon/city content/UI wiring: level-aware WorldFacade (1–16) +
+  floor selector in `WorldPreviewDialog` + 16-level probe; next: real dungeon/city
+  flow wiring.
 
 ## Fixed — v7.15.0 (all five v7.14.0 companion-combat caveats)
 Implemented and verified (clean build 0 errors; `make check` guards pass 3/3).
