@@ -115,6 +115,9 @@ private:
         s_resources.insert("bank", QPixmap("resources/images/bank.png"));
         s_resources.insert("confinement", QPixmap("resources/images/confinement.png"));
         s_resources.insert("dungeon", QPixmap("resources/images/dungeon.png"));
+        s_resources.insert("temple", QPixmap("resources/images/temple.jpeg"));
+        s_resources.insert("abyss", QPixmap("resources/images/abyss.jpeg"));
+        s_resources.insert("engine", QPixmap("resources/images/engine.jpeg"));
         s_resources.insert("exit_icon", QPixmap("resources/images/exit_icon.png"));
         s_resources.insert("general_store", QPixmap("resources/images/general_store.png"));
         s_resources.insert("guilds", QPixmap("resources/images/guilds.png"));

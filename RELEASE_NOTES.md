@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.3 — Abyss/Temple Shared City-Location Squares + Icons
+**Latest:** v7.27.4 — Distinct Temple/Abyss Button Icons
+
+## v7.27.4 — Distinct Temple/Abyss Button Icons (2026-12-28)
+
+Added `temple.jpeg`/`abyss.jpeg` (and `engine.jpeg` resource) and wired them into the Temple/Abyss city buttons, replacing the shared dungeon icon. They keep the shared city-location routing/grid and the same icon size/tooltip treatment.
+
+### Verified
+- Clean debug build green.
+- Runtime/UI/legibility: player playtest (city grid).
 
 ## v7.27.3 — Abyss/Temple Shared City-Location Squares + Icons (2026-12-28)
 

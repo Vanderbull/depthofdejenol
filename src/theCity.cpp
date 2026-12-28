@@ -444,11 +444,11 @@ void theCity::loadButtonIcons()
     exitButton->setIconSize(iconSize);
     exitButton->setToolTip("Exit to main menu");
 
-    templeButton->setIcon(QIcon(GameResources::getPixmap("dungeon")));
+    templeButton->setIcon(QIcon(GameResources::getPixmap("temple")));
     templeButton->setIconSize(iconSize);
     templeButton->setToolTip("Temple");
 
-    abyssButton->setIcon(QIcon(GameResources::getPixmap("dungeon")));
+    abyssButton->setIcon(QIcon(GameResources::getPixmap("abyss")));
     abyssButton->setIconSize(iconSize);
     abyssButton->setToolTip("Abyss");
 
