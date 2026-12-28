@@ -3422,8 +3422,24 @@ void DungeonDialog::moveDiagonalForwardRight()
     movePlayer(dx, dy);
 }
 
-// DungeonDialog.cpp
-QPair<int, int> DungeonDialog::getCurrentPosition()
+#include "engine/world/WorldFacade.h"
+
+DungeonDialog::DungeonWorldSnapshot DungeonDialog::worldSnapshot() const
+{
+    DungeonWorldSnapshot snap;
+    snap.player = getCurrentPosition();
+    snap.stairs = {m_stairsUpPosition, m_stairsDownPosition};
+    snap.level = m_inAbyss ? m_abyssFloor
+                           : gameStateManager::instance()->getGameValue("DungeonLevel").toInt();
+    for (int x = 0; x < 30; ++x)
+        for (int y = 0; y < 30; ++y)
+            if (!m_obstaclePositions.contains({x, y}))
+                snap.walkable.insert({x, y});
+    snap.roomTiles = m_roomFloorTiles;
+    return snap;
+}
+
+QPair<int, int> DungeonDialog::getCurrentPosition() const
 {
     gameStateManager* gsm = gameStateManager::instance();
     return qMakePair(gsm->getGameValue("DungeonX").toInt(), 

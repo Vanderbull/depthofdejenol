@@ -7,6 +7,9 @@
 #include "engine/ui/WorldPreviewDialog.h"
 #include "core/DungeonLevelState.h"
 #include "core/gameStateManager.h"
+#include "dungeon_dialog/DungeonDialog.h"
+#include "engine/world/WorldFacade.h"
+#include "mainMenu.h"
 #include <QtWidgets>
 #include <QStringList>
 #include <QRegularExpression>
@@ -246,17 +249,29 @@ void PlaytestConsole::runCommand(const QString &line) {
         append(PlaytestOverlay::toggle() ? tr("overlay shown") : tr("overlay hidden"));
     } else if (cmd == "world") {
         append(tr("opening world preview..."));
-        auto *gsm = gameStateManager::instance();
-        const int level = gsm->getGameValue("DungeonLevel").toInt();
-        const QPair<int, int> player{
-            gsm->getGameValue("DungeonX").toInt(),
-            gsm->getGameValue("DungeonY").toInt()};
-        StairPair stairs{QPair<int, int>{-1, -1}, QPair<int, int>{-1, -1}};
-        if (level > 0) {
-            if (const LevelSnapshot *snap = DungeonLevelRegistry::instance().level(level))
-                stairs = {snap->stairsUp, snap->stairsDown};
+        GameMenu *menu = nullptr;
+        for (QWidget *w : QApplication::topLevelWidgets())
+            if ((menu = qobject_cast<GameMenu *>(w))) break;
+        auto *dungeon = menu ? menu->dungeon() : nullptr;
+        World world;
+        if (dungeon) {
+            const auto snap = dungeon->worldSnapshot();
+            world = fromDungeonFloor(snap.walkable, snap.roomTiles, snap.player,
+                                     snap.stairs, snap.level);
+        } else {
+            auto *gsm = gameStateManager::instance();
+            const int level = gsm->getGameValue("DungeonLevel").toInt();
+            const QPair<int, int> player{
+                gsm->getGameValue("DungeonX").toInt(),
+                gsm->getGameValue("DungeonY").toInt()};
+            StairPair stairs{QPair<int, int>{-1, -1}, QPair<int, int>{-1, -1}};
+            if (level > 0) {
+                if (const LevelSnapshot *snap = DungeonLevelRegistry::instance().level(level))
+                    stairs = {snap->stairsUp, snap->stairsDown};
+            }
+            world = generateWorld(30, 40, level, player, stairs);
         }
-        auto *dialog = new WorldPreviewDialog(this, level, player, stairs);
+        auto *dialog = new WorldPreviewDialog(world, this);
         dialog->exec();
         append(tr("world preview closed"));
         delete dialog;

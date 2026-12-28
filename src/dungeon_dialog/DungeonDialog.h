@@ -38,6 +38,8 @@
 #include "MiniMapDialog.h"
 #include <QObject>
 
+#include "engine/world/WorldFacade.h"
+
 // Forward declarations
 class QGraphicsScene;
 class QGraphicsView;
@@ -199,7 +201,17 @@ private:
 public:
     PartyInfoDialog *m_charSheet = nullptr; // Track the window here
     QMap<QPair<int, int>, QString> m_monsterPositions; // public for tests
-    QPair<int, int> getCurrentPosition(); // The helper function
+    QPair<int, int> getCurrentPosition() const; // The helper function
+    // Actual floor snapshot for the world preview: walkable/room tiles, player,
+    // stairs, and the current level. Uses the live dungeon, not a regeneration.
+    struct DungeonWorldSnapshot {
+        QSet<QPair<int, int>> walkable;
+        QSet<QPair<int, int>> roomTiles;
+        QPair<int, int> player;
+        StairPair stairs;
+        int level = 1;
+    };
+    DungeonWorldSnapshot worldSnapshot() const;
     // Component accessors for the trap handler/refactor (systems, not UI).
     FloorTraps& floorTraps() { return m_floorTraps; }
     const FloorTraps& floorTraps() const { return m_floorTraps; }

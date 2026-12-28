@@ -23,7 +23,13 @@ WorldPreviewDialog::WorldPreviewDialog(QWidget *parent, int level,
     : QDialog(parent), m_level(level), m_playerPosition(playerPosition),
       m_stairs(stairs)
 {
-    setWindowTitle(tr("World Preview"));
+    buildUi();
+    build();
+}
+
+void WorldPreviewDialog::buildUi()
+{
+    setWindowTitle(tr("World preview"));
 
     auto *layout = new QVBoxLayout(this);
     m_title = new QLabel(tr("World preview"), this);
@@ -65,7 +71,6 @@ WorldPreviewDialog::WorldPreviewDialog(QWidget *parent, int level,
     layout->addLayout(levelRow);
 
     resize(1240, 820);
-    build();
 }
 
 WorldPreviewDialog::~WorldPreviewDialog() { delete m_scene; }
@@ -83,7 +88,12 @@ void WorldPreviewDialog::build()
         m_world = generateWorld(30, 40, m_level, m_playerPosition, m_stairs);
     else
         m_world = generateWorld(30, 40, m_level);
+    build(m_world);
+}
 
+void WorldPreviewDialog::build(const World &world)
+{
+    m_world = world;
     WorldRenderer renderer;
     QGraphicsScene *scene = renderer.buildScene(m_world);
 

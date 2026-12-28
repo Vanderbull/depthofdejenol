@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.0 — World Marker Alignment + Actual-Floor Source
+**Latest:** v7.27.1 — Live Floor Snapshot + World Preview Segfault Fix
+
+## v7.27.1 — Live Floor Snapshot + World Preview Segfault Fix (2026-12-28)
+
+The `world` console command now takes the actual floor snapshot from the open `DungeonDialog` (`walkable`/`roomTiles`/player/stairs/level) and renders it via `WorldFacade::fromDungeonFloor`, with the generated floor as fallback when no dungeon is open. Fixed a segfault in the `WorldPreviewDialog(const World&)` constructor: it called `build()` before the view/log/title widgets existed; UI setup and scene building are now split (`buildUi()`/`build(world)`).
+
+### Verified
+- Clean debug game build green.
+- Runtime/UI/legibility: player playtest (`world` in a dungeon and in the city).
 
 ## v7.27.0 — World Marker Alignment + Actual-Floor Source (2026-12-27)
 

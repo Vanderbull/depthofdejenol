@@ -21,6 +21,8 @@ public:
     explicit GameMenu(QWidget *parent = nullptr);
     ~GameMenu();
 
+    DungeonDialog *dungeon() const { return m_dungeon; }
+
 protected:
     void resizeEvent(QResizeEvent *event) override;
     void paintEvent(QPaintEvent *event) override;

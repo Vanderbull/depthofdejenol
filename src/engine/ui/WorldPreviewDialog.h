@@ -18,18 +18,26 @@ class QLabel;
 class WorldPreviewDialog : public QDialog {
     Q_OBJECT
 public:
+    explicit WorldPreviewDialog(const World &world, QWidget *parent = nullptr)
+        : QDialog(parent), m_world(world)
+    {
+        buildUi();
+        build(m_world);
+    }
     explicit WorldPreviewDialog(QWidget *parent = nullptr,
-                           int level = 1,
-                           const QPair<int, int> &playerPosition = {-1, -1},
-                           const StairPair &stairs =
-                               {QPair<int, int>{-1, -1}, QPair<int, int>{-1, -1}});
+                               int level = 1,
+                               const QPair<int, int> &playerPosition = {-1, -1},
+                               const StairPair &stairs =
+                                   {QPair<int, int>{-1, -1}, QPair<int, int>{-1, -1}});
     ~WorldPreviewDialog() override;
 
 private slots:
     void regenerate();
 
 private:
+    void buildUi();
     void build();
+    void build(const World &world);
 
     QGraphicsView *m_view = nullptr;
     QTextEdit *m_log = nullptr;
