@@ -389,7 +389,10 @@ bool Character::equipItem(int inventoryIndex, QString& reason) {
         }
     }
 
-    // Equip: add to equipped list, remove from inventory.
+    // Equip: mark equipped and ensure the item ID is resolved, then add to
+    // the equipped list and remove from inventory.
+    item.M5467 = 1;
+    item.M4E97 = def->id;
     equipped.append(item);
     inventory.removeAt(inventoryIndex);
     return true;

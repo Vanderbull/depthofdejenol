@@ -88,7 +88,7 @@ CharacterSheetData buildCharacterSheetData(const Character& c) {
     // components are exposed as 0 and A/D currently reflects item bonuses.
     int itemAtt = 0, itemDef = 0;
     for (const HeldItem& it : c.equipped) {
-        if (it.M5467 != 1) continue;   // equipped only
+                // The Equipped list is authoritative; the persisted flag can be stale (e.g. old saves). // equipped only
         const ItemDef* def = items.byId(it.M4E97);
         if (!def) continue;
         itemAtt += def->att;
@@ -136,7 +136,7 @@ CharacterSheetData buildCharacterSheetData(const Character& c) {
     quint32 mask = 0;
     QStringList abilityItems;
     for (const HeldItem& it : c.equipped) {
-        if (it.M5467 != 1) continue;
+        // The Equipped list is authoritative; the persisted flag can be stale (old saves).
         const ItemDef* def = items.byId(it.M4E97);
         if (!def || !def->abilities) continue;
         mask |= static_cast<quint32>(def->abilities);
@@ -168,7 +168,7 @@ CharacterSheetData buildCharacterSheetData(const Character& c) {
     // 6. Equipment (8 spec slots) & backpack --------------------------------
     auto slotItem = [&](int coreSlot) -> SheetItem {
         for (const HeldItem& it : c.equipped) {
-            if (it.M5467 != 1) continue;
+            // The Equipped list is authoritative; the persisted flag can be stale (e.g. old saves).
             const ItemDef* def = items.byId(it.M4E97);
             if (!def || def->slot() != coreSlot) continue;
             return toSheetItem(it, items);
@@ -192,6 +192,31 @@ CharacterSheetData buildCharacterSheetData(const Character& c) {
     for (const HeldItem& it : c.inventory) {
         d.backpack.append(toSheetItem(it, items));
     }
+
+    // 6. Equipment: map equipped HeldItems to the 8 spec slots.
+    auto setSlot = [&](ItemSlot::Slot slot, SheetItem& out) {
+        out = SheetItem{};
+        for (const HeldItem& it : c.equipped) {
+            // The Equipped list is authoritative; the persisted flag can be stale (e.g. old saves).
+            const ItemDef* def = items.byId(it.M4E97);
+            if (!def || def->slot() != slot) continue;
+            out.name = it.name;
+            out.id = it.M4E97;
+            out.identified = it.identified;
+            out.cursed = def->cursed;
+            out.charges = it.M4ED4;
+            out.twoHanded = (def->nHands == 2);
+            return;
+        }
+    };
+    setSlot(ItemSlot::MainHand, d.weapon);
+    setSlot(ItemSlot::OffHand, d.offhand);
+    setSlot(ItemSlot::Body, d.armor);
+    setSlot(ItemSlot::Head, d.helm);
+    setSlot(ItemSlot::OffHand, d.shield);   // single off-hand slot mirrors shield
+    setSlot(ItemSlot::Hands, d.gloves);
+    setSlot(ItemSlot::Feet, d.boots);
+    setSlot(ItemSlot::Ring, d.rings);
 
     // 7. Spells -------------------------------------------------------------
     const SpellBook& sb = SpellBook::instance();

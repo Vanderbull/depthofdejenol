@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.7 — Persistent Guild Hover Popup + Removed Race Stats Button
+**Latest:** v7.27.8 — Sheet Equipment Population + Beta Save Fix
+
+## v7.27.8 — Sheet Equipment Population + Beta Save Fix (2026-12-29)
+
+The character sheet now maps equipped HeldItems to its 8 equipment slots (weapon/offhand/armor/helm/shield/gloves/boots/rings) and treats the `Equipped` list as authoritative when the persisted `equipped` flag is stale (beta’s old save had items with `equipped: 0`). Equip also sets the item ID/flag on the HeldItem.
+
+### Verified
+- Clean debug build green.
+- Runtime/UI/legibility: player playtest (beta equipment sheet).
 
 ## v7.27.7 — Persistent Guild Hover Popup + Removed Race Stats Button (2026-12-29)
 
