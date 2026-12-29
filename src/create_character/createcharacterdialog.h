@@ -38,6 +38,7 @@ private:
     // Helper Functions
     void updateAlignmentOptions(const RaceStats& race);
     void updateGuildListStyle(const RaceStats& race);
+    bool guildStatsMet(const QString& guildName) const;
     void updateSpinBoxLimits();
     // UI components
     QLineEdit *nameEdit = nullptr;

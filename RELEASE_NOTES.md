@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.4 — Distinct Temple/Abyss Button Icons
+**Latest:** v7.27.5 — Stat Pool/Spin Fix + Guild Tooltip + Temple Removal
+
+## v7.27.5 — Stat Pool/Spin Fix + Guild Tooltip + Temple Removal (2026-12-28)
+
+Character creation now starts with 40 stat points; spin ranges use the full racial range (min..max) with the pool cap applied after the points are initialized, so increase/decrease arrows work and points update. Guild hover popups show each guild's required stats vs current values; Guild enable/disable re-evaluates live on stat allocation. The Temple city location/button/dialog was removed (Tavern retains the heal/cure/resurrect features); Abyss/Temple icons/routing remain for the Abyss only.
+
+### Verified
+- Clean debug build green.
+- Runtime/UI/legibility: player playtest (create character stat allocation).
 
 ## v7.27.4 — Distinct Temple/Abyss Button Icons (2026-12-28)
 

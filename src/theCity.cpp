@@ -7,7 +7,7 @@
 #include "src/character_dialog/mordorcharactersheetdialog.h"
 #include "src/partyinfo_dialog/partyinfodialog.h"
 #include "src/general_store/GeneralStore.h"
-#include "src/temple_dialog/TempleDialog.h"
+
 #include "src/guilds_dialog/GuildsDialog.h"
 #include "src/morgue_dialog/MorgueDialog.h"
 #include "src/seer_dialog/SeerDialog.h"
@@ -50,14 +50,6 @@ void theCity::processLocation(GameConstants::CityLocation location) {
             break;
         case GameConstants::CityLocation::Library:
             titleLabel->setText("Library - 'Knowledge is power'");
-            break;
-        case GameConstants::CityLocation::Temple:
-            titleLabel->setText("Temple - 'Pray you will win'");
-            {
-                TempleDialog *temple = new TempleDialog(this);
-                temple->setAttribute(Qt::WA_DeleteOnClose);
-                temple->show();
-            }
             break;
         case GameConstants::CityLocation::Guild:
             titleLabel->setText("Guild - 'Where heros go'");
@@ -199,11 +191,6 @@ void theCity::setupUi()
     dungeonButton = new QToolButton(this);
     confinementButton = new QToolButton(this);
     seerButton = new QToolButton(this);
-    templeButton = new QToolButton(this);
-    templeButton->setText("Temple");
-    templeButton->setToolTip("Temple");
-    gridLayout->addWidget(templeButton, 4, 1);
-    connect(templeButton, &QToolButton::clicked, this, &theCity::handleLocationClick);
     bankButton = new QToolButton(this);
     tavernButton = new QToolButton(this);
     libraryButton = new QToolButton(this);
@@ -234,7 +221,7 @@ void theCity::setupUi()
     // has no overridable sizeHint virtual, so setMinimumWidth is the direct way.
     const QList<QToolButton*> cityButtons = {
         generalStoreButton, morgueButton, guildsButton, dungeonButton, confinementButton,
-        seerButton, templeButton, bankButton, tavernButton, libraryButton,
+        seerButton, bankButton, tavernButton, libraryButton,
         questBoardButton, questChainButton, characterSheetButton, bestiaryButton,
         journalButton, npcButton, exitButton, abyssButton
     };
@@ -248,7 +235,6 @@ void theCity::setupUi()
     seerButton->setObjectName(QStringLiteral("seerButton"));
     bankButton->setObjectName(QStringLiteral("bankButton"));
     exitButton->setObjectName(QStringLiteral("exitButton"));
-    templeButton->setObjectName(QStringLiteral("templeButton"));
     tavernButton->setObjectName(QStringLiteral("tavernButton"));
     libraryButton->setObjectName(QStringLiteral("libraryButton"));
     questBoardButton->setObjectName(QStringLiteral("questBoardButton"));
@@ -444,10 +430,6 @@ void theCity::loadButtonIcons()
     exitButton->setIconSize(iconSize);
     exitButton->setToolTip("Exit to main menu");
 
-    templeButton->setIcon(QIcon(GameResources::getPixmap("temple")));
-    templeButton->setIconSize(iconSize);
-    templeButton->setToolTip("Temple");
-
     abyssButton->setIcon(QIcon(GameResources::getPixmap("abyss")));
     abyssButton->setIconSize(iconSize);
     abyssButton->setToolTip("Abyss");
@@ -537,26 +519,6 @@ void theCity::on_seerButton_clicked() {
     SeerDialog *s = new SeerDialog(this); // parent to the city so Exit returns here, not the main menu
     s->setAttribute(Qt::WA_DeleteOnClose);
     s->show();
-}
-
-void theCity::on_templeButton_clicked() {
-    // Alignment gate: evil barred from holy places.
-    QString alignmentName = gameStateManager::instance()->getGameValue("CurrentCharacterAlignment").toString();
-    auto alignment = AlignmentSystem::alignmentFromName(alignmentName);
-    if (!AlignmentSystem::canEnterLocation(alignment, "Temple")) {
-        QStringList barred = AlignmentSystem::barredLocations(alignment);
-        QMessageBox::warning(this, "Barred by Alignment",
-            QString("Your %1 alignment bars you from the Temple.\n\nBarred locations: %2")
-                .arg(alignmentName, barred.join(", ")));
-        return;
-    }
-    processLocation(GameConstants::CityLocation::Temple);
-    TempleDialog *temple = new TempleDialog(this);
-    temple->setAttribute(Qt::WA_DeleteOnClose);
-    connect(temple, &QDialog::finished, this, [this]() {
-        processLocation(GameConstants::CityLocation::Street);
-    });
-    temple->show();
 }
 
 void theCity::on_bankButton_clicked() {
@@ -828,19 +790,6 @@ void theCity::handleLocationClick() {
     else if (binder == dungeonButton) {
         on_dungeonButton_clicked();
         return;
-    }
-    else if (binder == templeButton) {
-        QString alignmentName = gameStateManager::instance()->getGameValue("CurrentCharacterAlignment").toString();
-        auto alignment = AlignmentSystem::alignmentFromName(alignmentName);
-        if (!AlignmentSystem::canEnterLocation(alignment, "Temple")) {
-            QStringList barred = AlignmentSystem::barredLocations(alignment);
-            QMessageBox::warning(this, "Barred by Alignment",
-                QString("Your %1 alignment bars you from the Temple.\n\nBarred locations: %2")
-                    .arg(alignmentName, barred.join(", ")));
-            return;
-        }
-        processLocation(GameConstants::CityLocation::Temple);
-        subDialog = new TempleDialog(this);
     }
     else if (binder == abyssButton) {
         on_abyssButton_clicked();

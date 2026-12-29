@@ -222,8 +222,6 @@ HEADERS += src/core/AchievementSystem.h
 SOURCES += src/core/AchievementSystem.cpp
 HEADERS += src/tavern_dialog/TavernDialog.h
 SOURCES += src/tavern_dialog/TavernDialog.cpp
-HEADERS += src/temple_dialog/TempleDialog.h
-SOURCES += src/temple_dialog/TempleDialog.cpp
 HEADERS += src/library_dialog/BestiaryDialog.h
 SOURCES += src/library_dialog/BestiaryDialog.cpp
 HEADERS += src/journal_dialog/JournalDialog.h
@@ -380,7 +378,7 @@ lessThan(VERSION_INT, 0): VERSION_INT = 0
 # Bump MINOR for new features/mechanics. Bump PATCH for fixes/balance/polish.
 SEMVER_MAJOR = "7"
 SEMVER_MINOR = "27"
-SEMVER_PATCH = 4
+SEMVER_PATCH = 5
 SEMVER = \"$${SEMVER_MAJOR}.$${SEMVER_MINOR}.$${SEMVER_PATCH}\"
 
 # 3. Tell qmake to use the template

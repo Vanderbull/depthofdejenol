@@ -10,6 +10,7 @@
 #include <QJsonObject>
 #include <QTextStream>
 #include <QListWidget>
+#include <QToolTip>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QGridLayout>
@@ -47,7 +48,31 @@ void CreateCharacterDialog::updateAlignmentOptions(const RaceStats& race)
     int defaultIndex = this->alignmentBox->findText(systemDefault);
     this->alignmentBox->setCurrentIndex(defaultIndex != -1 ? defaultIndex : 0);
 }
-// Helper to update guild list styling based on race eligibility
+// Helper to update guild list styling based on race eligibility and current stats
+bool CreateCharacterDialog::guildStatsMet(const QString& guildName) const {
+    const auto& allGuilds = gameStateManager::instance()->gameData();
+    for (const QVariant g : allGuilds) {
+        const QVariantMap guild = g.toMap();
+        if (guild["name"].toString() != guildName) continue;
+        const QVariantMap reqStats = guild["reqStats"].toMap();
+        for (auto it = reqStats.begin(); it != reqStats.end(); ++it) {
+            QString statKey = it.key();
+            int required = it.value().toInt();
+            if (statKey == "Str") statKey = "Strength";
+            else if (statKey == "Int") statKey = "Intelligence";
+            else if (statKey == "Wis") statKey = "Wisdom";
+            else if (statKey == "Con") statKey = "Constitution";
+            else if (statKey == "Cha") statKey = "Charisma";
+            else if (statKey == "Dex") statKey = "Dexterity";
+            auto sb = statSpinBoxes.value(statKey);
+            if (!sb) continue; // Unknown/legacy keys (e.g. U7) are not join requirements
+            if (sb->value() < required) return false;
+        }
+        return true;
+    }
+    return true;
+}
+
 void CreateCharacterDialog::updateGuildListStyle(const RaceStats& race) 
 {
     if (!this->guildsListWidget) return;
@@ -57,8 +82,8 @@ void CreateCharacterDialog::updateGuildListStyle(const RaceStats& race)
         QString guildName = item->text();
 
         AlignmentStatus status = race.guildEligibility.value(guildName, AS_Allowed);
-
-        if (status == AS_Allowed) {
+        const bool statsMet = guildStatsMet(guildName);
+        if (status == AS_Allowed && statsMet) {
             item->setForeground(QBrush(QColor("#ffffff")));
             item->setFlags(Qt::ItemIsSelectable | Qt::ItemIsEnabled);
         } else {
@@ -103,7 +128,7 @@ void CreateCharacterDialog::updateRaceStats(int index)
         if (!spinBox) continue;
         RaceStat raceStat = statMap.value(statName);
         spinBox->blockSignals(true);
-        spinBox->setRange(raceStat.min, raceStat.min + 5);
+        spinBox->setRange(raceStat.min, raceStat.max);
         spinBox->setValue(raceStat.start);
         spinBox->setProperty(PROPERTY_PREVIOUS_VALUE, raceStat.start);
         spinBox->blockSignals(false);
@@ -120,6 +145,7 @@ void CreateCharacterDialog::updateRaceStats(int index)
     updateGuildListStyle(selectedRace);
     gameStateManager::instance()->setGameValue("CurrentCharacterStatPointsLeft", GameConstants::DEFAULT_STAT_POINTS);
     this->statPointsLeftLabel->setText(QString("%1 Stat Points Left").arg(GameConstants::DEFAULT_STAT_POINTS));
+    updateSpinBoxLimits();
 }
 
 CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData, 
@@ -213,7 +239,7 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
         statValueLabels.insert(statName, currentValueLabel);
 	connect(spinBox, QOverload<int>::of(&QSpinBox::valueChanged),
 	                  [currentValueLabel, this, spinBox](int newValue)
-        {
+	        {
 	    gameStateManager* gsm = gameStateManager::instance();
 	    int currentPoints = gsm->getGameValue("CurrentCharacterStatPointsLeft").toInt();
 	    int oldValue = spinBox->property(PROPERTY_PREVIOUS_VALUE).toInt();
@@ -236,6 +262,7 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
             updateSpinBoxLimits();            
             currentValueLabel->setText(QString::number(newValue));
             this->statPointsLeftLabel->setText(QString("%1 Stat Points Left").arg(currentPoints));
+            updateGuildListStyle(this->raceData.at(this->raceBox->currentIndex()));
         });
     }
     connect(raceBox, QOverload<int>::of(&QComboBox::currentIndexChanged),
@@ -250,6 +277,36 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
     guildLayout->addWidget(guildsTitle);
     guildsListWidget = new QListWidget();
     guildsListWidget->addItems(guildData);
+    guildsListWidget->setMouseTracking(true);
+    connect(guildsListWidget, &QListWidget::itemEntered, this, [this](QListWidgetItem* item) {
+        if (!item) return;
+        const QString guildName = item->text();
+        const auto& allGuilds = gameStateManager::instance()->gameData();
+        for (const QVariant g : allGuilds) {
+            const QVariantMap guild = g.toMap();
+            if (guild["name"].toString() != guildName) continue;
+            QStringList lines;
+            lines << QString("<b>%1</b>").arg(guildName);
+            const QVariantMap reqStats = guild["reqStats"].toMap();
+            for (auto it = reqStats.begin(); it != reqStats.end(); ++it) {
+                QString statKey = it.key();
+                int required = it.value().toInt();
+                if (statKey == "Str") statKey = "Strength";
+                else if (statKey == "Int") statKey = "Intelligence";
+                else if (statKey == "Wis") statKey = "Wisdom";
+                else if (statKey == "Con") statKey = "Constitution";
+                else if (statKey == "Cha") statKey = "Charisma";
+                else if (statKey == "Dex") statKey = "Dexterity";
+                auto sb = statSpinBoxes.value(statKey);
+                if (!sb) continue;
+                const int current = sb->value();
+                lines << QString("%1: %2 (have %3)").arg(statKey, QString::number(required), QString::number(current));
+            }
+            if (lines.isEmpty()) lines << "No stat requirements";
+            QToolTip::showText(QCursor::pos(), lines.join("\n"), this);
+            break;
+        }
+    });
     guildsListWidget->setSelectionMode(QAbstractItemView::SingleSelection);
     guildLayout->addWidget(guildsListWidget);
     updateRaceStats(0);
@@ -321,8 +378,13 @@ void CreateCharacterDialog::updateSpinBoxLimits()
         // 1. The absolute racial maximum (e.g., 18)
         // 2. The current value + whatever points are remaining in the pool
         int allowedMax = qMin(raceStat.max, sb->value() + pointsLeft);
-        
+        allowedMax = qMax(allowedMax, raceStat.min);
+
+        sb->blockSignals(true);
+        sb->setMinimum(raceStat.min);
         sb->setMaximum(allowedMax);
+        if (sb->value() < raceStat.min) sb->setValue(raceStat.min);
+        if (sb->value() > allowedMax) sb->setValue(allowedMax);
         sb->blockSignals(false);
     }
 }
