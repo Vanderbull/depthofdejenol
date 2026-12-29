@@ -16,7 +16,7 @@
 #include <QGridLayout>
 #include <QLabel>
 #include <QSpinBox>
-#include <QDebug>
+#include <QScrollBar>
 #include <QBrush>
 #include <QColor>
 #include <QVariant>
@@ -278,15 +278,21 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
     guildsListWidget = new QListWidget();
     guildsListWidget->addItems(guildData);
     guildsListWidget->setMouseTracking(true);
+    m_guildPopup = new QLabel(this);
+    m_guildPopup->setWordWrap(true);
+    m_guildPopup->setAttribute(Qt::WA_TransparentForMouseEvents);
+    m_guildPopup->setAttribute(Qt::WA_ShowWithoutActivating);
+    m_guildPopup->setStyleSheet("background: #202020; color: #f0f0f0; border: 1px solid #666; padding: 6px;");
+    m_guildPopup->hide();
     connect(guildsListWidget, &QListWidget::itemEntered, this, [this](QListWidgetItem* item) {
-        if (!item) return;
+        if (!item || !m_guildPopup) return;
         const QString guildName = item->text();
         const auto& allGuilds = gameStateManager::instance()->gameData();
+        QStringList lines;
+        lines << QString("<b>%1</b>").arg(guildName);
         for (const QVariant g : allGuilds) {
             const QVariantMap guild = g.toMap();
             if (guild["name"].toString() != guildName) continue;
-            QStringList lines;
-            lines << QString("<b>%1</b>").arg(guildName);
             const QVariantMap reqStats = guild["reqStats"].toMap();
             for (auto it = reqStats.begin(); it != reqStats.end(); ++it) {
                 QString statKey = it.key();
@@ -303,9 +309,19 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
                 lines << QString("%1: %2 (have %3)").arg(statKey, QString::number(required), QString::number(current));
             }
             if (lines.isEmpty()) lines << "No stat requirements";
-            QToolTip::showText(QCursor::pos(), lines.join("\n"), this);
             break;
         }
+        m_guildPopup->setText(lines.join("\n"));
+        m_guildPopup->adjustSize();
+        const QRect localRect = guildsListWidget->visualItemRect(item);
+        const QPoint globalTopLeft = guildsListWidget->mapToGlobal(localRect.topLeft());
+        const QRect globalRect(globalTopLeft.x(), globalTopLeft.y(), localRect.width(), localRect.height());
+        m_guildPopup->move(globalRect.x() - 150, globalRect.y() + globalRect.height());
+        m_guildPopup->show();
+        m_guildPopup->raise();
+    });
+    connect(guildsListWidget->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int) {
+        if (m_guildPopup) m_guildPopup->hide();
     });
     guildsListWidget->setSelectionMode(QAbstractItemView::SingleSelection);
     guildLayout->addWidget(guildsListWidget);
@@ -326,8 +342,6 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
     // Bottom Buttons
     QHBoxLayout *bottomLayout = new QHBoxLayout();
     bottomLayout->setSpacing(20);
-    QPushButton *raceStatsButton = new QPushButton("Race Stats");
-    QPushButton *guildStatsButton = new QPushButton("Guild Stats");
     QPushButton *saveButton = new QPushButton("Save Character");
     // Guild selection is required to complete the character (otherwise it starts classless).
     saveButton->setEnabled(false);
@@ -335,15 +349,11 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
         saveButton->setEnabled(current && (current->flags() & Qt::ItemIsEnabled));
     });
     QPushButton *exitButton = new QPushButton("Exit");
-    bottomLayout->addWidget(raceStatsButton);
-    bottomLayout->addWidget(guildStatsButton);
     bottomLayout->addWidget(saveButton);
     bottomLayout->addStretch();
     bottomLayout->addWidget(exitButton);
     mainLayout->addLayout(bottomLayout);
     connect(exitButton, &QPushButton::clicked, this, &CreateCharacterDialog::onExitClicked);
-    connect(raceStatsButton, &QPushButton::clicked, this, &CreateCharacterDialog::onRaceStatsClicked);
-    connect(guildStatsButton, &QPushButton::clicked, this, &CreateCharacterDialog::onGuildStatsClicked);
     connect(saveButton, &QPushButton::clicked, this, &CreateCharacterDialog::onSaveCharacterClicked);
     // Default starting guild is always Nomad (never the "Select a Guild" placeholder).
     for (int i = 0; i < guildsListWidget->count(); ++i) {
@@ -389,14 +399,10 @@ void CreateCharacterDialog::updateSpinBoxLimits()
     }
 }
 
-void CreateCharacterDialog::onRaceStatsClicked() 
+void CreateCharacterDialog::leaveEvent(QEvent *event)
 {
-    QMessageBox::information(this, "Race Stats", "Displaying details for: " + raceBox->currentText());
-}
-
-void CreateCharacterDialog::onGuildStatsClicked() 
-{
-    QMessageBox::information(this, "Guild Stats", "Displaying details for available guilds.");
+    if (m_guildPopup) m_guildPopup->hide();
+    QDialog::leaveEvent(event);
 }
 
 void CreateCharacterDialog::onSaveCharacterClicked() 

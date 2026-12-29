@@ -30,11 +30,12 @@ signals:
     void characterCreated(const QString &characterName);
 private slots:
     void updateRaceStats(int index); 
-    void onRaceStatsClicked();
-    void onGuildStatsClicked();
     void onSaveCharacterClicked(); 
     void onExitClicked(); 
 private:
+    QLabel *m_guildPopup = nullptr;
+protected:
+    void leaveEvent(QEvent *event) override;
     // Helper Functions
     void updateAlignmentOptions(const RaceStats& race);
     void updateGuildListStyle(const RaceStats& race);

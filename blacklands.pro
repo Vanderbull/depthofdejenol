@@ -378,7 +378,7 @@ lessThan(VERSION_INT, 0): VERSION_INT = 0
 # Bump MINOR for new features/mechanics. Bump PATCH for fixes/balance/polish.
 SEMVER_MAJOR = "7"
 SEMVER_MINOR = "27"
-SEMVER_PATCH = 6
+SEMVER_PATCH = 7
 SEMVER = \"$${SEMVER_MAJOR}.$${SEMVER_MINOR}.$${SEMVER_PATCH}\"
 
 # 3. Tell qmake to use the template

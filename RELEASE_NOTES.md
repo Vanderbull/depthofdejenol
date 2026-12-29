@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.6 — Composite Attack/Defense + Equipment Mods
+**Latest:** v7.27.7 — Persistent Guild Hover Popup + Removed Race Stats Button
+
+## v7.27.7 — Persistent Guild Hover Popup + Removed Race Stats Button (2026-12-29)
+
+Create Character now uses a persistent hover popup anchored under the hovered guild (150px left offset), showing each requirement vs current stat and staying until the pointer leaves or the list scrolls. The Race Stats button/handler was removed.
+
+### Verified
+- Clean debug build green.
+- Runtime/UI/legibility: player playtest (create character guild popup/buttons).
 
 ## v7.27.6 — Composite Attack/Defense + Equipment Mods (2026-12-29)
 
