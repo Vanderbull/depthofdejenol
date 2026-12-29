@@ -494,6 +494,85 @@ int Character::effectiveStat(const QString& statName) const {
     return 0;
 }
 
+int Character::effectiveAttack() const {
+    // Base: STR + DEX/2 (DEX also governs turn order/arrival).
+    int attack = strength + dexterity / 2;
+
+    // Guild/skill: active (highest-level) guild; Warrior/splinters add
+    // attack power and crit, defensive guilds add a modest guard bonus.
+    const QStringList guildNames = GameConstants::GUILD_NAMES;
+    int bestLevel = 0;
+    QString bestGuild;
+    for (int bit = 0; bit < guildNames.size(); ++bit) {
+        const QString& g = guildNames.at(bit);
+        const int lvl = guildLevel(g);
+        if (lvl > bestLevel) { bestLevel = lvl; bestGuild = g; }
+    }
+    if (bestLevel > 0) {
+        const bool melee = bestGuild.contains("Warrior", Qt::CaseInsensitive)
+                        || bestGuild.contains("Knight", Qt::CaseInsensitive)
+                        || bestGuild.contains("Rogue", Qt::CaseInsensitive)
+                        || bestGuild.contains("Thief", Qt::CaseInsensitive);
+        const bool guard = bestGuild.contains("Guard", Qt::CaseInsensitive)
+                        || bestGuild.contains("Paladin", Qt::CaseInsensitive)
+                        || bestGuild.contains("Cleric", Qt::CaseInsensitive)
+                        || bestGuild.contains("Wizard", Qt::CaseInsensitive);
+        if (melee) attack += bestLevel / 2;
+        if (guard) attack += bestLevel / 4;
+    }
+    // Skills: combat proficiency (Warrior) adds attack power/crit.
+    const int warriorSkill = skillLevel("Warrior");
+    if (warriorSkill > 0) attack += warriorSkill / 2;
+
+    // Equipment: weapon att (plus spell/buff attack).
+    for (const HeldItem& it : equipped) {
+        if (it.M5467 != 1) continue;
+        if (const ItemDef* def = ItemDatabase::instance().byId(it.M4E97)) {
+            attack += def->att;
+        }
+    }
+    attack += buffAttack;
+    return attack;
+}
+
+int Character::effectiveDefense() const {
+    // Base: CON/2.
+    int defense = constitution / 2;
+
+    // Guild/skill: active guild defensive contribution.
+    const QStringList guildNames = GameConstants::GUILD_NAMES;
+    int bestLevel = 0;
+    QString bestGuild;
+    for (int bit = 0; bit < guildNames.size(); ++bit) {
+        const QString& g = guildNames.at(bit);
+        const int lvl = guildLevel(g);
+        if (lvl > bestLevel) { bestLevel = lvl; bestGuild = g; }
+    }
+    if (bestLevel > 0) {
+        const bool guard = bestGuild.contains("Guard", Qt::CaseInsensitive)
+                        || bestGuild.contains("Paladin", Qt::CaseInsensitive)
+                        || bestGuild.contains("Cleric", Qt::CaseInsensitive)
+                        || bestGuild.contains("Wizard", Qt::CaseInsensitive);
+        if (guard) defense += bestLevel / 3;
+    }
+    const int warriorSkill = skillLevel("Warrior");
+    if (warriorSkill > 0) defense += warriorSkill / 4;
+
+    // Equipment: armor/shield/helm/rings etc. (item def).
+    for (const HeldItem& it : equipped) {
+        if (it.M5467 != 1) continue;
+        if (const ItemDef* def = ItemDatabase::instance().byId(it.M4E97)) {
+            defense += def->def;
+        }
+    }
+
+    // Defend stance: permanent for the combat commitment, persists even if
+    // paralyzed. Buffs stack on top.
+    if (defending) defense += 3;
+    defense += buffDefense;
+    return defense;
+}
+
 int Character::baseStat(const QString& statName) const {
     const QString s = statName.trimmed().toLower();
     if (s == "strength")     return strength;

@@ -141,6 +141,9 @@ struct Character {
 
     // --- Status Effects ---
     uint statusFlags = 0;
+    bool defending = false;             // Defend stance: persists even if paralyzed
+    int buffDefense = 0;                // stacking buff spell defense bonus
+    int buffAttack = 0;                 // stacking buff spell attack bonus
     bool isAlive = true;
 
     // --- Location Data ---
@@ -274,6 +277,8 @@ struct Character {
     int effectiveCharisma() const;
     int effectiveDexterity() const;
     int effectiveStat(const QString& statName) const;
+    int effectiveAttack() const;
+    int effectiveDefense() const;
 
     // --- Stat allocation (v3.0.0 slice 3.4) ---
     // Spend one unspent point on a stat. Refuses when the pool is empty, the

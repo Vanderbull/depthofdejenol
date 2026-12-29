@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.5 — Stat Pool/Spin Fix + Guild Tooltip + Temple Removal
+**Latest:** v7.27.6 — Composite Attack/Defense + Equipment Mods
+
+## v7.27.6 — Composite Attack/Defense + Equipment Mods (2026-12-29)
+
+Character effective attack/defense is now a four-layer composite: base STR/DEX (attack) / CON (defense) + highest-level guild/skill contribution + equipped item att/def + Defend stance/buff attack/defense (Defend persists while paralyzed; buffs stack). The character sheet shows the equipment item stat mods (STR/INT/WIS/CON/CHA/DEX) and reads the composite totals. SpellDef gained optional attack/defense bonuses for future spells.
+
+### Verified
+- Clean debug build green.
+- Runtime/UI/legibility: player playtest (character sheet).
 
 ## v7.27.5 — Stat Pool/Spin Fix + Guild Tooltip + Temple Removal (2026-12-28)
 

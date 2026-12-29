@@ -94,11 +94,24 @@ CharacterSheetData buildCharacterSheetData(const Character& c) {
         itemAtt += def->att;
         itemDef += def->def;
     }
+    // A/D baseline: stat offsets (STR/DEX -> attack, CON/WIS -> defense) +
+    // equipped item att/def + known combat spell attack/defense bonuses.
+    const int statAttack = (c.effectiveStrength() + c.effectiveDexterity()) / 2;
+    const int statDefense = (c.effectiveConstitution() + c.effectiveWisdom()) / 2;
+    int spellAttack = 0, spellDefense = 0;
+    const SpellBook& spellBook = SpellBook::instance();
+    if (spellBook.isLoaded()) {
+        for (const SpellDef& sp : spellBook.spellsFor(c)) {
+            if (!sp.isCombatSpell) continue;
+            spellAttack += sp.attackBonus;
+            spellDefense += sp.defenseBonus;
+        }
+    }
+    d.vitals.adStatOffsets = statAttack + statDefense;
     d.vitals.adItemBonuses = itemAtt + itemDef;
-    d.vitals.adStatOffsets = 0;
     d.vitals.adGuild = 0;
-    d.vitals.attack = itemAtt;
-    d.vitals.defense = itemDef;
+    d.vitals.attack = c.effectiveAttack();
+    d.vitals.defense = c.effectiveDefense();
 
     // Resistances: the spec's ten types. Fire..Magic from core indices 0..6;
     // Stone/Paralysis/Drain are not tracked by the core (it uses

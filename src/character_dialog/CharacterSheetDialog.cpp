@@ -259,6 +259,16 @@ void CharacterSheetDialog::refreshSheet() {
             QString bonus;
             if (def->att > 0) bonus += tr("+%1 att ").arg(def->att);
             if (def->def > 0) bonus += tr("+%1 def").arg(def->def);
+            auto appendMod = [&](const char* label, int mod) {
+                if (mod > 0) bonus += tr("+%1 %2 ").arg(mod).arg(QString::fromLatin1(label));
+                else if (mod < 0) bonus += tr("%1 %2 ").arg(mod).arg(QString::fromLatin1(label));
+            };
+            appendMod("STR", def->strMod);
+            appendMod("INT", def->intMod);
+            appendMod("WIS", def->wisMod);
+            appendMod("CON", def->conMod);
+            appendMod("CHA", def->chaMod);
+            appendMod("DEX", def->dexMod);
             m_equipTable->setItem(row, 2, new QTableWidgetItem(bonus.isEmpty() ? tr("-") : bonus));
             // Requirements / cursed / hands — plain ItemDef data (read-only).
             QString details;

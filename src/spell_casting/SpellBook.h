@@ -20,6 +20,8 @@ struct SpellDef {
     QMap<QString, int> requiredStats;
     bool isCombatSpell = false;
     QString damage;                 // "min-max" for damage spells
+    int attackBonus = 0;            // optional spell attack modifier
+    int defenseBonus = 0;           // optional spell defense modifier
     QString description;
 };
 
