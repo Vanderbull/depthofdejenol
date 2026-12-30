@@ -26,8 +26,7 @@ private slots:
     // Slots for Left Side Buttons
     void on_makeLevelButton_clicked();
     void on_reAcquaintButton_clicked();
-    void on_visitLibraryButton_clicked();
-    void on_guildLibraryButton_clicked(); // Persistent guild encyclopedia (Section 4)
+
     // Slots for Right Side Buttons
     void on_expInfoButton_clicked();
     void on_readGuildLogButton_clicked();
@@ -50,8 +49,6 @@ private:
     QLabel *tooLowLabel;
     QPushButton *makeLevelButton;
     QPushButton *reAcquaintButton;
-    QPushButton *visitLibraryButton;
-    QPushButton *guildLibraryButton; // Persistent guild encyclopedia (Section 4)
     // Widgets for the right side
     QLabel *guildsLabel;
     QListWidget *guildsListWidget;

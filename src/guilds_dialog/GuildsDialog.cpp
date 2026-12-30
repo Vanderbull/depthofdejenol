@@ -1,8 +1,7 @@
 #include "GuildsDialog.h"
 #include "core/CityDialogSize.h"
 #include "src/core/GoldSinks.h"
-#include "src/library_dialog/library_dialog.h"
-#include "src/library_dialog/GuildLibraryDialog.h"
+
 #include "src/spell_casting/SpellBook.h"
 #include "src/core/AlignmentSystem.h"
 #include <QApplication>
@@ -31,14 +30,11 @@ GuildsDialog::GuildsDialog(QWidget *parent)
     tooLowLabel->setStyleSheet("font-style: italic;"); // Italicize as in the image
     makeLevelButton = new QPushButton("Make Level");
     reAcquaintButton = new QPushButton("ReAcquaint");
-    visitLibraryButton = new QPushButton("Visit the Library");
-    guildLibraryButton = new QPushButton("Guild Encyclopedia");
+
     // Layout for left side buttons
     QVBoxLayout *leftButtonLayout = new QVBoxLayout();
     leftButtonLayout->addWidget(makeLevelButton);
     leftButtonLayout->addWidget(reAcquaintButton);
-    leftButtonLayout->addWidget(visitLibraryButton);
-    leftButtonLayout->addWidget(guildLibraryButton);
     // Layout for the left side
     QVBoxLayout *leftLayout = new QVBoxLayout();
     leftLayout->addWidget(welcomeLabel);
@@ -108,7 +104,7 @@ GuildsDialog::GuildsDialog(QWidget *parent)
     // --- Set Initial Guild Selection based on Game State ---
     setInitialGuildSelection();
     // ... after UI setup ...
-    reAcquaintButton->setEnabled(false); 
+    reAcquaintButton->setEnabled(false);
     hasPassedVisitCheck = false;
 }
 
@@ -117,8 +113,6 @@ void GuildsDialog::setupConnections()
     // Left side button connections
     connect(makeLevelButton, &QPushButton::clicked, this, &GuildsDialog::on_makeLevelButton_clicked);
     connect(reAcquaintButton, &QPushButton::clicked, this, &GuildsDialog::on_reAcquaintButton_clicked);
-    connect(visitLibraryButton, &QPushButton::clicked, this, &GuildsDialog::on_visitLibraryButton_clicked);
-    connect(guildLibraryButton, &QPushButton::clicked, this, &GuildsDialog::on_guildLibraryButton_clicked);
     // Right side button connections
     connect(expInfoButton, &QPushButton::clicked, this, &GuildsDialog::on_expInfoButton_clicked);
     connect(readGuildLogButton, &QPushButton::clicked, this, &GuildsDialog::on_readGuildLogButton_clicked);
@@ -135,14 +129,14 @@ void GuildsDialog::setupConnections()
  */
 void GuildsDialog::setInitialGuildSelection()
 {
-    QString currentGuildName = gameStateManager::instance()->getGameValue("CurrentCharacterGuild").toString();   
+    QString currentGuildName = gameStateManager::instance()->getGameValue("CurrentCharacterGuild").toString();
     // Only proceed if a guild name is stored
     if (currentGuildName.isEmpty()) {
-        return; 
+        return;
     }
     for (int i = 0; i < guildsListWidget->count(); ++i) {
         QListWidgetItem *item = guildsListWidget->item(i);
-        QString itemText = item->text();   
+        QString itemText = item->text();
         // 1. Remove the mark if it exists (on all items) before checking
         if (itemText.startsWith("* ")) {
             itemText.remove(0, 2); // Remove "* "
@@ -154,7 +148,7 @@ void GuildsDialog::setInitialGuildSelection()
             guildsListWidget->setCurrentItem(item);
         } else {
             // No match: ensure it is unmarked (set the cleaned text back)
-            item->setText(itemText); 
+            item->setText(itemText);
         }
     }
 }
@@ -248,13 +242,13 @@ void GuildsDialog::on_reAcquaintButton_clicked()
     // 2. Get the full item text and remove the visual mark (* )
     QString newGuildName = selectedItem->text();
     if (newGuildName.startsWith("* ")) {
-        newGuildName.remove(0, 2); 
+        newGuildName.remove(0, 2);
     }
     // 3. Update the Game State Manager
     gsm->setGameValue("CurrentCharacterGuild", newGuildName);
     gsm->logGuildAction(QString("Re-acquainted with the %1 guild.").arg(newGuildName));
     // 4. Provide confirmation feedback
-    QMessageBox::information(this, "Acquaintance Made", 
+    QMessageBox::information(this, "Acquaintance Made",
         QString("You have successfully re-acquainted yourself with the %1 guild.").arg(newGuildName));
     // 5. Refresh the list to move the visual mark
     setInitialGuildSelection();
@@ -262,22 +256,6 @@ void GuildsDialog::on_reAcquaintButton_clicked()
     // This ensures they must "Visit" again if they switch selections later.
     hasPassedVisitCheck = false;
     reAcquaintButton->setEnabled(false);
-}
-
-void GuildsDialog::on_visitLibraryButton_clicked()
-{
-    // Implementation to open the LibraryDialog
-    // Note: Assuming LibraryDialog is correctly defined and available via the include
-    LibraryDialog library(this);
-    library.exec(); // Execute as a modal dialog
-}
-
-void GuildsDialog::on_guildLibraryButton_clicked()
-{
-    // Persistent Guild Encyclopedia (Section 4). Read-only over the global
-    // Library save; leaves the old manual LibraryDialog (Visit the Library) untouched.
-    GuildLibraryDialog library(this);
-    library.exec(); // Execute as a modal dialog
 }
 
 void GuildsDialog::on_expInfoButton_clicked()
@@ -357,7 +335,7 @@ void GuildsDialog::on_visitButton_clicked()
     if (selectedGuildData.isEmpty()) return;
     QVariantMap reqs = selectedGuildData["reqStats"].toMap();
     // 2. Fetch Player's Natural Stats using your specific keys
-    int pStr = gsm->getGameValue("CurrentCharacterStrength").toInt(); 
+    int pStr = gsm->getGameValue("CurrentCharacterStrength").toInt();
     int pInt = gsm->getGameValue("CurrentCharacterIntelligence").toInt();
     int pWis = gsm->getGameValue("CurrentCharacterWisdom").toInt();
     int pCon = gsm->getGameValue("CurrentCharacterConstitution").toInt();
@@ -367,10 +345,10 @@ void GuildsDialog::on_visitButton_clicked()
     // --- DEBUG SECTION ---
     qDebug() << "--- Guild Visit Debug ---";
     qDebug() << "Guild Name:" << guildName;
-    qDebug() << "Player Stats (Str/Int/Wis/Con/Cha/Dex):" 
+    qDebug() << "Player Stats (Str/Int/Wis/Con/Cha/Dex):"
              << pStr << pInt << pWis << pCon << pCha << pDex;
-    qDebug() << "Required Stats (Str/Int/Wis/Con/Cha/Dex):" 
-             << reqs["Str"].toInt() << reqs["Int"].toInt() << reqs["Wis"].toInt() 
+    qDebug() << "Required Stats (Str/Int/Wis/Con/Cha/Dex):"
+             << reqs["Str"].toInt() << reqs["Int"].toInt() << reqs["Wis"].toInt()
              << reqs["Con"].toInt() << reqs["Cha"].toInt() << reqs["Dex"].toInt();
     // ---------------------
     #endif
@@ -384,14 +362,14 @@ void GuildsDialog::on_visitButton_clicked()
     // 4. Update UI and Provide Feedback
     if (meetsReqs) {
         tooLowLabel->hide();
-        hasPassedVisitCheck = true; 
-        reAcquaintButton->setEnabled(true); 
+        hasPassedVisitCheck = true;
+        reAcquaintButton->setEnabled(true);
         gsm->logGuildAction("Visited " + guildName + ". Requirements met.");
         QMessageBox::information(this, "Welcome", "The Guildmaster welcomes you to the " + guildName + "!");
     } else {
         tooLowLabel->show();
         hasPassedVisitCheck = false;
-        reAcquaintButton->setEnabled(false); 
+        reAcquaintButton->setEnabled(false);
         gsm->logGuildAction("Visited " + guildName + " but failed stat requirements.");
         QMessageBox::warning(this, "Denied", "Your natural stats are too low to join the " + guildName + ".");
     }
@@ -410,7 +388,7 @@ void GuildsDialog::on_guildsListWidget_itemSelectionChanged()
     QString guildName = item->text();
     // Clean selection marker if present
     if (guildName.startsWith("* ")) {
-        guildName.remove(0, 2); 
+        guildName.remove(0, 2);
     }
     // 1. Update the Welcome Label
     welcomeLabel->setText(QString("<b><font color='blue' size='4'>Welcome to the %1's guild!</font></b>").arg(guildName));

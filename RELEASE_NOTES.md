@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.9 — Guild Catalog + Membership Model + Popup Offset
+**Latest:** v7.27.10 — Remove Library + Encyclopedia Buttons
+
+## v7.27.10 — Remove Library + Encyclopedia Buttons (2026-12-30)
+
+Removed the “Visit the Library” and “Guild Encyclopedia” buttons/handlers/members from the city Guilds dialog; left side is now Make Level + ReAcquaint only.
+
+### Verified
+- Clean debug build green.
+- Runtime/UI/legibility: player playtest (guild dialog).
 
 ## v7.27.9 — Guild Catalog + Membership Model + Popup Offset (2026-12-30)
 
