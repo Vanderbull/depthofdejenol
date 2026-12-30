@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.13 — Guild Levels/XP Normalization + Character Path Unification
+**Latest:** v7.27.14 — Preserve Guild Levels on Join + Party Guild Level
+
+## v7.27.14 — Preserve Guild Levels on Join + Party Guild Level (2026-12-30)
+
+`joinGuild()` now preserves saved guild levels (e.g. Nomad 8) when creating/updating memberships and never overwrites a grown level with 1. The party list shows each member’s guild level (character level removed) and refreshes on visit/switch.
+
+### Verified
+- Clean debug build green.
+- Runtime/UI/legibility: player playtest (guild join/switch, party list).
 
 ## v7.27.13 — Guild Levels/XP Normalization + Character Path Unification (2026-12-30)
 

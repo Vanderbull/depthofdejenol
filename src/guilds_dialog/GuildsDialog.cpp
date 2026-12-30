@@ -187,12 +187,14 @@ void GuildsDialog::updatePartyPanel()
                 return (!g.isEmpty() && c.guildLevel(g) > 0) ? g : c.primaryGuildName();
               }()
             : c.primaryGuildName();
-        QString text = QString("%1%2 — %3 — %4 — Guild: %5")
+        const int guildLevel = guildName.isEmpty() ? 0 : c.guildLevel(guildName);
+        QString text = QString("%1%2 — %3 — Guild: %4%5")
                            .arg(isActive ? QStringLiteral("▶ ") : QString())
                            .arg(c.name)
-                           .arg(levelText)
                            .arg(hpText)
-                           .arg(guildName.isEmpty() ? QStringLiteral("None") : guildName);
+                           .arg(guildName.isEmpty() ? QStringLiteral("None") : guildName)
+                           .arg(guildLevel > 0 ? QString(" (Lv %1)").arg(guildLevel)
+                                               : QStringLiteral(" (Lv 0)"));
         QListWidgetItem* item = new QListWidgetItem(text);
         item->setData(Qt::UserRole, i);
         QColor color = (c.hp > 0) ? QColor(Qt::green) : QColor(Qt::red);
@@ -309,6 +311,7 @@ void GuildsDialog::on_visitButton_clicked()
         c.joinGuild(guildName);
         gsm->setGameValue("CurrentCharacterGuild", guildName);
         gsm->logGuildAction(QString("%1 visited/joined the %2.").arg(c.name, guildName));
+        refreshGuildList();
         updatePartyPanel();
         gsm->logGuildAction("Visited " + guildName + ". Requirements met.");
         QMessageBox::information(this, "Welcome",

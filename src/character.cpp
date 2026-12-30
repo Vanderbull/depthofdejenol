@@ -943,19 +943,31 @@ int Character::guildLevel(const QString& guildName) const {
 void Character::joinGuild(const QString& guildName) {
     const GuildDef* def = GuildCatalog::instance().byName(guildName);
     for (auto& m : guildMemberships)
-        if (m.guildName.compare(guildName, Qt::CaseInsensitive) == 0) return;
+        if (m.guildName.compare(guildName, Qt::CaseInsensitive) == 0) {
+            // Idempotent join: never downgrade an existing member. A saved
+            // level >1 in the map is authoritative; otherwise ensure level 1.
+            const int mapLevel = guildLevels.value(guildName, 0);
+            m.level = mapLevel > 1 ? mapLevel : qMax(1, m.level);
+            m.pinned = true;
+            for (auto& other : guildMemberships) other.pinned = false;
+            guildLevels[guildName] = qMax(mapLevel, m.level);
+            guildExperience[guildName] = guildExperience.value(guildName, 0);
+            return;
+        }
     GuildMembership m;
     m.guildName = guildName;
     m.guildId = def ? def->id : -1;
-    m.level = 1;
+    // Preserve a saved level (e.g. legacy map data) instead of resetting to 1.
+    const int mapLevel = guildLevels.value(guildName, 0);
+    m.level = qMax(1, mapLevel > 1 ? mapLevel : 1);
     m.xp = 0;
     m.pinned = true;
     // The new guild becomes the character's current/primary guild.
     for (auto& other : guildMemberships) other.pinned = false;
     guildMemberships.append(m);
     // Keep legacy maps in sync for save compatibility.
-    guildLevels[guildName] = 1;
-    guildExperience[guildName] = 0;
+    guildLevels[guildName] = qMax(mapLevel, m.level);
+    guildExperience[guildName] = guildExperience.value(guildName, 0);
 }
 
 int Character::incrementGuildLevel(const QString& guildName) {
