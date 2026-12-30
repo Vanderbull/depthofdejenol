@@ -282,7 +282,7 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
     m_guildPopup->setWordWrap(true);
     m_guildPopup->setAttribute(Qt::WA_TransparentForMouseEvents);
     m_guildPopup->setAttribute(Qt::WA_ShowWithoutActivating);
-    m_guildPopup->setStyleSheet("background: #202020; color: #f0f0f0; border: 1px solid #666; padding: 6px;");
+    m_guildPopup->setStyleSheet("background: #202020; color: #d0d0d0; border: 1px solid #666; padding: 6px;");
     m_guildPopup->hide();
     connect(guildsListWidget, &QListWidget::itemEntered, this, [this](QListWidgetItem* item) {
         if (!item || !m_guildPopup) return;

@@ -41,6 +41,32 @@ void saveMusicVolume(float volume)
     QSettings settings("src/game_settings.ini", QSettings::IniFormat);
     settings.setValue("Audio/MusicVolume", qBound(0.0f, volume, 1.0f));
 }
+
+// The audio tab sliders are plain QSliders; give them a white track/handle so
+// they read clearly on the dialog background. Scoped to the two volume sliders.
+void styleAudioSliderWhite(QSlider* slider)
+{
+    if (!slider) return;
+    slider->setStyleSheet(
+        "QSlider::groove:horizontal {"
+        "  background: #ffffff;"
+        "  border: 1px solid #555555;"
+        "  height: 8px;"
+        "  border-radius: 4px;"
+        "}"
+        "QSlider::sub-page:horizontal {"
+        "  background: #ffffff;"
+        "  border-radius: 4px;"
+        "}"
+        "QSlider::handle:horizontal {"
+        "  background: #ffffff;"
+        "  border: 1px solid #555555;"
+        "  width: 16px;"
+        "  height: 16px;"
+        "  margin: -4px 0;"
+        "  border-radius: 8px;"
+        "}");
+}
 } // namespace
 
 // Live keybinding editor: lists every registry action grouped by category with
@@ -336,6 +362,7 @@ void OptionsDialog::setupUi()
     audioLayout->addWidget(new QLabel("Music Vol."));
     musicVolSlider = new QSlider(Qt::Horizontal);
     musicVolSlider->setRange(0, 100);
+    styleAudioSliderWhite(musicVolSlider);
 
     QSettings settings("src/game_settings.ini", QSettings::IniFormat);
     const float currentMusicVol = audioManager::instance()->getMusicVolume();
@@ -369,6 +396,7 @@ void OptionsDialog::setupUi()
     audioLayout->addWidget(new QLabel("Sfx Vol."));
     sfxVolSlider = new QSlider(Qt::Horizontal);
     sfxVolSlider->setRange(0, 100);
+    styleAudioSliderWhite(sfxVolSlider);
     sfxVolSlider->setValue(static_cast<int>(audioManager::instance()->getSfxVolume() * 100.0f));
 
     connect(sfxVolSlider, &QSlider::valueChanged, this, [](int value) {
