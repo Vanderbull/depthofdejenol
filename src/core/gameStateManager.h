@@ -353,12 +353,12 @@ public:
     bool loadCharacterFromFile(const QString& characterName);
     bool saveCharacterToFile(int partyIndex);
     // Remove every dead member from the active roster, stashing each body in the
-    // morgue (data/characters) first so it can be fetched/raised later.
+    // morgue (data/saves) first so it can be fetched/raised later.
     void removeDeadFromParty();
-    // Revive data/characters/<name>.json and APPEND it to the party (preserving
+    // Revive data/saves/<name>.json and APPEND it to the party (preserving
     // living members) — used by the morgue raise. Does not clear the party.
     bool resurrectCharacterToParty(const QString& name);
-    // Move an existing character (data/characters/<name>.json) into the current
+    // Move an existing character (data/saves/<name>.json) into the current
     // party, removing it from any other save's party first. False if it is
     // already in the current party or cannot be read.
     bool addExistingCharacterToParty(const QString& name);

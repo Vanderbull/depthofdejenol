@@ -43,7 +43,7 @@
 GameMenu::GameMenu(QWidget *parent)
     : QWidget(parent)
     , m_settings("MyCompany", "MyApp")
-    , m_subfolderName(m_settings.value("Paths/SubfolderName", "data/characters").toString())
+    , m_subfolderName(m_settings.value("Paths/SubfolderName", "data/saves").toString())
 {
     // 1. Core Engine Initialization
     gameStateManager::instance()->loadFontSprite("resources/images/font_spritesheet_transparent.png");
@@ -552,7 +552,7 @@ void GameMenu::saveGame() {
 }
 
 void GameMenu::onCharacterCreated(const QString &characterName) {
-    // CreateCharacterDialog already saved the character to data/characters/
+    // CreateCharacterDialog already saved the character to data/saves/
     // and added it to the party. New game => the current save is the autosave.
     // Reset it so a later tavern recruit (move) strips the character from the
     // correct saves instead of a stale one.

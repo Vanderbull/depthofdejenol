@@ -972,11 +972,11 @@ bool gameStateManager::saveCharacterToFile(int partyIndex)
     }
 
     QDir dir;
-    if (!dir.exists("data/characters/")) {
-        dir.mkpath("data/characters/");
+    if (!dir.exists("data/saves/")) {
+        dir.mkpath("data/saves/");
     }
 
-    QString filename = QString("data/characters/%1.json").arg(characterName);
+    QString filename = QString("data/saves/char_%1.json").arg(characterName);
     QFile file(filename);
     if (!file.open(QIODevice::WriteOnly)) return false;
 
@@ -1007,7 +1007,7 @@ void gameStateManager::removeDeadFromParty()
 
 bool gameStateManager::resurrectCharacterToParty(const QString& name)
 {
-    QString path = "data/characters/" + name + ".json";
+    QString path = "data/saves/char_" + name + ".json";
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) return false;
     QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
@@ -1046,7 +1046,7 @@ bool gameStateManager::resurrectCharacterToParty(const QString& name)
 bool gameStateManager::addExistingCharacterToParty(const QString& name)
 {
     // Load the character from its file.
-    const QString charPath = "data/characters/" + name + ".json";
+    const QString charPath = "data/saves/char_" + name + ".json";
     QFile cf(charPath);
     if (!cf.open(QIODevice::ReadOnly)) return false;
     QJsonDocument cdoc = QJsonDocument::fromJson(cf.readAll());

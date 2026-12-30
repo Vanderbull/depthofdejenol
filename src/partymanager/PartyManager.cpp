@@ -126,7 +126,8 @@ void PartyManager::applyLevelUpGains(Character& c) {
     if (SpellBook::instance().isLoaded()) {
         for (auto it = c.guildLevels.constBegin(); it != c.guildLevels.constEnd(); ++it) {
             const QString& guildName = it.key();
-            int guildLvl = it.value();
+            const int guildLvl = it.value();
+            if (guildLvl <= 0) continue; // unvisited/unjoined: no spell progress
             QList<SpellDef> newSpells = SpellBook::instance().newlyLearned(c, guildName, guildLvl);
             for (const SpellDef& s : newSpells) {
                 qDebug() << c.name << "learned" << s.name << "from" << guildName;

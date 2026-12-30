@@ -53,11 +53,7 @@ GuildsDialog::GuildsDialog(QWidget *parent)
     // --- Right Side Widgets ---
     guildsLabel = new QLabel("<b><font color='red'>Guilds</font></b>");
     guildsListWidget = new QListWidget();
-    QStringList guilds = GameConstants::GUILD_NAMES;
-    //QStringList guilds = gameStateManager::guildNames();
-    for (const QString& guild : guilds) {
-        guildsListWidget->addItem(guild);
-    }
+    refreshGuildList();
     readGuildLogButton = new QPushButton("Read Guild Log");
     visitButton = new QPushButton("Visit");
     exitButton = new QPushButton("Exit");
@@ -120,27 +116,41 @@ void GuildsDialog::setupConnections()
  */
 void GuildsDialog::setInitialGuildSelection()
 {
+    refreshGuildList();
     QString currentGuildName = gameStateManager::instance()->getGameValue("CurrentCharacterGuild").toString();
-    // Only proceed if a guild name is stored
-    if (currentGuildName.isEmpty()) {
-        return;
-    }
+    if (currentGuildName.isEmpty()) return;
     for (int i = 0; i < guildsListWidget->count(); ++i) {
         QListWidgetItem *item = guildsListWidget->item(i);
         QString itemText = item->text();
-        // 1. Remove the mark if it exists (on all items) before checking
-        if (itemText.startsWith("* ")) {
-            itemText.remove(0, 2); // Remove "* "
-        }
-        // 2. Check for exact match against the stored name
+        if (itemText.startsWith("* ")) itemText.remove(0, 2);
+        int levelMark = itemText.indexOf(" (Lv ");
+        if (levelMark >= 0) itemText.truncate(levelMark);
         if (itemText == currentGuildName) {
-            // Found a match: ensure it is marked and selected
-            item->setText("* " + itemText); // Add the mark
             guildsListWidget->setCurrentItem(item);
-        } else {
-            // No match: ensure it is unmarked (set the cleaned text back)
-            item->setText(itemText);
+            break;
         }
+    }
+}
+
+void GuildsDialog::refreshGuildList()
+{
+    if (!guildsListWidget) return;
+    gameStateManager* gsm = gameStateManager::instance();
+    if (!gsm) return;
+    const int idx = qBound(0, gsm->getCurrentCharacterIndex(), gsm->getPartyMembers().size() - 1);
+    Character& c = gsm->getPartyMember(idx);
+    QString current = c.primaryGuildName();
+    // The game's current guild is authoritative for the active member.
+    const QString activeGuild = gsm->getGameValue("CurrentCharacterGuild").toString();
+    if (!activeGuild.isEmpty() && c.guildLevel(activeGuild) > 0) current = activeGuild;
+
+    guildsListWidget->clear();
+    for (const QString& guild : GameConstants::GUILD_NAMES) {
+        const int lvl = c.guildLevel(guild);
+        QString text = guild;
+        text += QString(" (Lv %1)").arg(lvl);
+        if (guild == current) text = "* " + text;
+        guildsListWidget->addItem(text);
     }
 }
 // --- Implementation of Slots ---
@@ -150,6 +160,7 @@ void GuildsDialog::on_partyStatusList_itemClicked(QListWidgetItem* item)
     const int idx = item->data(Qt::UserRole).toInt();
     if (idx < 0) return;
     gameStateManager::instance()->setCurrentCharacterIndex(idx);
+    refreshGuildList();
     updatePartyPanel();
 }
 
@@ -170,7 +181,12 @@ void GuildsDialog::updatePartyPanel()
         if (c.hp > 0) hpText = QString("%1/%2").arg(c.hp).arg(c.maxHp);
         else hpText = "DEAD";
         const QString levelText = (c.level > 0) ? QString("Lv %1").arg(c.level) : "Lv 1";
-        const QString guildName = c.primaryGuildName();
+        const QString guildName = (i == active)
+            ? [gsm, &c] {
+                QString g = gsm->getGameValue("CurrentCharacterGuild").toString();
+                return (!g.isEmpty() && c.guildLevel(g) > 0) ? g : c.primaryGuildName();
+              }()
+            : c.primaryGuildName();
         QString text = QString("%1%2 — %3 — %4 — Guild: %5")
                            .arg(isActive ? QStringLiteral("▶ ") : QString())
                            .arg(c.name)
@@ -229,6 +245,8 @@ void GuildsDialog::on_visitButton_clicked()
     }
     QString guildName = selectedItem->text();
     if (guildName.startsWith("* ")) guildName.remove(0, 2);
+    const int levelMark = guildName.indexOf(" (Lv ");
+    if (levelMark >= 0) guildName.truncate(levelMark);
 
     // The active/selected party member is the one whose guild changes.
     const int memberIdx = gsm->getCurrentCharacterIndex();
@@ -314,10 +332,10 @@ void GuildsDialog::on_guildsListWidget_itemSelectionChanged()
     QListWidgetItem *item = guildsListWidget->currentItem();
     if (!item) return;
     QString guildName = item->text();
-    // Clean selection marker if present
-    if (guildName.startsWith("* ")) {
-        guildName.remove(0, 2);
-    }
+    // Clean selection marker and level suffix if present
+    if (guildName.startsWith("* ")) guildName.remove(0, 2);
+    const int levelMark = guildName.indexOf(" (Lv ");
+    if (levelMark >= 0) guildName.truncate(levelMark);
     // 1. Update the Welcome Label
     welcomeLabel->setText(QString("<b><font color='blue' size='4'>Welcome to the %1's guild!</font></b>").arg(guildName));
     // 2. Fetch the Master from gameStateManager

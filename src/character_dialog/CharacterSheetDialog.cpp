@@ -193,7 +193,7 @@ void CharacterSheetDialog::refreshSheet() {
     // Identity
     m_nameLabel->setText(c.name);
     m_raceLabel->setText(tr("Race: %1").arg(c.race));
-    m_classLabel->setText(tr("Class: %1").arg(c.guildLevels.isEmpty() ? tr("None") : c.guildLevels.keys().first()));
+    m_classLabel->setText(tr("Class: %1").arg(c.primaryGuildName().isEmpty() ? tr("None") : c.primaryGuildName()));
     m_levelLabel->setText(tr("Level: %1").arg(c.level));
     m_xpLabel->setText(tr("Experience: %1").arg(c.experience));
     m_hpLabel->setText(tr("HP: %1 / %2").arg(c.hp).arg(c.maxHp));

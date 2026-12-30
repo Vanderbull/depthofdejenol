@@ -51,8 +51,8 @@ void MorgueDialog::setupUi()
 
 QList<DeadCharacterInfo> MorgueDialog::fetchDeadCharacterData() const
 {
-    QDir dir("data/characters");
-    QStringList allFiles = dir.entryList({"*.json"}, QDir::Files);
+    QDir dir("data/saves");
+    QStringList allFiles = dir.entryList({"char_*.json"}, QDir::Files);
     QList<DeadCharacterInfo> deadList;
 
     for (const QString &fileName : allFiles) {
@@ -76,7 +76,7 @@ QList<DeadCharacterInfo> MorgueDialog::fetchDeadCharacterData() const
 
 bool MorgueDialog::moveBodyToCityInFile(const QString &fileName)
 {
-    QString filePath = "data/characters/" + fileName;
+    QString filePath = "data/saves/" + fileName;
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) return false;
 
@@ -170,7 +170,7 @@ void MorgueDialog::onActionClicked()
     }
     else if (action == tr("Raise Character")) {
         // Raise a body that has already been fetched to the city.
-        QString filePath = "data/characters/" + selected;
+        QString filePath = "data/saves/" + selected;
         QFile file(filePath);
         if (!file.open(QIODevice::ReadOnly)) {
             QMessageBox::critical(this, tr("Error"), tr("Could not read %1.").arg(selected));

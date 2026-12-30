@@ -114,11 +114,9 @@ void AssemblePartyDialog::refreshLists()
 
 void AssemblePartyDialog::loadAvailableCharacters()
 {
-    QDir dir("data/characters/");
+    QDir dir("data/saves/");
     if (!dir.exists()) return;
-
-    QStringList filters;
-    filters << "*.json";
+    const QStringList filters = {"char_*.json"};
     QFileInfoList files = dir.entryInfoList(filters, QDir::Files, QDir::Name);
 
     for (const QFileInfo &fi : files) {

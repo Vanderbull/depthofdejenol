@@ -26,6 +26,7 @@ private slots:
     // Slots for Left Side Buttons
     void on_partyStatusList_itemClicked(QListWidgetItem* item);
     void updatePartyPanel();
+    void refreshGuildList();
 
     // Slots for Right Side Buttons
     void on_expInfoButton_clicked();

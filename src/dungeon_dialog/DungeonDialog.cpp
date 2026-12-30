@@ -405,7 +405,7 @@ void DungeonDialog::updatePartyMemberHealth(int row, int damage)
             DeathRecovery::killCharacter(c, gsm->getGameValue("DungeonLevel").toInt(),
                                          gsm->getGameValue("DungeonX").toInt(),
                                          gsm->getGameValue("DungeonY").toInt());
-            // Stash the body in the morgue (data/characters, isAlive=false) so it
+            // Stash the body in the morgue (data/saves, isAlive=false) so it
             // can be fetched/raised later; the roster is pruned at safe points.
             gsm->saveCharacterToFile(row);
             JournalDialog::addEntry(QStringLiteral("Combat"),
@@ -1772,10 +1772,10 @@ void DungeonDialog::on_mapButton_clicked()
 QSet<QPair<int, int>> DungeonDialog::deadBodyPositionsOnFloor(int level) const
 {
     QSet<QPair<int, int>> bodies;
-    const QString dir = "data/characters";
+    const QString dir = "data/saves";
     QDir dirObj(dir);
     if (!dirObj.exists()) return bodies;
-    const auto files = dirObj.entryList(QStringList{"*.json"}, QDir::Files);
+    const auto files = dirObj.entryList(QStringList{"char_*.json"}, QDir::Files);
     for (const auto& fn : files) {
         QFile f(dir + "/" + fn);
         if (!f.open(QIODevice::ReadOnly)) continue;
@@ -2858,6 +2858,7 @@ void DungeonDialog::handleVictory()
         Character& member = gsm->getPartyMember(i);
         if (member.hp <= 0) continue;  // HP is truth: award XP to living members
         for (auto it = member.guildLevels.constBegin(); it != member.guildLevels.constEnd(); ++it) {
+            if (it.value() <= 0) continue; // only award XP to visited/joined guilds
             member.addGuildExperience(it.key(), xp);
         }
     }

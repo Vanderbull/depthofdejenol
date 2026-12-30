@@ -78,7 +78,7 @@ void LoadPartyDialog::loadPartyList()
     m_selectedPath.clear();
 
     // List saved game states from data/saves/ only.
-    // Individual character files in data/characters/ are not game states —
+    // Individual character files in data/saves/ are not game states —
     // they are managed by Assemble Party / Create Character.
     QStringList filters;
     filters << "*.json";

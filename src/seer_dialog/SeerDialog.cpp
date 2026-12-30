@@ -46,11 +46,11 @@ void SeerDialog::refreshGoldLabel()
 // All three use the search field (targeted) and replace the old random/hardcoded
 // behaviour.
 
-// Character: scan data/characters/*.json for a matching Name.
+// Character: scan data/saves/*.json for a matching Name.
 QString SeerDialog::divineCharacter(const QString& term) const
 {
-    QDir charDir("data/characters/");
-    const auto files = charDir.entryList(QStringList() << "*.json", QDir::Files);
+    QDir charDir("data/saves/");
+    const auto files = charDir.entryList(QStringList() << "char_*.json", QDir::Files);
     for (int pass = 0; pass < 2; ++pass) {
         for (const auto& fn : files) {
             QFile file(charDir.absoluteFilePath(fn));

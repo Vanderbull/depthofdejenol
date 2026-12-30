@@ -694,13 +694,14 @@ void theCity::startOfflineMode() {
     }
 
     // 2. SCAN FOR OTHER SAVED CHARACTERS
-    QDir charDir("data/characters/");
+    QDir charDir("data/saves/");
     if (charDir.exists()) {
-        QStringList saveFiles = charDir.entryList({"*.json"}, QDir::Files);
+        QStringList saveFiles = charDir.entryList({"char_*.json"}, QDir::Files);
         QString currentHero = gameStateManager::instance()->getGameValue("CurrentCharacterName").toString();
 
         for (const QString& fileName : saveFiles) {
             QString charName = fileName.left(fileName.lastIndexOf('.'));
+            if (charName.startsWith("char_")) charName.remove(0, 5);
 
             // Skip the character we are currently playing
             if (charName == currentHero) continue;

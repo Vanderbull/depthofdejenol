@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.12 — Party Guilds + Visit Per-Member + Legacy Guild Fallback
+**Latest:** v7.27.13 — Guild Levels/XP Normalization + Character Path Unification
+
+## v7.27.13 — Guild Levels/XP Normalization + Character Path Unification (2026-12-30)
+
+Guild saves now include every guild in `GuildLevels`/`GuildExperience` (0 for unvisited/unjoined); beta is Nomad 8 / 0 elsewhere. Code fixes: guild level prefers grown map levels, class label uses primary guild, spell/XP award skips 0-level guilds, party list shows every guild level (including 0), and character profiles were unified under `data/saves/char_<name>.json` with all paths/filters updated (removed `data/characters` and `data/saves/characters`).
+
+### Verified
+- Clean debug build green.
+- Runtime/UI/legibility: player playtest (guild dialog, party, save/load paths).
 
 ## v7.27.12 — Party Guilds + Visit Per-Member + Legacy Guild Fallback (2026-12-30)
 

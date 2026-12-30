@@ -470,10 +470,10 @@ void CreateCharacterDialog::onSaveCharacterClicked()
 
     // Save under the path the game reads characters from. The working directory
     // is where the game was launched, so this is always relative to it.
-    QDir dir("data/characters/");
+    QDir dir("data/saves/");
     if (!dir.exists()) dir.mkpath(".");
 
-    QString filename = dir.filePath(characterName + ".json");
+    QString filename = dir.filePath("char_" + characterName + ".json");
     QFile file(filename);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         QMessageBox::critical(this, "Save Error",

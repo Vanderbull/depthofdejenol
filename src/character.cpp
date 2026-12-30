@@ -132,17 +132,16 @@ QVariantMap Character::toMap() const {
     map["DungeonY"]     = dungeonY;
     map["row"]          = row;
 
-    // Serialize guild levels.
+    // Serialize guild levels: include every known guild; unjoined are 0.
     QVariantMap guildMap;
-    for (auto it = guildLevels.constBegin(); it != guildLevels.constEnd(); ++it) {
-        guildMap[it.key()] = it.value();
-    }
+    for (const QString& guild : GameConstants::GUILD_NAMES)
+        guildMap[guild] = guildLevel(guild);
     map["GuildLevels"] = guildMap;
 
+    // Serialize guild experience: include every known guild; unjoined are 0.
     QVariantMap guildXpMap;
-    for (auto it = guildExperience.constBegin(); it != guildExperience.constEnd(); ++it) {
-        guildXpMap[it.key()] = QVariant::fromValue(it.value());
-    }
+    for (const QString& guild : GameConstants::GUILD_NAMES)
+        guildXpMap[guild] = QVariant::fromValue(guildExperience.value(guild, 0));
     map["GuildExperience"] = guildXpMap;
     // 6.2f: serialize guild quest acceptance/completion.
     QVariantMap acceptedQuestsMap;
@@ -256,17 +255,21 @@ void Character::loadFromMap(const QVariantMap &map) {
 
     row          = map.value("row", 0).toInt();
 
-    // Load guild levels.
+    // Load guild levels; normalize every known guild (unjoined = 0).
     guildLevels.clear();
+    for (const QString& guild : GameConstants::GUILD_NAMES) guildLevels[guild] = 0;
     QVariantMap guildMap = map.value("GuildLevels").toMap();
     for (auto it = guildMap.constBegin(); it != guildMap.constEnd(); ++it) {
-        guildLevels[it.key()] = it.value().toInt();
+        if (GameConstants::GUILD_NAMES.contains(it.key(), Qt::CaseInsensitive))
+            guildLevels[it.key()] = it.value().toInt();
     }
 
     guildExperience.clear();
+    for (const QString& guild : GameConstants::GUILD_NAMES) guildExperience[guild] = 0;
     QVariantMap guildXpMap = map.value("GuildExperience").toMap();
     for (auto it = guildXpMap.constBegin(); it != guildXpMap.constEnd(); ++it) {
-        guildExperience[it.key()] = it.value().toLongLong();
+        if (GameConstants::GUILD_NAMES.contains(it.key(), Qt::CaseInsensitive))
+            guildExperience[it.key()] = it.value().toLongLong();
     }
     // 6.2f: load guild quest acceptance/completion.
     guildAcceptedQuests.clear();
@@ -927,9 +930,14 @@ void Character::addExperience(int amount) {
 // --- Guild progression ---
 
 int Character::guildLevel(const QString& guildName) const {
+    // The serialized map is authoritative when it has a grown level (>1), so an
+    // older membership entry (e.g. level 1 from before the migration) cannot
+    // override it.
+    const int mapLevel = guildLevels.value(guildName, 0);
+    if (mapLevel > 1) return mapLevel;
     for (const auto& m : guildMemberships)
         if (m.guildName.compare(guildName, Qt::CaseInsensitive) == 0) return m.level;
-    return 0;
+    return mapLevel;
 }
 
 void Character::joinGuild(const QString& guildName) {

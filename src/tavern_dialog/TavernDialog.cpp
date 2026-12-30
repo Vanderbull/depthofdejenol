@@ -244,21 +244,21 @@ void TavernDialog::onRecruitClicked()
     // another party (another save), addExistingCharacterToParty removes them from
     // that save first, so they end up only in the current party.
     QStringList available;
-    QDir dir("data/characters/");
-    if (dir.exists()) {
-        for (const QString& f : dir.entryList({"*.json"}, QDir::Files)) {
-            QFile file(dir.filePath(f));
-            if (!file.open(QIODevice::ReadOnly)) continue;
-            QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
-            file.close();
-            if (!doc.isObject()) continue;
-            QString name = doc.toVariant().toMap().value("Name").toString();
-            if (name.isEmpty()) continue;
-            bool inParty = false;
-            for (const Character& m : gsm->getPartyMembers())
-                if (m.name == name) { inParty = true; break; }
-            if (!inParty) available.append(name);
-        }
+    QDir dir("data/saves/");
+    if (!dir.exists()) return;
+    const QStringList filters = {"char_*.json"};
+    for (const QString& f : dir.entryList(filters, QDir::Files)) {
+        QFile file(dir.filePath(f));
+        if (!file.open(QIODevice::ReadOnly)) continue;
+        QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+        file.close();
+        if (!doc.isObject()) continue;
+        QString name = doc.toVariant().toMap().value("Name").toString();
+        if (name.isEmpty()) continue;
+        bool inParty = false;
+        for (const Character& m : gsm->getPartyMembers())
+            if (m.name == name) { inParty = true; break; }
+        if (!inParty) available.append(name);
     }
     if (available.isEmpty()) {
         QMessageBox::information(this, tr("Recruit"), tr("No available characters to add."));
