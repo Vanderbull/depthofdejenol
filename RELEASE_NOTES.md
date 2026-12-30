@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.10 — Remove Library + Encyclopedia Buttons
+**Latest:** v7.27.11 — Guild Stats Box Black Background
+
+## v7.27.11 — Guild Stats Box Black Background (2026-12-30)
+
+The Guilds dialog stats box now uses a black background with white text.
+
+### Verified
+- Clean debug build green.
+- Runtime/UI/legibility: player playtest (guild stats box).
 
 ## v7.27.10 — Remove Library + Encyclopedia Buttons (2026-12-30)
 

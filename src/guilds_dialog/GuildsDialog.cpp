@@ -24,7 +24,7 @@ GuildsDialog::GuildsDialog(QWidget *parent)
     guildMasterLineEdit->setReadOnly(true); // Make it read-only like in the image
     statsRequiredLabel = new QLabel("<b><font color='red'>Stats Required</font></b>");
     statsLabel = new QLabel("Str Int Wis Con Cha Dex\n6  14  13  11  5   8");
-    statsLabel->setStyleSheet("border: 1px solid black; padding: 5px; background-color: lightgray;"); // Simulating the box
+    statsLabel->setStyleSheet("border: 1px solid black; padding: 5px; background-color: black; color: white;"); // Simulating the box
     statsLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     tooLowLabel = new QLabel("<font color='red'>Your natural stats are too low to join!</font>");
     tooLowLabel->setStyleSheet("font-style: italic;"); // Italicize as in the image
