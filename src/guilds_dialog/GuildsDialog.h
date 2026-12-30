@@ -24,8 +24,8 @@ public:
     ~GuildsDialog();
 private slots:
     // Slots for Left Side Buttons
-    void on_makeLevelButton_clicked();
-    void on_reAcquaintButton_clicked();
+    void on_partyStatusList_itemClicked(QListWidgetItem* item);
+    void updatePartyPanel();
 
     // Slots for Right Side Buttons
     void on_expInfoButton_clicked();
@@ -47,18 +47,15 @@ private:
     QLabel *statsRequiredLabel;
     QLabel *statsLabel;
     QLabel *tooLowLabel;
-    QPushButton *makeLevelButton;
-    QPushButton *reAcquaintButton;
+    QLabel *partyLabel;
+    QListWidget *partyStatusList;
     // Widgets for the right side
     QLabel *guildsLabel;
     QListWidget *guildsListWidget;
-    QPushButton *expInfoButton;
     QPushButton *readGuildLogButton;
     QPushButton *visitButton;
     QPushButton *exitButton;
     // 6.2f: rank/benefits + quests widgets.
-    QLabel *rankLabel;
-    QLabel *benefitsLabel;
     QListWidget *questsListWidget;
     QPushButton *acceptQuestButton;
     QPushButton *completeQuestButton;

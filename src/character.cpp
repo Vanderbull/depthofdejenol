@@ -941,6 +941,9 @@ void Character::joinGuild(const QString& guildName) {
     m.guildId = def ? def->id : -1;
     m.level = 1;
     m.xp = 0;
+    m.pinned = true;
+    // The new guild becomes the character's current/primary guild.
+    for (auto& other : guildMemberships) other.pinned = false;
     guildMemberships.append(m);
     // Keep legacy maps in sync for save compatibility.
     guildLevels[guildName] = 1;
@@ -982,6 +985,26 @@ bool Character::completeGuildQuest(const QString& guildName, const QString& ques
 
 QString Character::guildRankName(const QString& guildName) const {
     return ::guildRankName(guildName, guildLevel(guildName));
+}
+
+QString Character::primaryGuildName() const {
+    // Legacy saves store guild levels in the map, not the membership vector.
+    if (guildMemberships.isEmpty()) {
+        const auto it = guildLevels.constBegin();
+        if (it != guildLevels.constEnd()) {
+            // Non-const access through a mutable view is handled by the caller's
+            // sync; see ensureGuildMemberships(). This fallback is only for
+            // read-only queries, so return the first known guild name.
+            for (auto it2 = guildLevels.constBegin(); it2 != guildLevels.constEnd(); ++it2) {
+                if (it2.value() > 0) return it2.key();
+            }
+        }
+    }
+    for (const auto& m : guildMemberships)
+        if (m.pinned) return m.guildName;
+    // Fallback: first membership (old saves may not have pinned).
+    if (!guildMemberships.isEmpty()) return guildMemberships.first().guildName;
+    return QString();
 }
 
 int Character::totalGuildLevels() const {

@@ -365,6 +365,7 @@ struct Character {
     bool acceptGuildQuest(const QString& guildName, const QString& questId);
     bool completeGuildQuest(const QString& guildName, const QString& questId);
     QString guildRankName(const QString& guildName) const;
+    QString primaryGuildName() const;
 };
 
 // --- Party ---

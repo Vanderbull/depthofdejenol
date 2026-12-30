@@ -1,3 +1,4 @@
+#include <QListWidget>
 #include "GuildsDialog.h"
 #include "core/CityDialogSize.h"
 #include "src/core/GoldSinks.h"
@@ -28,13 +29,12 @@ GuildsDialog::GuildsDialog(QWidget *parent)
     statsLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     tooLowLabel = new QLabel("<font color='red'>Your natural stats are too low to join!</font>");
     tooLowLabel->setStyleSheet("font-style: italic;"); // Italicize as in the image
-    makeLevelButton = new QPushButton("Make Level");
-    reAcquaintButton = new QPushButton("ReAcquaint");
-
+    partyLabel = new QLabel("<b><font color='red'>Party</font></b>", this);
+    partyStatusList = new QListWidget(this);
+    partyStatusList->setMaximumHeight(120);
+    partyStatusList->setToolTip("Click a party member to switch the active character.");
     // Layout for left side buttons
     QVBoxLayout *leftButtonLayout = new QVBoxLayout();
-    leftButtonLayout->addWidget(makeLevelButton);
-    leftButtonLayout->addWidget(reAcquaintButton);
     // Layout for the left side
     QVBoxLayout *leftLayout = new QVBoxLayout();
     leftLayout->addWidget(welcomeLabel);
@@ -45,14 +45,9 @@ GuildsDialog::GuildsDialog(QWidget *parent)
     leftLayout->addWidget(statsRequiredLabel);
     leftLayout->addWidget(statsLabel);
     leftLayout->addWidget(tooLowLabel);
+    leftLayout->addWidget(partyLabel);
+    leftLayout->addWidget(partyStatusList);
     // 6.2f: rank + benefits display for the selected guild/level.
-    rankLabel = new QLabel("Select a guild to see your rank.", this);
-    rankLabel->setWordWrap(true);
-    benefitsLabel = new QLabel("Benefits appear at each guild level.", this);
-    benefitsLabel->setWordWrap(true);
-    benefitsLabel->setStyleSheet("background-color: lightgray; border: 1px solid black; padding: 5px;");
-    leftLayout->addWidget(rankLabel);
-    leftLayout->addWidget(benefitsLabel);
     leftLayout->addStretch(1); // Push content upwards
     leftLayout->addLayout(leftButtonLayout);
     // --- Right Side Widgets ---
@@ -63,13 +58,11 @@ GuildsDialog::GuildsDialog(QWidget *parent)
     for (const QString& guild : guilds) {
         guildsListWidget->addItem(guild);
     }
-    expInfoButton = new QPushButton("Exp. Info");
     readGuildLogButton = new QPushButton("Read Guild Log");
     visitButton = new QPushButton("Visit");
     exitButton = new QPushButton("Exit");
     // Layout for right side buttons
     QVBoxLayout *rightButtonLayout = new QVBoxLayout();
-    rightButtonLayout->addWidget(expInfoButton);
     rightButtonLayout->addWidget(readGuildLogButton);
     rightButtonLayout->addSpacing(20); // Spacing between the first two and last two buttons
     rightButtonLayout->addWidget(visitButton);
@@ -103,18 +96,15 @@ GuildsDialog::GuildsDialog(QWidget *parent)
     setupConnections();
     // --- Set Initial Guild Selection based on Game State ---
     setInitialGuildSelection();
+    updatePartyPanel();
     // ... after UI setup ...
-    reAcquaintButton->setEnabled(false);
     hasPassedVisitCheck = false;
 }
 
 void GuildsDialog::setupConnections()
 {
     // Left side button connections
-    connect(makeLevelButton, &QPushButton::clicked, this, &GuildsDialog::on_makeLevelButton_clicked);
-    connect(reAcquaintButton, &QPushButton::clicked, this, &GuildsDialog::on_reAcquaintButton_clicked);
     // Right side button connections
-    connect(expInfoButton, &QPushButton::clicked, this, &GuildsDialog::on_expInfoButton_clicked);
     connect(readGuildLogButton, &QPushButton::clicked, this, &GuildsDialog::on_readGuildLogButton_clicked);
     connect(visitButton, &QPushButton::clicked, this, &GuildsDialog::on_visitButton_clicked);
     connect(exitButton, &QPushButton::clicked, this, &GuildsDialog::on_exitButton_clicked);
@@ -123,6 +113,7 @@ void GuildsDialog::setupConnections()
     connect(acceptQuestButton, &QPushButton::clicked, this, &GuildsDialog::on_acceptQuestButton_clicked);
     connect(completeQuestButton, &QPushButton::clicked, this, &GuildsDialog::on_completeQuestButton_clicked);
     connect(questsListWidget, &QListWidget::itemSelectionChanged, this, &GuildsDialog::on_questsListWidget_itemSelectionChanged);
+    connect(partyStatusList, &QListWidget::itemClicked, this, &GuildsDialog::on_partyStatusList_itemClicked);
 }
 /**
  * @brief Retrieves the current character's guild from gameStateManager, marks it with a '*' and selects it.
@@ -153,123 +144,51 @@ void GuildsDialog::setInitialGuildSelection()
     }
 }
 // --- Implementation of Slots ---
-void GuildsDialog::on_makeLevelButton_clicked()
+void GuildsDialog::on_partyStatusList_itemClicked(QListWidgetItem* item)
 {
-    gameStateManager* gsm = gameStateManager::instance();
-
-    // Which guild is the player leveling in?
-    QListWidgetItem *selectedItem = guildsListWidget->currentItem();
-    if (!selectedItem) {
-        gsm->logGuildAction("Attempted to make a level, but no guild was selected.");
-        QMessageBox::warning(this, "Selection Required",
-            "Please select a guild from the list first.");
-        return;
-    }
-    QString guildName = selectedItem->text();
-    if (guildName.startsWith("* ")) guildName.remove(0, 2);
-
-    // The active character is index 0.
-    Character& c = gsm->getPartyMember(0);
-
-    // Alignment gate: evil barred from good guilds, good barred from evil guilds.
-    QString alignmentName = gsm->getGameValue("CurrentCharacterAlignment").toString();
-    auto alignment = AlignmentSystem::alignmentFromName(alignmentName);
-    if (!AlignmentSystem::canJoinGuild(alignment, guildName)) {
-        QStringList barred = AlignmentSystem::barredGuilds(alignment);
-        gsm->logGuildAction(QString("Denied entry to %1: alignment %2 is barred.")
-            .arg(guildName).arg(alignmentName));
-        QMessageBox::warning(this, "Barred by Alignment",
-            QString("Your %1 alignment bars you from the %2.\n\nBarred guilds: %3")
-                .arg(alignmentName, guildName, barred.join(", ")));
-        return;
-    }
-
-    // A character must be a member to level. Joining is free and starts at 1.
-    if (c.guildLevel(guildName) <= 0) {
-        c.joinGuild(guildName);
-        gsm->logGuildAction(QString("Joined the %1 at level 1.").arg(guildName));
-        QMessageBox::information(this, "Welcome!",
-            QString("You have joined the %1. You begin at guild level 1.").arg(guildName));
-        return;
-    }
-
-    // Leveling costs gold via GoldSinks. The cost scales with the guild level.
-    int currentLevel = c.guildLevel(guildName);
-    int cost = GoldSinks::guildLevelCost(guildName, currentLevel);
-    int partyGold = gsm->getGold();
-
-    if (partyGold < cost) {
-        gsm->logGuildAction(QString("Attempted to make a guild level in the %1, but lacked gold.")
-                            .arg(guildName));
-        QMessageBox::warning(this, "Cannot Level Up",
-            QString("You need %1 gold to advance in the %2 (you have %3).")
-                .arg(cost).arg(guildName).arg(partyGold));
-        return;
-    }
-
-    gsm->spendGold(cost);
-    int newLevel = c.incrementGuildLevel(guildName);
-
-    gsm->logGuildAction(QString("Advanced to level %1 in the %2 (cost %3 gold).")
-                        .arg(newLevel).arg(guildName).arg(cost));
-
-    // Announce any spells this guild level grants.
-    QString spellNote;
-    SpellBook& sb = SpellBook::instance();
-    if (!sb.isLoaded()) sb.load("data/spells.json");
-    QList<SpellDef> learned = sb.newlyLearned(c, guildName, newLevel);
-    if (!learned.isEmpty()) {
-        QStringList names;
-        for (const SpellDef& s : learned) names.append(s.name);
-        spellNote = QString("\n\nNew spells: %1").arg(names.join(", "));
-    }
-
-    QMessageBox::information(this, "Level Up!",
-        QString("Congratulations! You have advanced to level %1 in the %2.%3")
-            .arg(newLevel).arg(guildName).arg(spellNote));
+    if (!item) return;
+    const int idx = item->data(Qt::UserRole).toInt();
+    if (idx < 0) return;
+    gameStateManager::instance()->setCurrentCharacterIndex(idx);
+    updatePartyPanel();
 }
 
-void GuildsDialog::on_reAcquaintButton_clicked()
+void GuildsDialog::updatePartyPanel()
 {
-    QListWidgetItem *selectedItem = guildsListWidget->currentItem();
+    if (!partyStatusList) return;
+    partyStatusList->clear();
+
     gameStateManager* gsm = gameStateManager::instance();
-    // 1. Check if a guild is selected
-    if (!selectedItem) {
-        gsm->logGuildAction("Attempted to re-acquaint, but no guild was selected.");
-        QMessageBox::warning(this, "Selection Required", "Please select a guild from the list first to re-acquaint.");
-        return;
+    if (!gsm) return;
+    const auto& members = gsm->getPartyMembers();
+    const int active = gsm->getCurrentCharacterIndex();
+
+    for (int i = 0; i < members.size(); ++i) {
+        const Character& c = members[i];
+        const bool isActive = (i == active);
+        QString hpText;
+        if (c.hp > 0) hpText = QString("%1/%2").arg(c.hp).arg(c.maxHp);
+        else hpText = "DEAD";
+        const QString levelText = (c.level > 0) ? QString("Lv %1").arg(c.level) : "Lv 1";
+        const QString guildName = c.primaryGuildName();
+        QString text = QString("%1%2 — %3 — %4 — Guild: %5")
+                           .arg(isActive ? QStringLiteral("▶ ") : QString())
+                           .arg(c.name)
+                           .arg(levelText)
+                           .arg(hpText)
+                           .arg(guildName.isEmpty() ? QStringLiteral("None") : guildName);
+        QListWidgetItem* item = new QListWidgetItem(text);
+        item->setData(Qt::UserRole, i);
+        QColor color = (c.hp > 0) ? QColor(Qt::green) : QColor(Qt::red);
+        item->setForeground(color);
+        partyStatusList->addItem(item);
     }
-    // 2. Get the full item text and remove the visual mark (* )
-    QString newGuildName = selectedItem->text();
-    if (newGuildName.startsWith("* ")) {
-        newGuildName.remove(0, 2);
-    }
-    // 3. Update the Game State Manager
-    gsm->setGameValue("CurrentCharacterGuild", newGuildName);
-    gsm->logGuildAction(QString("Re-acquainted with the %1 guild.").arg(newGuildName));
-    // 4. Provide confirmation feedback
-    QMessageBox::information(this, "Acquaintance Made",
-        QString("You have successfully re-acquainted yourself with the %1 guild.").arg(newGuildName));
-    // 5. Refresh the list to move the visual mark
-    setInitialGuildSelection();
-    // 6. Reset the visit check state and gray out the button
-    // This ensures they must "Visit" again if they switch selections later.
-    hasPassedVisitCheck = false;
-    reAcquaintButton->setEnabled(false);
 }
+
 
 void GuildsDialog::on_expInfoButton_clicked()
 {
-    // 1. Get Game State Manager instance
-    gameStateManager* gsm = gameStateManager::instance();
-    // 2. Retrieve the current character experience (stored as qulonglong)
-    qulonglong currentExp = gsm->getGameValue("CurrentCharacterExperience").value<qulonglong>();
-    // 3. Retrieve the current level for display context
-    int currentLevel = gsm->getGameValue("CurrentCharacterLevel").toInt();
-    // 4. Format the information string
-    QString infoMessage = QString("Current Level: %1\nTotal Experience: %2").arg(currentLevel).arg(currentExp);
-    // 5. Display the information
-    QMessageBox::information(this, "Character Experience Info", infoMessage);
+    // Removed: exp info is no longer exposed in the guild dialog.
 }
 
 void GuildsDialog::on_readGuildLogButton_clicked()
@@ -310,6 +229,11 @@ void GuildsDialog::on_visitButton_clicked()
     }
     QString guildName = selectedItem->text();
     if (guildName.startsWith("* ")) guildName.remove(0, 2);
+
+    // The active/selected party member is the one whose guild changes.
+    const int memberIdx = gsm->getCurrentCharacterIndex();
+    Character& c = gsm->getPartyMember(memberIdx);
+    if (memberIdx < 0) return;
 
     // Alignment gate: evil barred from good guilds, good barred from evil guilds.
     QString alignmentName = gsm->getGameValue("CurrentCharacterAlignment").toString();
@@ -363,13 +287,17 @@ void GuildsDialog::on_visitButton_clicked()
     if (meetsReqs) {
         tooLowLabel->hide();
         hasPassedVisitCheck = true;
-        reAcquaintButton->setEnabled(true);
+        // Join/switch the selected party member's primary guild.
+        c.joinGuild(guildName);
+        gsm->setGameValue("CurrentCharacterGuild", guildName);
+        gsm->logGuildAction(QString("%1 visited/joined the %2.").arg(c.name, guildName));
+        updatePartyPanel();
         gsm->logGuildAction("Visited " + guildName + ". Requirements met.");
-        QMessageBox::information(this, "Welcome", "The Guildmaster welcomes you to the " + guildName + "!");
+        QMessageBox::information(this, "Welcome",
+            "The Guildmaster welcomes " + c.name + " to the " + guildName + "!");
     } else {
         tooLowLabel->show();
         hasPassedVisitCheck = false;
-        reAcquaintButton->setEnabled(false);
         gsm->logGuildAction("Visited " + guildName + " but failed stat requirements.");
         QMessageBox::warning(this, "Denied", "Your natural stats are too low to join the " + guildName + ".");
     }
@@ -427,7 +355,6 @@ void GuildsDialog::on_guildsListWidget_itemSelectionChanged()
     guildMasterLineEdit->setText(masterName);
     // RESET the visit check when selection changes
     hasPassedVisitCheck = false;
-    reAcquaintButton->setEnabled(false);
     // 6.2f: refresh rank/benefits + quests for the new selection.
     updateRankAndBenefits();
     updateQuestsList();
@@ -439,18 +366,7 @@ GuildsDialog::~GuildsDialog() {}
 
 void GuildsDialog::updateRankAndBenefits()
 {
-    QString guildName = guildsListWidget->currentItem() ? guildsListWidget->currentItem()->text() : QString();
-    if (guildName.startsWith("* ")) guildName.remove(0, 2);
-    if (guildName.isEmpty()) {
-        rankLabel->setText("Select a guild to see your rank.");
-        benefitsLabel->setText("Benefits appear at each guild level.");
-        return;
-    }
-    Character& c = gameStateManager::instance()->getPartyMember(0);
-    int lvl = c.guildLevel(guildName);
-    rankLabel->setText(QString("<b>%1</b> — guild level %2 (%3)")
-        .arg(guildName).arg(lvl).arg(c.guildRankName(guildName)));
-    benefitsLabel->setText(guildBenefitsText(guildName, lvl));
+    // Rank/benefits text removed; keep the slot for future use.
 }
 
 void GuildsDialog::updateQuestsList()

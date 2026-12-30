@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.11 — Guild Stats Box Black Background
+**Latest:** v7.27.12 — Party Guilds + Visit Per-Member + Legacy Guild Fallback
+
+## v7.27.12 — Party Guilds + Visit Per-Member + Legacy Guild Fallback (2026-12-30)
+
+Guild dialog: added a clickable Party list with each member's primary guild (click switches active character), removed Exp. Info, rank/benefits text, and ReAcquaint. Visit now joins/switches the selected party member's guild (pinned) and updates the party list. `primaryGuildName()` falls back to legacy `guildLevels` so old saves show a guild instead of None. Also removed Make Level.
+
+### Verified
+- Clean debug build green.
+- Runtime/UI/legibility: player playtest (party list, Visit).
 
 ## v7.27.11 — Guild Stats Box Black Background (2026-12-30)
 
