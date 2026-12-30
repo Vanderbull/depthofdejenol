@@ -316,7 +316,7 @@ CreateCharacterDialog::CreateCharacterDialog(const QVector<RaceStats>& raceData,
         const QRect localRect = guildsListWidget->visualItemRect(item);
         const QPoint globalTopLeft = guildsListWidget->mapToGlobal(localRect.topLeft());
         const QRect globalRect(globalTopLeft.x(), globalTopLeft.y(), localRect.width(), localRect.height());
-        m_guildPopup->move(globalRect.x() - 150, globalRect.y() + globalRect.height());
+        m_guildPopup->move(globalRect.x() - 225, globalRect.y() + globalRect.height());
         m_guildPopup->show();
         m_guildPopup->raise();
     });

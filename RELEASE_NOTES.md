@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.8 — Sheet Equipment Population + Beta Save Fix
+**Latest:** v7.27.9 — Guild Catalog + Membership Model + Popup Offset
+
+## v7.27.9 — Guild Catalog + Membership Model + Popup Offset (2026-12-30)
+
+Added `GuildCatalog` (loads MDATA1_guilds.csv once: grouped requirements/progression, 7 ability rates, 38 spell slots, preserved unknowns) and `GuildMembership` dynamic state on Character. Guild level/join/XP/level-up now use the catalog; legacy maps stay synced for save compatibility. Character Create guild popup moved to -225px.
+
+### Verified
+- Clean debug build green.
+- Runtime/UI/legibility: player playtest (create character popup; guild progression).
 
 ## v7.27.8 — Sheet Equipment Population + Beta Save Fix (2026-12-29)
 

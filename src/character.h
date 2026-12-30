@@ -152,9 +152,17 @@ struct Character {
     int dungeonY = 0;
     int row = 0;
 
-    // --- Guild progression ---
-    // Maps guild name -> guild level. A character can belong to several guilds;
-    // total power is the sum of all guild levels.
+    // --- Guild progression (static catalog + dynamic memberships) ---
+    struct GuildMembership {
+        QString guildName;
+        int guildId = -1;
+        int level = 0;
+        qint64 xp = 0;
+        int hpGained = 0;
+        bool pinned = false;
+    };
+    QVector<GuildMembership> guildMemberships;
+    // Legacy maps retained for save compatibility; synchronized with memberships.
     QMap<QString, int> guildLevels;
     QMap<QString, qint64> guildExperience;  // XP earned within each guild
     // 6.2f: guild quest tracking (accepted vs completed per guild).

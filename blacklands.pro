@@ -218,6 +218,8 @@ SOURCES += src/tutorial/Tutorial.cpp
 HEADERS += src/npc_dialog/NPCDialog.h
 SOURCES += src/npc_dialog/NPCDialog.cpp
 
+HEADERS += src/core/GuildCatalog.h
+SOURCES += src/core/GuildCatalog.cpp
 HEADERS += src/core/AchievementSystem.h
 SOURCES += src/core/AchievementSystem.cpp
 HEADERS += src/tavern_dialog/TavernDialog.h
@@ -378,7 +380,7 @@ lessThan(VERSION_INT, 0): VERSION_INT = 0
 # Bump MINOR for new features/mechanics. Bump PATCH for fixes/balance/polish.
 SEMVER_MAJOR = "7"
 SEMVER_MINOR = "27"
-SEMVER_PATCH = 8
+SEMVER_PATCH = 9
 SEMVER = \"$${SEMVER_MAJOR}.$${SEMVER_MINOR}.$${SEMVER_PATCH}\"
 
 # 3. Tell qmake to use the template

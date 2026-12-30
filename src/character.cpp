@@ -1,4 +1,6 @@
 #include "character.h"
+#include "GuildCatalog.h"
+#include <cmath>
 #include "src/items/ItemDatabase.h"
 #include "src/core/LevelTable.h"
 #include "src/race_data/RaceData.h"
@@ -925,23 +927,35 @@ void Character::addExperience(int amount) {
 // --- Guild progression ---
 
 int Character::guildLevel(const QString& guildName) const {
-    return guildLevels.value(guildName, 0);
+    for (const auto& m : guildMemberships)
+        if (m.guildName.compare(guildName, Qt::CaseInsensitive) == 0) return m.level;
+    return 0;
 }
 
 void Character::joinGuild(const QString& guildName) {
-    if (!guildLevels.contains(guildName)) {
-        guildLevels[guildName] = 1;
-        guildExperience[guildName] = 0;
-    }
+    const GuildDef* def = GuildCatalog::instance().byName(guildName);
+    for (auto& m : guildMemberships)
+        if (m.guildName.compare(guildName, Qt::CaseInsensitive) == 0) return;
+    GuildMembership m;
+    m.guildName = guildName;
+    m.guildId = def ? def->id : -1;
+    m.level = 1;
+    m.xp = 0;
+    guildMemberships.append(m);
+    // Keep legacy maps in sync for save compatibility.
+    guildLevels[guildName] = 1;
+    guildExperience[guildName] = 0;
 }
 
 int Character::incrementGuildLevel(const QString& guildName) {
-    if (!guildLevels.contains(guildName)) {
+    if (guildLevel(guildName) <= 0) {
         joinGuild(guildName);
-        return guildLevels.value(guildName, 1);
+        return 1;
     }
-    guildLevels[guildName] += 1;
-    return guildLevels[guildName];
+    for (auto& m : guildMemberships)
+        if (m.guildName.compare(guildName, Qt::CaseInsensitive) == 0) { m.level += 1; break; }
+    guildLevels[guildName] = guildLevel(guildName);
+    return guildLevel(guildName);
 }
 
 bool Character::acceptGuildQuest(const QString& guildName, const QString& questId) {
@@ -972,35 +986,41 @@ QString Character::guildRankName(const QString& guildName) const {
 
 int Character::totalGuildLevels() const {
     int total = 0;
-    for (auto it = guildLevels.constBegin(); it != guildLevels.constEnd(); ++it) {
-        total += it.value();
-    }
+    for (const auto& m : guildMemberships) total += m.level;
     return total;
 }
 
 qint64 Character::guildXpToNextLevel(const QString& guildName) const {
-    int lvl = guildLevel(guildName);
+    const GuildDef* def = GuildCatalog::instance().byName(guildName);
+    const int lvl = guildLevel(guildName);
     if (lvl <= 0) return 0;
-    // Guild levels use the same curve as character levels.
-    return static_cast<qint64>(LevelTable::instance().xpForLevel(lvl));
+    if (!def) return static_cast<qint64>(LevelTable::instance().xpForLevel(lvl));
+    if (lvl >= def->prog.maxLevel) return 0; // maxed
+    // Catalog progression: expFactor * level^levelMod (rounded).
+    const double cost = def->prog.expFactor * std::pow(static_cast<double>(lvl), def->prog.levelMod);
+    return static_cast<qint64>(std::ceil(cost));
 }
 
 bool Character::addGuildExperience(const QString& guildName, qint64 amount) {
     if (amount <= 0) return false;
-    if (!guildLevels.contains(guildName)) {
-        joinGuild(guildName);
-    }
+    if (guildLevel(guildName) <= 0) joinGuild(guildName);
 
-    guildExperience[guildName] += amount;
-
-    // Level up while the guild XP pool covers the next level's cost.
-    bool leveled = false;
-    while (guildExperience[guildName] >= guildXpToNextLevel(guildName)) {
-        guildExperience[guildName] -= guildXpToNextLevel(guildName);
-        guildLevels[guildName] += 1;
-        leveled = true;
-    }
-    return leveled;
+    for (auto& m : guildMemberships)
+        if (m.guildName.compare(guildName, Qt::CaseInsensitive) == 0) {
+            m.xp += amount;
+            const GuildDef* def = GuildCatalog::instance().byName(guildName);
+            while (m.level > 0 && (!def || m.level < def->prog.maxLevel)) {
+                const qint64 need = guildXpToNextLevel(guildName);
+                if (need <= 0 || m.xp < need) break;
+                m.xp -= need;
+                m.level += 1;
+                if (m.hpGained < 5) m.hpGained += 5;
+            }
+            guildLevels[guildName] = m.level;
+            guildExperience[guildName] = m.xp;
+            return true;
+        }
+    return false;
 }
 
 // --- Party Implementation ---
