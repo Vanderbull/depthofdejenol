@@ -7,23 +7,18 @@
 #include <QList>
 #include <QObject>
 
+#include "NPCCatalog.h"
+#include "NPCDialogModel.h"
+
 class QListWidget;
 class QListWidgetItem;
 class QTextEdit;
 class QLabel;
 class QPushButton;
 
-// An NPC with personality and dungeon hints.
-struct NPC {
-    QString name;
-    QString role;
-    QString personality;
-    QString greeting;
-    QStringList hints;      // dungeon hints
-    QString location;       // where in the city
-};
-
 // NPC dialog: talk to city NPCs for personality and dungeon hints.
+// The dialog addresses NPCs by stable ID through NPCDialogModel; the legacy
+// name-based helpers below remain for compatibility.
 class NPCDialog : public QDialog {
     Q_OBJECT
 
@@ -61,6 +56,7 @@ private:
     QPushButton *m_talkBtn = nullptr;
     QPushButton *m_hintBtn = nullptr;
     QPushButton *m_exitBtn = nullptr;
+    NPCDialogModel m_model;
 };
 
 #endif // NPCDIALOG_H

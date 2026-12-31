@@ -221,6 +221,9 @@ HEADERS += src/tutorial/Tutorial.h
 SOURCES += src/tutorial/Tutorial.cpp
 HEADERS += src/npc_dialog/NPCDialog.h
 SOURCES += src/npc_dialog/NPCDialog.cpp
+HEADERS += src/npc_dialog/NPCCatalog.h
+SOURCES += src/npc_dialog/NPCCatalog.cpp
+HEADERS += src/npc_dialog/NPCDialogModel.h
 
 HEADERS += src/core/GuildCatalog.h
 SOURCES += src/core/GuildCatalog.cpp
