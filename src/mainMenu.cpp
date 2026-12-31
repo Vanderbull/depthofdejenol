@@ -646,7 +646,7 @@ void GameMenu::positionContinueButton() {
     const int btnHeight = 50;
 
     // Example: centered horizontally, 62% down the window
-    const int x = (width() - btnWidth) / 4;
+    const int x = (width() - btnWidth) / 4 - 100;
     const int y = static_cast<int>(height() * 0.20);
 
     m_continueButton->setGeometry(x, y, btnWidth, btnHeight);
@@ -660,7 +660,7 @@ void GameMenu::positionQuitButton() {
     const int btnHeight = 50;
 
     // Example: centered horizontally, 62% down the window
-    const int x = (width() - btnWidth) / 4;
+    const int x = (width() - btnWidth) / 4 - 100;
     const int y = static_cast<int>(height() * 0.25);
 
     m_exitButton->setGeometry(x, y, btnWidth, btnHeight);
@@ -674,7 +674,7 @@ void GameMenu::positionAboutButton() {
     const int btnHeight = 50;
 
     // Example: centered horizontally, 62% down the window
-    const int x = (width() - btnWidth) / 4;
+    const int x = (width() - btnWidth) / 4 - 100;
     const int y = static_cast<int>(height() * 0.30);
 
     m_aboutButton->setGeometry(x, y, btnWidth, btnHeight);
@@ -688,7 +688,7 @@ void GameMenu::positionNewButton() {
     const int btnHeight = 50;
 
     // Example: centered horizontally, 62% down the window
-    const int x = (width() - btnWidth) / 4;
+    const int x = (width() - btnWidth) / 4 - 100;
     const int y = static_cast<int>(height() * 0.35);
 
     m_newButton->setGeometry(x, y, btnWidth, btnHeight);
@@ -702,7 +702,7 @@ void GameMenu::positionLoadButton() {
     const int btnHeight = 50;
 
     // Example: centered horizontally, 62% down the window
-    const int x = (width() - btnWidth) / 4;
+    const int x = (width() - btnWidth) / 4 - 100;
     const int y = static_cast<int>(height() * 0.40);
 
     m_loadButton->setGeometry(x, y, btnWidth, btnHeight);
@@ -716,7 +716,7 @@ void GameMenu::positionSaveButton() {
     const int btnHeight = 50;
 
     // Example: centered horizontally, 62% down the window
-    const int x = (width() - btnWidth) / 4;
+    const int x = (width() - btnWidth) / 4 - 100;
     const int y = static_cast<int>(height() * 0.45);
 
     m_saveButton->setGeometry(x, y, btnWidth, btnHeight);
@@ -730,7 +730,7 @@ void GameMenu::positionOptionsButton() {
     const int btnHeight = 50;
 
     // Example: centered horizontally, 62% down the window
-    const int x = (width() - btnWidth) / 4;
+    const int x = (width() - btnWidth) / 4 - 100;
     const int y = static_cast<int>(height() * 0.50);
 
     m_optionsButton->setGeometry(x, y, btnWidth, btnHeight);
@@ -744,7 +744,7 @@ void GameMenu::positionRecordsButton() {
     const int btnHeight = 50;
 
     // Example: centered horizontally, 62% down the window
-    const int x = (width() - btnWidth) / 4;
+    const int x = (width() - btnWidth) / 4 - 100;
     const int y = static_cast<int>(height() * 0.55);
 
     m_recordsButton->setGeometry(x, y, btnWidth, btnHeight);

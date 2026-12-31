@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.23 — Global Font Application (No QSS Overrides)
+**Latest:** v7.27.26 — Options Height + Menu Shift
+
+## v7.27.26 — Options Height + Menu Shift (2026-12-30)
+
+Options dialog fixed height 550→600 so the font/Default button isn't clipped; main-menu buttons shifted 100px left.
+
+### Verified
+- Clean debug build green.
+- Runtime/UI/legibility: player playtest (options dialog, main menu).
 
 ## v7.27.23 — Global Font Application (No QSS Overrides) (2026-12-30)
 

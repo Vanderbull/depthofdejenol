@@ -280,7 +280,7 @@ void OptionsDialog::onNoMusicToggled(bool checked)
 
 OptionsDialog::OptionsDialog(QWidget *parent) : QDialog(parent) {
     setWindowTitle("Options");
-    setFixedSize(850, 550);
+    setFixedSize(850, 600);
     // Set the default font values
     currentPropFont = QFont("Arial", 8);
     currentFixedFont = QFont("Courier New", 9); // Keeping your original Courier default
