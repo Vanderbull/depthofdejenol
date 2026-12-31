@@ -85,7 +85,6 @@ SOURCES += \
     src/dungeon_dialog/DungeonDialog.cpp \
     src/input/ActionRegistry.cpp \
     src/partyinfo_dialog/partyinfodialog.cpp \
-    src/bank_dialog/TradeDialog.cpp \
     src/game_resources.cpp \
     src/core/Art.cpp \
     src/engine/core/Rng.cpp \
@@ -279,7 +278,6 @@ HEADERS += \
     src/options_dialog/optionsdialog.h \
     src/dungeon_dialog/DungeonDialog.h \
     src/partyinfo_dialog/partyinfodialog.h \
-    src/bank_dialog/TradeDialog.h \
     src/about_dialog/AboutDialog.h \
     src/assemble_party_dialog/AssemblePartyDialog.h \
     src/loadingscreen/LoadingScreen.h \

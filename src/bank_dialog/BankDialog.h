@@ -34,7 +34,6 @@ private slots:
     void on_partyDepositButton_clicked();
     void on_partyPoolAndDepositButton_clicked();
     void on_exitButton_clicked();
-    void on_infoButton_clicked();
     void updateDepositValue(const QString &text);
     void updateWithdrawValue(const QString &text);
     void handleItemSelectionChanged();
@@ -63,7 +62,6 @@ private:
     QPushButton *partyDepositButton;
     QPushButton *partyPoolAndDepositButton;
     // Bottom buttons
-    QPushButton *infoButton;
     QPushButton *exitButton;
 
     void setupUi();
@@ -74,6 +72,7 @@ private:
     int getFreeSlots();
     void populatePlayerInventory();
     void populateBankInventory();
+    void persistInventory();
 };
 
 #endif // BANKDIALOG_H
