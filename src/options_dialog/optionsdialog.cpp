@@ -69,6 +69,41 @@ void styleAudioSliderWhite(QSlider* slider)
 }
 } // namespace
 
+// Modal key-capture dialog: guarantees the next key is delivered to the
+// capture target instead of being swallowed by the options dialog/scroll area.
+class KeyCaptureDialog : public QDialog
+{
+public:
+    explicit KeyCaptureDialog(QWidget* parent) : QDialog(parent)
+    {
+        setWindowTitle("Rebind Key");
+        setModal(true);
+        setFocusPolicy(Qt::StrongFocus);
+        auto* layout = new QVBoxLayout(this);
+        auto* label = new QLabel("Press the new key (Esc cancels).");
+        label->setWordWrap(true);
+        layout->addWidget(label);
+        setFocus();
+    }
+
+    void setCaptured(QKeySequence key) { m_key = key; }
+
+    QKeySequence capturedKey() const { return m_key; }
+
+protected:
+    void keyPressEvent(QKeyEvent* e) override
+    {
+        if (e->key() == Qt::Key_Escape) { reject(); return; }
+        const QKeySequence seq(e->key(), e->modifiers());
+        if (seq.isEmpty()) return;
+        m_key = seq;
+        accept();
+    }
+
+private:
+    QKeySequence m_key;
+};
+
 // Live keybinding editor: lists every registry action grouped by category with
 // its current binding. Click a key to rebind (capture the next key, with
 // swap/override/cancel conflict handling); saves to game_settings.ini [Controls/]
@@ -77,18 +112,6 @@ class KeybindingsEditor : public QWidget
 {
 public:
     explicit KeybindingsEditor(QWidget* parent = nullptr) : QWidget(parent) { build(); }
-
-protected:
-    bool eventFilter(QObject* obj, QEvent* e) override
-    {
-        if (m_capturing && e->type() == QEvent::KeyPress) {
-            auto* ke = static_cast<QKeyEvent*>(e);
-            if (ke->key() == Qt::Key_Escape) { cancelCapture(); return true; }
-            commitCapture(m_capturingId, ke);
-            return true;
-        }
-        return QWidget::eventFilter(obj, e);
-    }
 
 private:
     input::ActionRegistry& reg() { return input::ActionRegistry::instance(); }
@@ -157,28 +180,31 @@ private:
 
     void startCapture(const QString& id)
     {
-        m_capturingId = id;
-        m_capturing = true;
-        if (auto* btn = m_keyButtons.value(id)) btn->setText("Press a key...");
-        qApp->installEventFilter(this);
-        setStatus("Press the new key (Esc cancels).");
+        auto* btn = m_keyButtons.value(id);
+        if (!btn) return;
+        btn->setText("Press a key...");
+        btn->setEnabled(false);
+
+        KeyCaptureDialog dlg(this);
+        if (dlg.exec() != QDialog::Accepted) {
+            btn->setText(input::ActionRegistry::keyDisplayName(reg().currentKey(id)));
+            btn->setEnabled(true);
+            setStatus("Rebind cancelled.");
+            return;
+        }
+        const QKeySequence key = dlg.capturedKey();
+        QKeyEvent ke(QEvent::KeyPress, key[0].key(), key[0].keyboardModifiers());
+        commitCapture(id, &ke);
     }
 
     void cancelCapture()
     {
-        m_capturing = false;
-        m_capturingId.clear();
-        qApp->removeEventFilter(this);
         rebuildRows();
         setStatus("Rebind cancelled.");
     }
 
     void commitCapture(const QString& id, QKeyEvent* ke)
     {
-        m_capturing = false;
-        m_capturingId.clear();
-        qApp->removeEventFilter(this);
-
         input::ActionRegistry& r = reg();
         const input::ActionDef* d = r.actionById(id);
         if (!d) { rebuildRows(); return; }
@@ -208,7 +234,6 @@ private:
                         .arg(r.keyDisplayName(newKey), otherLabels.join("\n")));
         auto* swapB = box.addButton("Swap with first", QMessageBox::AcceptRole);
         auto* overrideB = box.addButton("Override (unbind those)", QMessageBox::DestructiveRole);
-        auto* cancelB = box.addButton("Cancel", QMessageBox::RejectRole);
         box.exec();
         if (box.clickedButton() == swapB) {
             const QString other = conflicts.first();
@@ -233,8 +258,6 @@ private:
     QVBoxLayout* m_rowsLayout = nullptr;
     QLabel* m_status = nullptr;
     QHash<QString, QPushButton*> m_keyButtons;
-    QString m_capturingId;
-    bool m_capturing = false;
 };
 
 void OptionsDialog::onNoMusicToggled(bool checked)

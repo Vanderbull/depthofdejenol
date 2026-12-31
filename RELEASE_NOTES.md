@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.14 — Preserve Guild Levels on Join + Party Guild Level
+**Latest:** v7.27.15 — Fixed Keybinding Capture
+
+## v7.27.15 — Fixed Keybinding Capture (2026-12-30)
+
+Replaced the unreliable global event-filter key capture with a modal `KeyCaptureDialog` that accepts the next key and runs the existing swap/override/cancel logic; removed the obsolete capture state. Rebinding now works and persists via the registry.
+
+### Verified
+- Clean debug build green.
+- Runtime/UI/legibility: player playtest (options keybindings tab).
 
 ## v7.27.14 — Preserve Guild Levels on Join + Party Guild Level (2026-12-30)
 
