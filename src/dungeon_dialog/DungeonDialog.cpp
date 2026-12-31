@@ -651,75 +651,51 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
 void DungeonDialog::spawnWanderingMonster()
 {
     if (m_isInCombat) return;
+    ensureMonsterEcsLoaded();
     QRandomGenerator rng(QRandomGenerator::global()->generate());
     if (rng.bounded(100) >= 30) return; // ~30% per trigger
 
-    const QPair<int, int> playerPos = getCurrentPosition();
+    const QPair<int, int> playerPair = getCurrentPosition();
+    const QPoint playerPos(playerPair.first, playerPair.second);
     // Gather free floor tiles within 2 of the player (never a lair/wall/etc.).
-    QList<QPair<int, int>> candidates;
+    QList<QPoint> candidates;
     for (int dx = -2; dx <= 2; ++dx) {
         for (int dy = -2; dy <= 2; ++dy) {
             if (dx == 0 && dy == 0) continue;
-            QPair<int, int> p(playerPos.first + dx, playerPos.second + dy);
-            if (p.first < 0 || p.first >= MAP_SIZE || p.second < 0 || p.second >= MAP_SIZE) continue;
-            if (m_obstaclePositions.contains(p)) continue;
-            if (m_waterPositions.contains(p) || m_pitPositions.contains(p)) continue;
-            if (p == m_stairsUpPosition || p == m_stairsDownPosition) continue;
-            if (m_treasurePositions.contains(p)) continue;
-            if (m_floorMonsters.contains(p)) continue;
+            const QPoint p(playerPos.x() + dx, playerPos.y() + dy);
+            if (p.x() < 0 || p.x() >= MAP_SIZE || p.y() < 0 || p.y() >= MAP_SIZE) continue;
+            if (m_obstaclePositions.contains({p.x(), p.y()})) continue;
+            if (m_waterPositions.contains({p.x(), p.y()}) || m_pitPositions.contains({p.x(), p.y()})) continue;
+            if ((p.x() == m_stairsUpPosition.first && p.y() == m_stairsUpPosition.second)
+                || (p.x() == m_stairsDownPosition.first && p.y() == m_stairsDownPosition.second))
+                continue;
+            if (m_treasurePositions.contains({p.x(), p.y()})) continue;
+            if (monsterEcs().positionTaken(p)) continue;
             candidates.append(p);
         }
     }
     if (candidates.isEmpty()) return;
-    const QPair<int, int> spawnPos = candidates.at(rng.bounded(candidates.size()));
 
     // Pick a wandering monster (weighted by the floor's depth band).
     gameStateManager* gsm = gameStateManager::instance();
     const int level = qMax(1, gsm->getGameValue("DungeonLevel").toInt());
     const QList<QVariantMap>& monsterTable = gsm->getMonsterData();
     QStringList thematic = getThematicMonsters(level);
-    QString monsterName = thematic.isEmpty() ? "Orc"
-        : EncounterBuilder::pickWeightedMonster(thematic, monsterTable, level, rng);
-    if (monsterName.isEmpty()) monsterName = "Orc";
+    if (thematic.isEmpty()) thematic = {"Orc"};
+    const QList<QString> weightedPool =
+        EncounterBuilder::weightedExpansion(thematic, monsterTable, level);
 
-    // TEMPORARY: single monster per wandering spawn (no pack roll).
-    const int total = 1;
-    static const QPair<int, int> ringOffsets[] = {
-        {1, 0}, {-1, 0}, {0, 1}, {0, -1},
-        {1, 1}, {-1, -1}, {1, -1}, {-1, 1}
-    };
-    int spawned = 0;
-    QSet<QPair<int, int>> placed;
-    auto validRingTile = [&](QPair<int, int> p) -> bool {
-        if (p.first < 0 || p.first >= MAP_SIZE || p.second < 0 || p.second >= MAP_SIZE) return false;
-        if (m_obstaclePositions.contains(p)) return false;            // wall/rock
-        if (m_waterPositions.contains(p) || m_pitPositions.contains(p)) return false;
-        if (p == m_stairsUpPosition || p == m_stairsDownPosition) return false;
-        if (m_treasurePositions.contains(p)) return false;
-        if (m_floorMonsters.contains(p)) return false;
-        return !placed.contains(p);
-    };
-    for (int i = 0; i < total; ++i) {
-        const QPair<int, int> p(spawnPos.first + ringOffsets[i].first,
-                                spawnPos.second + ringOffsets[i].second);
-        if (!validRingTile(p)) continue;
-        placed.insert(p);
-        m_floorMonsters.spawn(p, monsterName);
-        ++spawned;
-    }
-    if (spawned == 0 && !candidates.isEmpty()) {
-        // Ring fully blocked (e.g., alcove): fall back to one valid tile near the player.
-        const QPair<int, int> p = candidates.first();
-        if (validRingTile(p)) {
-            m_floorMonsters.spawn(p, monsterName);
-            ++spawned;
-        }
-    }
-    if (spawned > 0)
-        logMessage(spawned == 1
-            ? QString("<font color='yellow'>%1 stirs nearby!</font>").arg(monsterName)
-            : QString("<font color='yellow'>Wandering monsters stir nearby: %1 x%2!</font>")
-                  .arg(monsterName).arg(spawned));
+    FloorSpawnRules rules;
+    rules.weightedPool = weightedPool;
+    rules.wanderingCandidates = candidates;
+    rules.wanderingChancePercent = 100; // chance already rolled above
+
+    if (!monsterEcs().spawnWandering(rules, rng))
+        return;
+
+    const auto monsters = monsterEcs().aliveMonsters();
+    const QString name = monsters.isEmpty() ? QString() : monsters.last().templateName;
+    logMessage(QString("<font color='yellow'>%1 stirs nearby!</font>").arg(name));
     syncFloorMonstersToMaps();
 }
 
@@ -849,14 +825,55 @@ QVector<QPair<int, int>> astarPath(QPair<int, int> start, QPair<int, int> goal,
 }
 } // namespace
 
-void DungeonDialog::rebuildFloorMonsters()
+void DungeonDialog::rebuildEcsFromMaps()
 {
+    // Legacy/migration path: the persisted map is the input; the ECS becomes
+    // authoritative and projections are rebuilt from it.
+    monsterEcs().clear();
+    monsterEcs().migrateFromMap(m_monsterPositions);
+    syncEcsToFloorMonsters();
+}
+
+void DungeonDialog::syncEcsToFloorMonsters()
+{
+    m_monsterPositions.clear();
+    for (const MonsterState& monster : monsterEcs().aliveMonsters())
+        m_monsterPositions.insert({monster.position.x(), monster.position.y()},
+                                  monster.templateName);
     m_floorMonsters = FloorMonsters(m_monsterPositions);
 }
 
 void DungeonDialog::syncFloorMonstersToMaps()
 {
-    m_monsterPositions = m_floorMonsters.monsters();
+    // ECS is authority; keep the old projections in sync for persistence/UI.
+    syncEcsToFloorMonsters();
+}
+
+void DungeonDialog::ensureMonsterEcsLoaded()
+{
+    if (monsterEcs().monsterCount() == 0 && !m_monsterPositions.isEmpty())
+        rebuildEcsFromMaps();
+}
+
+void DungeonDialog::despawnCombatMonster()
+{
+    if (m_combatFloorEntityId != 0) {
+        monsterEcs().despawn(m_combatFloorEntityId);
+        m_combatFloorEntityId = 0;
+        syncFloorMonstersToMaps();
+        return;
+    }
+
+    // Fallback only if the combat-floor ID was lost; never remove a tile the ECS
+    // does not own.
+    gameStateManager* gsm = gameStateManager::instance();
+    const QPoint current(gsm->getGameValue("DungeonX").toInt(),
+                        gsm->getGameValue("DungeonY").toInt());
+    const MonsterEntityId id = monsterEcs().entityAt(current);
+    if (id != 0) {
+        monsterEcs().despawn(id);
+        syncFloorMonstersToMaps();
+    }
 }
 
 void DungeonDialog::rebuildFloorTraps()
@@ -891,78 +908,73 @@ void DungeonDialog::syncFloorDoorsToMaps()
 void DungeonDialog::moveMonsters()
 {
     gameStateManager* gsm = gameStateManager::instance();
-    int px = gsm->getGameValue("DungeonX").toInt();
-    int py = gsm->getGameValue("DungeonY").toInt();
-    QPair<int, int> playerPos = qMakePair(px, py);
+    const QPair<int, int> playerPosPair = {
+        gsm->getGameValue("DungeonX").toInt(),
+        gsm->getGameValue("DungeonY").toInt()
+    };
+    const QPoint playerPos(playerPosPair.first, playerPosPair.second);
+    ensureMonsterEcsLoaded();
 
-    const auto& monsters = m_floorMonsters.monsters();
-    QMap<QPair<int, int>, QString> newPositions;
-    for (auto it = monsters.begin(); it != monsters.end(); ++it) {
-        QPair<int, int> oldPos = it.key();
-        QString name = it.value();
+    for (const MonsterState& monster : monsterEcs().aliveMonsters()) {
+        const MonsterEntityId id = monster.id;
+        const QPair<int, int> oldPos{monster.position.x(), monster.position.y()};
 
         // Chase AI: A* path to the player (navigates around walls) within range.
-        int dist = distanceBetween(oldPos, playerPos);
+        int dist = distanceBetween(oldPos, playerPosPair);
         bool moved = false;
         if (dist <= 8) {
             const QVector<QPair<int, int>> path =
-                astarPath(oldPos, playerPos, m_obstaclePositions, MAP_MIN, MAP_MAX);
+                astarPath(oldPos, playerPosPair, m_obstaclePositions, MAP_MIN, MAP_MAX);
             if (path.size() >= 2) {
-                const QPair<int, int> next = path.at(1); // path[0] == oldPos; step to take
-                if (next != playerPos && !m_floorMonsters.contains(next)
-                    && !newPositions.contains(next) && !m_obstaclePositions.contains(next)) {
-                    newPositions.insert(next, name);
-                    moved = true;
+                const QPair<int, int> nextPair = path.at(1); // path[0] == oldPos; step to take
+                const QPoint next(nextPair.first, nextPair.second);
+                if (next != playerPos && !monsterEcs().positionTaken(next)
+                    && !m_obstaclePositions.contains(nextPair)) {
+                    moved = monsterEcs().move(id, next);
                 }
             }
         }
-        if (!moved && dist <= 6 && hasLineOfSight(oldPos, playerPos)) {
+        if (!moved && dist <= 6 && hasLineOfSight(oldPos, playerPosPair)) {
             // Greedy fallback: walkable neighbor closest to the player.
-            QVector<QPair<int, int>> neighbors = getWalkableNeighbors(oldPos);
+            const QVector<QPair<int, int>> neighbors = getWalkableNeighbors(oldPos);
             QPair<int, int> best = oldPos;
             int bestDist = dist;
             for (const QPair<int, int>& n : neighbors) {
-                if (n == playerPos) continue;
-                if (m_floorMonsters.contains(n)) continue;
-                if (newPositions.contains(n)) continue;
-                int d = distanceBetween(n, playerPos);
+                if (n == playerPosPair) continue;
+                if (monsterEcs().positionTaken(QPoint(n.first, n.second))) continue;
+                int d = distanceBetween(n, playerPosPair);
                 if (d < bestDist) {
                     bestDist = d;
                     best = n;
                 }
             }
-            if (best != oldPos) {
-                newPositions.insert(best, name);
-                moved = true;
-            }
+            if (best != oldPos)
+                moved = monsterEcs().move(id, QPoint(best.first, best.second));
         }
         if (!moved) {
             // Wander AI: 25% chance to shuffle one tile in a random direction.
             if (QRandomGenerator::global()->bounded(4) != 0) continue;
 
-            int dx = QRandomGenerator::global()->bounded(-1, 2);
-            int dy = QRandomGenerator::global()->bounded(-1, 2);
+            const int dx = QRandomGenerator::global()->bounded(-1, 2);
+            const int dy = QRandomGenerator::global()->bounded(-1, 2);
             if (dx == 0 && dy == 0) continue;
 
-            QPair<int, int> newPos = {oldPos.first + dx, oldPos.second + dy};
+            const QPair<int, int> newPair{oldPos.first + dx, oldPos.second + dy};
+            const QPoint newPos(newPair.first, newPair.second);
 
             // Bounds + wall check.
-            if (newPos.first < MAP_MIN || newPos.first > MAP_MAX ||
-                newPos.second < MAP_MIN || newPos.second > MAP_MAX) continue;
-            if (m_obstaclePositions.contains(newPos)) continue;
+            if (newPair.first < MAP_MIN || newPair.first > MAP_MAX ||
+                newPair.second < MAP_MIN || newPair.second > MAP_MAX) continue;
+            if (m_obstaclePositions.contains(newPair)) continue;
 
-            // Don't step onto the player or another monster (including ones already moved this tick).
-            if (newPos == playerPos) continue;
-            if (m_floorMonsters.contains(newPos)) continue;
-            if (newPositions.contains(newPos)) continue;
+            // Don't step onto the player or another monster.
+            if (newPair == playerPosPair) continue;
+            if (monsterEcs().positionTaken(newPos)) continue;
 
-            // Move is valid.
-            newPositions.insert(newPos, name);
+            moved = monsterEcs().move(id, newPos);
         }
     }
 
-    // Apply moves through the facade (removes the old tile by name, inserts the new one).
-    m_floorMonsters.applyMoves(newPositions);
     syncFloorMonstersToMaps();
 }
 
@@ -1023,6 +1035,8 @@ void DungeonDialog::generateSpecialTiles(int tileCount, QRandomGenerator& rng)
     m_chutePositions.clear();
     m_monsterPositions.clear();
     m_floorMonsters = FloorMonsters();
+    monsterEcs().clear();
+    m_combatFloorEntityId = 0;
     //m_treasurePositions.clear();
     m_trapPositions.clear();
     m_floorTraps.clearTrapsOnly();
@@ -1125,23 +1139,28 @@ int currentLevel = gsm->getGameValue("DungeonLevel").toInt();
     // returning can repopulate a lair (see the registry respawn).
     {
         const int lairCount = 3;
-        const QPair<int, int> playerPos = getCurrentPosition();
-        for (int i = 0; i < lairCount; ++i) {
-            QPair<int, int> lairPos = getValidRoomTile();
-            if (lairPos.first == -1 || m_floorMonsters.contains(lairPos)
-                || m_treasurePositions.contains(lairPos)
-                || lairPos == m_stairsUpPosition || lairPos == m_stairsDownPosition
-                || lairPos == playerPos) {
-                lairPos = getAnyFloorTile();
-            }
-            if (lairPos.first == -1) continue;
-            if (m_floorMonsters.contains(lairPos)) continue;
-            if (lairPos == m_stairsUpPosition || lairPos == m_stairsDownPosition) continue;
-            QString monsterName = thematicMonsters.isEmpty() ? "Orc"
-                : EncounterBuilder::pickWeightedMonster(thematicMonsters, monsterTable, currentLevel, rng);
-            if (monsterName.isEmpty()) monsterName = "Orc";
-            m_floorMonsters.spawn(lairPos, monsterName);
+        const QPair<int, int> playerPair = getCurrentPosition();
+        const QPoint playerPos(playerPair.first, playerPair.second);
+        QList<QPoint> lairCandidates;
+        for (const auto& roomTile : m_roomFloorTiles.values()) {
+            const QPoint p(roomTile.first, roomTile.second);
+            const bool stair = (p.x() == m_stairsUpPosition.first && p.y() == m_stairsUpPosition.second)
+                            || (p.x() == m_stairsDownPosition.first && p.y() == m_stairsDownPosition.second);
+            if (p == playerPos || stair)
+                continue;
+            if (m_treasurePositions.contains(roomTile))
+                continue;
+            lairCandidates.append(p);
         }
+
+        QStringList pool = thematicMonsters;
+        if (pool.isEmpty()) pool = {"Orc"};
+        FloorSpawnRules rules;
+        rules.weightedPool = EncounterBuilder::weightedExpansion(pool, monsterTable, currentLevel);
+        rules.lairTiles = lairCandidates;
+        rules.lairCount = lairCount;
+        rules.wanderingChancePercent = 0;
+        monsterEcs().spawnLairs(rules, rng);
     }
     syncFloorMonstersToMaps();
     if (currentLevel == 1) {
@@ -1569,6 +1588,7 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
 {
     m_breadcrumbPath.clear();
     m_visitedTiles.clear();
+    m_combatFloorEntityId = 0;
     // Clear treasures specifically at the start of level generation
     m_treasurePositions.clear();
     m_lockedChests.clear();
@@ -1594,7 +1614,7 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
     if (registry.hasLevel(level)) {
         const LevelSnapshot* snap = registry.level(level);
         m_monsterPositions = snap->monsterPositions;
-        rebuildFloorMonsters();
+        rebuildEcsFromMaps();
         m_treasurePositions = snap->treasurePositions;
         m_lootChests = snap->lootChests;
         m_droppedItems = snap->droppedItems;
@@ -1619,9 +1639,27 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
         const QList<QVariantMap>& table = gameStateManager::instance()->getMonsterData();
         const QStringList bandPool = EncounterBuilder::thematicMonstersForFloor(table, level);
         const QList<QString> weightedPool = EncounterBuilder::weightedExpansion(bandPool, table, level);
-        registry.respawnMonsters(level, 0.3, theme.monsterCount, respawnRng, weightedPool, m_obstaclePositions);
-        m_monsterPositions = registry.level(level)->monsterPositions;
-        rebuildFloorMonsters();
+        QList<QPoint> respawnTiles;
+        for (int y = 0; y < MAP_SIZE; ++y) {
+            for (int x = 0; x < MAP_SIZE; ++x) {
+                const QPoint p(x, y);
+                const bool stair = (p.x() == m_stairsUpPosition.first && p.y() == m_stairsUpPosition.second)
+                                || (p.x() == m_stairsDownPosition.first && p.y() == m_stairsDownPosition.second);
+                if (m_obstaclePositions.contains({x, y})
+                    || m_treasurePositions.contains({x, y})
+                    || stair)
+                    continue;
+                respawnTiles.append(p);
+            }
+        }
+        FloorSpawnRules respawnRules;
+        respawnRules.weightedPool = weightedPool;
+        respawnRules.originalMonsterCount = theme.monsterCount;
+        respawnRules.respawnFraction = 0.3;
+        respawnRules.respawnTiles = respawnTiles;
+        monsterEcs().respawn(respawnRules, respawnRng);
+        syncFloorMonstersToMaps();
+        registry.levelForEdit(level).monsterPositions = m_monsterPositions;
 
         QPair<int, int> landing = movingUp ? m_stairsDownPosition : m_stairsUpPosition;
         gsm->setDungeonLevel(level);
@@ -1663,10 +1701,12 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
         if (!roomTiles.isEmpty()) {
             QPair<int, int> bossPos = roomTiles.at(levelRng.bounded(roomTiles.size()));
             if (bossPos != m_stairsUpPosition && bossPos != m_stairsDownPosition) {
-                m_floorMonsters.spawn(bossPos, theme.bossName, /*replaceExisting*/true);
-                syncFloorMonstersToMaps();
-                logMessage(QString("<font color='red'>A dreadful presence stirs: %1!</font>")
-                           .arg(theme.bossName));
+                if (monsterEcs().spawnBoss(theme.bossName,
+                                           QPoint(bossPos.first, bossPos.second), true)) {
+                    syncFloorMonstersToMaps();
+                    logMessage(QString("<font color='red'>A dreadful presence stirs: %1!</font>")
+                               .arg(theme.bossName));
+                }
             }
         }
     }
@@ -1693,7 +1733,6 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
     snap.puzzleLeverChest = m_puzzleLeverChest;
     snap.solvedPuzzles = m_solvedPuzzles;
     rebuildFloorChests();
-    rebuildFloorMonsters();
     syncFloorMonstersToMaps();
     syncFloorTrapsToMaps();
     syncFloorDoorsToMaps();
@@ -1900,10 +1939,16 @@ void DungeonDialog::on_fightButton_clicked()
 
 bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
 {
-    if (!m_floorMonsters.contains(pos)) return false;
+    // Combat start reads the ECS directly; the floor table is only a projection.
+    ensureMonsterEcsLoaded();
+    const MonsterEntityId id = monsterEcs().entityAt(QPoint(pos.first, pos.second));
+    if (id == 0) return false;
+    const MonsterState* monster = monsterEcs().monster(id);
+    if (!monster || !monster->alive) return false;
+    m_combatFloorEntityId = id;
 
+    QString monsterName = monster->templateName;
     gameStateManager* gsm = gameStateManager::instance();
-    QString monsterName = m_floorMonsters.nameAt(pos);
     int level = gsm->getGameValue("DungeonLevel").toInt();
     bool isBoss;
     if (m_inAbyss) {
@@ -2138,11 +2183,9 @@ bool DungeonDialog::fleeCombat()
     logMessage(result);
 
     if (fled) {
-        // Remove the monster from the map so the player can step onto this
+        // Remove the combat's floor entity so the player can step onto this
         // tile again without combat restarting immediately.
-        QPair<int, int> pos = getCurrentPosition();
-        m_floorMonsters.remove(pos);
-        syncFloorMonstersToMaps();
+        despawnCombatMonster();
         renderWireframeView();
         drawMinimap();
 
@@ -2658,23 +2701,11 @@ QString DungeonDialog::resolveCombatTick(bool includePlayerAction) {
             logLine("Spawns", QString("%1 arrived/summoned (Floor %2)").arg(p.name).arg(floorLvl));
     }
 
-    // 4b. Deaths: log them and drop dead monsters from the map positions.
+    // 4b. Deaths: log them; the combat floor entity is removed once when the
+    // encounter is won/fled, not per dead participant (which used to wipe
+    // other same-name tiles).
     for (const QString& d : m_deathHandler->processDeaths())
         logLine("Kills", d + floorSuffix);
-    // Remove ONE map tile per dead monster. Erasing by name (every tile carrying
-    // a dead monster's name) used to wipe an entire pack off the map when a single
-    // member died — drop the tile for the monster that actually died instead.
-    bool removedPos = false;
-    for (int i = 0; i < m_combatState->participantCount(); ++i) {
-        const CombatParticipant& p = m_combatState->participant(i);
-        if (p.isPlayer || p.isCompanion || p.isAlive) continue;
-        if (m_floorMonsters.removeOneNamed(monsterTemplateName(p.name)))
-            removedPos = true;
-    }
-    if (removedPos) {
-        syncFloorMonstersToMaps();
-        renderWireframeView(); drawMinimap();
-    }
 
     // 5. Tick status effects (per tick instead of per round).
     for (const QString& s : m_combatActions->tickStatusEffects()) logLine("Magic", s);
@@ -2869,11 +2900,8 @@ void DungeonDialog::handleVictory()
             logMessage(QString("<font color='orange'>The chest is rigged with a %1 trap! Disarm it or cast Charm of Opening before opening.</font>").arg(trapType));
     }
 
-    // Remove monster from map
-    QPair<int, int> pos = { gsm->getGameValue("DungeonX").toInt(),
-                            gsm->getGameValue("DungeonY").toInt() };
-    m_floorMonsters.remove(pos);
-    syncFloorMonstersToMaps();
+    // Remove the combat's floor entity through the ECS.
+    despawnCombatMonster();
 
     // Boss defeated?
     if (m_combatIsBoss) {
@@ -2957,6 +2985,8 @@ void DungeonDialog::startAbyssRun()
     // Reset the member floor state so the Abyss generates cleanly.
     m_monsterPositions.clear();
     m_floorMonsters = FloorMonsters();
+    monsterEcs().clear();
+    m_combatFloorEntityId = 0;
     m_treasurePositions.clear();
     m_visitedTiles.clear();
     m_lockedChests.clear();
@@ -3009,9 +3039,24 @@ void DungeonDialog::syncAbyssState()
     }
 }
 
+bool DungeonDialog::hasLivingCombatMonster() const
+{
+    if (!m_combatState) return false;
+    for (int i = 0; i < m_combatState->participantCount(); ++i) {
+        const CombatParticipant& p = m_combatState->participant(i);
+        if (p.isPlayer || p.isCompanion || !p.isAlive) continue;
+        return true;
+    }
+    return false;
+}
+
 void DungeonDialog::handlePartyWipe()
 {
     stopCombatTick();
+    // A wiped party may still have monsters alive; keep the floor entity.
+    // If every combatant is dead, the floor is empty and must not retain a ghost.
+    if (m_inCombat && m_combatState && !hasLivingCombatMonster())
+        despawnCombatMonster();
     gameStateManager* gsm = gameStateManager::instance();
     const auto& party = gsm->getPartyMembers();
     const bool solo = party.size() <= 1;
@@ -3060,8 +3105,8 @@ void DungeonDialog::storeCurrentFloorSnapshot()
             || !m_lockedChests.isEmpty() || !m_chestKeys.isEmpty()))
         rebuildFloorChests();
     syncFloorChestsToMaps();
-    if (m_floorMonsters.count() == 0 && !m_monsterPositions.isEmpty())
-        rebuildFloorMonsters();
+    if (monsterEcs().monsterCount() == 0 && !m_monsterPositions.isEmpty())
+        rebuildEcsFromMaps();
     syncFloorMonstersToMaps();
     if (m_floorTraps.count() == 0 && !m_trapPositions.isEmpty())
         rebuildFloorTraps();
@@ -4715,14 +4760,6 @@ void DungeonDialog::applySpellCastResult(const QString& spellName, const SpellRe
                 QString dmgResult;
                 m_combatActions->applySpellDamageBySchool(targetIdx, spellName, result.damageDealt, dmgResult);
                 logMessage(QString("<font color='yellow'>%1</font>").arg(dmgResult));
-
-                if (!m_combatState->participant(targetIdx).isAlive) {
-                    QPair<int, int> pos = getCurrentPosition();
-                    m_floorMonsters.remove(pos);
-                    syncFloorMonstersToMaps();
-                    renderWireframeView();
-                    drawMinimap();
-                }
             }
         }
 

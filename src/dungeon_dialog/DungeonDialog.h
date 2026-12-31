@@ -33,6 +33,7 @@
 #include "src/core/DoorAndSearch.h"
 #include "FloorChests.h"
 #include "FloorMonsters.h"
+#include "src/ecs/MonsterSpawnEcs.h"
 #include "FloorTraps.h"
 #include "FloorDoors.h"
 #include "MiniMapDialog.h"
@@ -429,6 +430,7 @@ public:
     QSet<QPair<int, int>> m_openedChests;      // chests already opened
     FloorChests m_floorChests;                  // canonical chest/loot table; the maps above are projections
     FloorMonsters m_floorMonsters;               // canonical floor-monster table; the map above is a projection
+    MonsterEntityId m_combatFloorEntityId = 0;    // floor entity for the current combat tile
     QSet<QPair<int, int>> m_triggeredTraps;
     FloorTraps m_floorTraps;                      // canonical floor-trap table; the maps above are projections
     // v6.2.0 slice 6.2c: lever puzzles. Stepping on a lever requires a skill
@@ -471,8 +473,13 @@ public:
     void processTreasureOpening();
     void rebuildFloorChests();
     void syncFloorChestsToMaps();
-    void rebuildFloorMonsters();
     void syncFloorMonstersToMaps();
+    void rebuildEcsFromMaps();
+    void syncEcsToFloorMonsters();
+    MonsterSpawnEcs& monsterEcs() { return MonsterSpawnEcs::instance(); }
+    void ensureMonsterEcsLoaded();
+    void despawnCombatMonster();
+    bool hasLivingCombatMonster() const;
     void rebuildFloorTraps();
     void syncFloorTrapsToMaps();
     void rebuildFloorDoors();

@@ -1,6 +1,10 @@
 # ECS Architecture Review — Depths of Dejenol
 
 > Status: analysis only. No code has been changed, built, or run.
+>
+> Monster-spawn implementation slice: see `MONSTER_SPAWN_ECS.md` (additive ECS
+> core + probe; wired through `DungeonDialog` in v7.27.36, `FloorMonsters` kept
+> as a projection/migration input).
 
 ## 1. Verdict
 

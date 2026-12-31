@@ -67,6 +67,8 @@ QString ReleaseInfo::banner() {
 
 QList<QPair<QString, QString>> ReleaseInfo::versionHistory() {
     return {
+        {"7.27.35", "2026-12-31 — monster spawn ECS first slice: added additive MonsterSpawnEcs with stable IDs, position/template/origin/liveness components, wandering/lair/boss/respawn/move/despawn systems, versioned JSON, legacy map migration, and a deterministic headless probe."},
+        {"7.27.36", "2026-12-31 — wired DungeonDialog through MonsterSpawnEcs: ECS sole floor-monster authority, ECS-driven wandering/lair/boss/respawn/move/despawn, combat-floor entity removed once on victory/flee, FloorMonsters restored as projection; per-tile death removal removed to stop early pack wipes; party-wipe cleanup removes the floor entity only when no combat monster remains alive; combat start reads the ECS entity directly."},
         {"7.27.34", "2026-12-31 — richer adventure log + debug combat math: combat log names targets and shows HP; defend states damage halving; debug builds append effective attack/defense, hit chance/roll/fumble, base and damage rolls, crit/backstab multiplier, resistance, parry/defend, final damage and target HP; legacy d20 attack included."},
         {"7.27.33", "2026-12-31 — Quest close fix + dungeon movement buttons removed: QuestDialog now hides and returns focus to the owning city instead of rejecting/closing out of it; dungeon Movement group buttons (^ v < >, Rotate L/R, Back) removed while keyboard movement remains."},
         {"7.27.31", "2026-12-31 — ECS quests + combined city quest dialog: per-character quest ECS with save/load/migration, shared QuestDialog with Board default and Main Quest tab, city main button removed, and dialog close no longer re-enters the main menu."},

@@ -198,7 +198,9 @@ SOURCES += src/core/QuestChain.cpp
 HEADERS += src/core/QuestChainDriver.h
 SOURCES += src/core/QuestChainDriver.cpp
 HEADERS += src/ecs/QuestEcs.h
+HEADERS += src/ecs/MonsterSpawnEcs.h
 SOURCES += src/ecs/QuestEcs.cpp
+SOURCES += src/ecs/MonsterSpawnEcs.cpp
 HEADERS += src/core/Endgame.h
 SOURCES += src/core/Endgame.cpp
 HEADERS += src/core/MonsterBalance.h
@@ -384,7 +386,7 @@ lessThan(VERSION_INT, 0): VERSION_INT = 0
 # Bump MINOR for new features/mechanics. Bump PATCH for fixes/balance/polish.
 SEMVER_MAJOR = "7"
 SEMVER_MINOR = "27"
-SEMVER_PATCH = 34
+SEMVER_PATCH = 36
 SEMVER = \"$${SEMVER_MAJOR}.$${SEMVER_MINOR}.$${SEMVER_PATCH}\"
 
 # 3. Tell qmake to use the template

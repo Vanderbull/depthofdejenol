@@ -1,6 +1,36 @@
 # Release Notes
 
-**Latest:** v7.27.34 — Richer Adventure Log + Debug Combat Math
+**Latest:** v7.27.36 — Monster Spawn ECS Dialog Wiring
+
+## v7.27.36 — Monster Spawn ECS Dialog Wiring (2026-12-31)
+
+`MonsterSpawnEcs` is now the sole floor-monster authority. `DungeonDialog`
+spawns wandering mobs, lairs, and the boss through the ECS; moving, respawning
+on return, despawning on victory/flee, and combat-floor removal all route
+through it. `FloorMonsters`/`LevelSnapshot.monsterPositions` are rebuilt from
+the ECS as a projection for combat encounters, rendering, and save/load.
+Combat no longer removes a map tile per dead participant: the floor entity is
+removed once when the encounter is won/fled, so packs aren't wiped early.
+On party wipe, if no combat monster remains alive the floor entity is removed;
+if monsters remain, it is kept. Combat start reads the ECS entity directly; the
+floor table is not a gate for combat entry.
+
+### Verified
+- Clean debug build green.
+- `make check` PASS (all guards).
+- Monster spawn ECS probe PASS.
+- No GUI runtime playtest (headless wiring/build only).
+
+## v7.27.35 — Monster Spawn ECS First Slice (2026-12-31)
+
+Added additive `MonsterSpawnEcs`: stable entity IDs, position/template/variant/origin/liveness components, wandering/lair/boss/respawn/move/despawn systems, versioned JSON, legacy tile-to-name migration, and a deterministic headless probe. First slice, wired in v7.27.36: `MonsterSpawnEcs` is now the sole floor-monster
+authority; `FloorMonsters`/`LevelSnapshot.monsterPositions` are a projection
+for combat encounters, rendering, and save/load.
+
+### Verified
+- Clean debug build green.
+- `make check` PASS (all guards).
+- Monster spawn ECS probe PASS: deterministic replay, boss replace, stable-ID move, occupied rejection, despawn, 0% chance, respawn target/idempotence, save/load round-trip, legacy migration.
 
 ## v7.27.34 — Richer Adventure Log + Debug Combat Math (2026-12-31)
 
