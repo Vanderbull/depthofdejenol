@@ -93,7 +93,6 @@ QTextEdit#chatDisplay {
     color: #b0b0c0;
     border: 1px solid #2a2a3e;
     border-radius: 4px;
-    font-family: "Courier", monospace;
     font-size: 9pt;
 }
 

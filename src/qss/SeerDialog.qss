@@ -25,7 +25,6 @@ QLineEdit#searchField {
     border: 1px solid #444444;    /* [cite: 12] */
     color: white;                 /* [cite: 12] */
     padding: 5px;
-    font-family: "Consolas", "Monaco", monospace; /* [cite: 10] */
 }
 
 /* Buttons - Matches Navigation Style [cite: 7] */

@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.21 — Custom Fixed-Font Picker + Bundled Courier
+**Latest:** v7.27.23 — Global Font Application (No QSS Overrides)
+
+## v7.27.23 — Global Font Application (No QSS Overrides) (2026-12-30)
+
+`fontManager::setFixedFont` now applies the fixed font app-wide (all widgets), matching the proportional picker. Removed hard-coded QSS font families from the city chat and seer search fields so options fonts apply everywhere. QSS sizes remain for hierarchy.
+
+### Verified
+- Clean debug build green.
+- Runtime/UI/legibility: player playtest (options font pickers).
 
 ## v7.27.21 — Custom Fixed-Font Picker + Bundled Courier (2026-12-30)
 

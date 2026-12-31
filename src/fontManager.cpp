@@ -43,6 +43,15 @@ void fontManager::setProportionalFont(const QFont& font)
 void fontManager::setFixedFont(const QFont& font)
 {
     m_fixedFont = font;
+
+    // Apply to the entire application so the fixed-font picker changes all text
+    // (QSS must not hard-code a font-family or it will override this).
+    if (qApp) qApp->setFont(font);
+    for (QWidget *widget : QApplication::allWidgets()) {
+        widget->setFont(font);
+        widget->update();
+    }
+
     emit fontsChanged();
 }
 
