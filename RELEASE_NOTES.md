@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.33 — Quest Close Fix + Dungeon Movement Buttons Removed
+**Latest:** v7.27.34 — Richer Adventure Log + Debug Combat Math
+
+## v7.27.34 — Richer Adventure Log + Debug Combat Math (2026-12-31)
+
+Combat/adventure log entries now name targets and show HP on hits/misses; defend states that incoming damage is halved. Debug builds append a `[DEBUG]` calculation line covering effective attack/defense, hit chance, roll/fumble, base and damage rolls, crit/backstab multiplier, resistance, parry/defend, final damage, and target HP. The legacy d20 attack path gets the same detail.
+
+### Verified
+- Clean debug build green.
+- `make check` PASS (all guards).
 
 ## v7.27.33 — Quest Close Fix + Dungeon Movement Buttons Removed (2026-12-31)
 

@@ -113,41 +113,104 @@ int CombatActions::attackForRng(int attackerIdx, int targetIndex, QString& resul
             const double hitChance = qBound(0.05,
                 0.50 + (effectiveAttack(attacker) - effectiveDefense(t)) * kHitCoef + sizeHitMod(t.sizeClass),
                 0.95);
-            bool hit = hitResolved || (rng.bounded(10000) / 10000.0) < hitChance;
-            if (!hitResolved && rng.bounded(100) < 5) hit = false;  // small fumble (preserve feel)
+            int hitRoll = hitResolved ? 0 : rng.bounded(10000);
+            bool hit = hitResolved || (hitRoll / 10000.0) < hitChance;
+            int fumbleRoll = -1;
+            if (!hitResolved) fumbleRoll = rng.bounded(100);
+            if (fumbleRoll >= 0 && fumbleRoll < 5) hit = false;  // small fumble (preserve feel)
+#ifndef QT_NO_DEBUG
+            auto appendHitDebug = [&](const QString& extra, int baseDamage, int damageRoll, int critMult,
+                                      double physRes, bool parried, bool defending, int finalDmg,
+                                      int targetHp, int targetMaxHp) {
+                log += QStringLiteral("  [DEBUG] ") + attacker.name + " vs " + target.name +
+                       QStringLiteral(" — effAtk ") + QString::number(effectiveAttack(attacker), 'f', 1) +
+                       QStringLiteral(" (lvl ") + QString::number(attacker.level) +
+                       QStringLiteral(" + dex/3 ") + QString::number(attacker.dex / 3) +
+                       QStringLiteral(" + guild/10 ") + QString::number(attacker.guildCombat / 10.0, 'f', 1) +
+                       QStringLiteral(") vs effDef ") + QString::number(effectiveDefense(target), 'f', 1) +
+                       QStringLiteral(" (lvl ") + QString::number(target.level) +
+                       QStringLiteral("/2 + def/12 ") + QString::number(qBound(0, target.def / 12, 8)) +
+                       QStringLiteral("); hit chance ") + QString::number(hitChance * 100.0, 'f', 1) +
+                       QStringLiteral("; roll ") +
+                       (hitResolved ? QStringLiteral("pre-resolved")
+                                    : QString::number(hitRoll) + QStringLiteral("/10000")) +
+                       QStringLiteral(" -> ") + (hit ? QStringLiteral("hit") : QStringLiteral("miss")) +
+                       (fumbleRoll >= 0 && fumbleRoll < 5 ? QStringLiteral(" (fumble)") : QStringLiteral("")) +
+                       QStringLiteral("; base ") + QString::number(baseDamage) +
+                       QStringLiteral(" + ") + QString::number(damageRoll) +
+                       QStringLiteral(" = ") + QString::number(baseDamage + damageRoll) +
+                       QStringLiteral("; crit/backstab mult ") + QString::number(critMult) +
+                       QStringLiteral("; resist ") + QString::number(physRes * 100.0, 'f', 1) +
+                       QStringLiteral("; parry/defend ") +
+                       (parried ? QStringLiteral("parry")
+                                : (defending ? QStringLiteral("defend") : QStringLiteral("none"))) +
+                       QStringLiteral("; final ") + QString::number(finalDmg) +
+                       QStringLiteral("; ") + target.name + QStringLiteral(" HP ") +
+                       QString::number(targetHp) + QStringLiteral("/") + QString::number(targetMaxHp) +
+                       QStringLiteral("; ") + extra;
+            };
+#endif
             if (!hit) {
-                log += QString("%1 misses! ").arg(attacker.name);
+                log += QString("%1 misses %2! ").arg(attacker.name).arg(t.name);
                 SoundEffects::instance()->play(SoundEffects::Type::Miss);
+#ifndef QT_NO_DEBUG
+                appendHitDebug(QStringLiteral("miss"), 0, 0, 1, 0.0,
+                               t.isParried, t.isDefending, 0, t.hp, t.maxHp);
+#endif
                 result = log; return totalDamage;  // a miss ends the melee streak for the round
             }
             anyHit = true;
             // Per-swing base damage (no swings multiplier — swings are the loop).
             const double levelMult = 1.0 + (attacker.levelScale * attacker.level) / 100.0;
-            int dmg = qMax(1, static_cast<int>(attacker.att * attacker.damageMod / 100.0 * levelMult)) + rng.bounded(0, 5);
+            const int baseDamage = qMax(1, static_cast<int>(attacker.att * attacker.damageMod / 100.0 * levelMult));
+            const int damageRoll = rng.bounded(0, 5);
+            int dmg = baseDamage + damageRoll;
             bool crit = false;
+            int critMult = 1;
             // Crit: critChance -> x2-4 (§5).
-            if (!hitResolved && attacker.critChance > 0 && rng.bounded(10000) / 10000.0 < attacker.critChance) {
-                dmg *= 2 + rng.bounded(3); crit = true;
+            if (!hitResolved && attacker.critChance > 0) {
+                const int critRoll = rng.bounded(10000);
+                if (critRoll / 10000.0 < attacker.critChance) {
+                    critMult = 2 + rng.bounded(3);
+                    crit = true;
+                }
             }
             // Backstab: backstabChance on the opening swing -> 3-4x (§3).
-            else if (s == 0 && attacker.backstabChance > 0 && rng.bounded(10000) / 10000.0 < attacker.backstabChance) {
-                dmg *= 3 + rng.bounded(2); crit = true;
+            else if (s == 0 && attacker.backstabChance > 0) {
+                const int backstabRoll = rng.bounded(10000);
+                if (backstabRoll / 10000.0 < attacker.backstabChance) {
+                    critMult = 3 + rng.bounded(2);
+                    crit = true;
+                }
             }
+            dmg *= critMult;
             const double physRes = qBound(0.0, t.resistances[0], 0.95);  // per-current target (§5)
             dmg = qMax(1, static_cast<int>(dmg * (1.0 - physRes)));  // resistances (§5)
-            if (t.isParried) { t.isParried = false; dmg = qMax(1, dmg / 2); }  // parry consumes
-            else if (t.isDefending) dmg = qMax(1, dmg / 2);  // defend stance halves
+            const bool wasParried = t.isParried;
+            const bool wasDefending = t.isDefending;
+            if (wasParried) { t.isParried = false; dmg = qMax(1, dmg / 2); }  // parry consumes
+            else if (wasDefending) dmg = qMax(1, dmg / 2);  // defend stance halves
             t.hp -= dmg;
             totalDamage += dmg;
             if (t.hp <= 0) {
                 t.hp = 0; t.isAlive = false;
-                log += QString("%1 hits %2 for %3 damage — %4 is slain!").arg(attacker.name).arg(t.name).arg(dmg).arg(t.name);
+                log += QString("%1 hits %2 for %3 damage — %4 is slain! (HP 0/%5).")
+                           .arg(attacker.name).arg(t.name).arg(dmg).arg(t.name).arg(t.maxHp);
+#ifndef QT_NO_DEBUG
+                appendHitDebug(QStringLiteral("hit"), baseDamage, damageRoll, critMult, physRes,
+                               wasParried, wasDefending, dmg, t.hp, t.maxHp);
+#endif
                 SoundEffects::instance()->play(SoundEffects::Type::Death);
                 // kill -> this attack ends on the kill; the next action targets the next
                 // living monster in the group (do not sweep the group here).
                 break;
             } else {
-                log += QString("%1 hits %2 for %3 damage.").arg(attacker.name).arg(t.name).arg(dmg);
+                log += QString("%1 hits %2 for %3 damage (%4 HP/%5).")
+                           .arg(attacker.name).arg(t.name).arg(dmg).arg(t.hp).arg(t.maxHp);
+#ifndef QT_NO_DEBUG
+                appendHitDebug(QStringLiteral("hit"), baseDamage, damageRoll, critMult, physRes,
+                               wasParried, wasDefending, dmg, t.hp, t.maxHp);
+#endif
                                 SoundEffects::instance()->play(crit ? SoundEffects::Type::CriticalHit : SoundEffects::Type::Hit);
                                 result = log; return totalDamage;  // a non-lethal hit ends the melee streak for the round
             }
@@ -221,52 +284,138 @@ int CombatActions::attack(int targetIndex, QString& result, bool hitResolved) {
     int targetAC = targetArmorClass(target);
 
     if (!hitResolved && roll == 1) {
-        result = QString("%1 fumbles the attack!").arg(attacker.name);
+        result = QString("%1 fumbles the attack! (roll %2 vs AC %3, to-hit %4).")
+                    .arg(attacker.name).arg(roll).arg(targetAC).arg(toHit);
         SoundEffects::instance()->play(SoundEffects::Type::Miss);
+#ifndef QT_NO_DEBUG
+        result += QStringLiteral("  [DEBUG] ") + attacker.name + " vs " + target.name +
+                  QStringLiteral(" — d20 roll ") + QString::number(roll) +
+                  QStringLiteral("; toHit ") + QString::number(toHit) +
+                  QStringLiteral(" vs AC ") + QString::number(targetAC) +
+                  QStringLiteral("; fumble; no damage.");
+#endif
         return -1;
     }
     if (hitResolved || roll == 20 || toHit >= targetAC) {
         // Hit: damage = att * swings * damageMod/100 * (1 + levelScale * level / 100)
         double levelMultiplier = 1.0 + (attacker.levelScale * attacker.level) / 100.0;
         int baseDamage = qMax(1, static_cast<int>(attacker.att * attacker.swings * attacker.damageMod / 100.0 * levelMultiplier));
-        int damage = baseDamage + QRandomGenerator::global()->bounded(0, 5);
-        if (!hitResolved && roll == 20) damage *= 2;  // crit
+        const int damageRoll = QRandomGenerator::global()->bounded(0, 5);
+        int damage = baseDamage + damageRoll;
+        bool crit = false;
+        if (!hitResolved && roll == 20) { damage *= 2; crit = true; }  // crit
+        bool wasParried = false;
+        bool wasDefending = target.isDefending;
         // Parry: a parried target takes half damage from this blow.
         if (target.isParried) {
             target.isParried = false;  // consumed by the rescue
+            wasParried = true;
             damage = qMax(1, damage / 2);
             target.hp -= damage;
             if (target.hp <= 0) {
                 target.hp = 0;
                 target.isAlive = false;
-                result = QStringLiteral("%1 parries and halves the blow! %2 is slain!")
-                    .arg(target.name).arg(target.name);
+                result = QStringLiteral("%1 parries and halves the blow! %2 is slain! (HP 0/%3).")
+                    .arg(target.name).arg(target.name).arg(target.maxHp);
+#ifndef QT_NO_DEBUG
+                result += QStringLiteral("  [DEBUG] ") + attacker.name + " vs " + target.name +
+                          QStringLiteral(" — toHit ") + QString::number(toHit) +
+                          QStringLiteral(" vs AC ") + QString::number(targetAC) +
+                          QStringLiteral(" (d20 roll ") +
+                          (hitResolved ? QStringLiteral("pre-resolved") : QString::number(roll)) +
+                          QStringLiteral("); base ") + QString::number(baseDamage) +
+                          QStringLiteral(" + dmg roll ") + QString::number(damageRoll) +
+                          QStringLiteral(" = ") + QString::number(baseDamage + damageRoll) +
+                          QStringLiteral("; crit ") + (crit ? "x2" : "none") +
+                          QStringLiteral("; parry/defend parry") +
+                          QStringLiteral("; final ") + QString::number(damage) +
+                          QStringLiteral("; ") + target.name + QStringLiteral(" HP 0/") +
+                          QString::number(target.maxHp) + QStringLiteral(".");
+#endif
                 SoundEffects::instance()->play(SoundEffects::Type::Hit);
             } else {
-                result = QStringLiteral("%1 parries and halves the blow!")
-                    .arg(target.name);
+                result = QStringLiteral("%1 parries and halves the blow! (%2 HP/%3).")
+                    .arg(target.name).arg(target.hp).arg(target.maxHp);
+#ifndef QT_NO_DEBUG
+                result += QStringLiteral("  [DEBUG] ") + attacker.name + " vs " + target.name +
+                          QStringLiteral(" — toHit ") + QString::number(toHit) +
+                          QStringLiteral(" vs AC ") + QString::number(targetAC) +
+                          QStringLiteral(" (d20 roll ") +
+                          (hitResolved ? QStringLiteral("pre-resolved") : QString::number(roll)) +
+                          QStringLiteral("); base ") + QString::number(baseDamage) +
+                          QStringLiteral(" + dmg roll ") + QString::number(damageRoll) +
+                          QStringLiteral(" = ") + QString::number(baseDamage + damageRoll) +
+                          QStringLiteral("; crit ") + (crit ? "x2" : "none") +
+                          QStringLiteral("; parry/defend parry") +
+                          QStringLiteral("; final ") + QString::number(damage) +
+                          QStringLiteral("; ") + target.name + QStringLiteral(" HP ") +
+                          QString::number(target.hp) + QStringLiteral("/") +
+                          QString::number(target.maxHp) + QStringLiteral(".");
+#endif
                 SoundEffects::instance()->play(SoundEffects::Type::Hit);
             }
             return damage;
         }
-        if (target.isDefending) damage = qMax(1, damage / 2);  // stance halves damage
+        if (wasDefending) damage = qMax(1, damage / 2);  // stance halves damage
         target.hp -= damage;
         if (target.hp <= 0) {
             target.hp = 0;
             target.isAlive = false;
-            result = QString("%1 hits %2 for %3 damage — %4 is slain!")
-                .arg(attacker.name).arg(target.name).arg(damage).arg(target.name);
+            result = QString("%1 hits %2 for %3 damage — %4 is slain! (HP 0/%5).")
+                .arg(attacker.name).arg(target.name).arg(damage).arg(target.name).arg(target.maxHp);
+#ifndef QT_NO_DEBUG
+            result += QStringLiteral("  [DEBUG] ") + attacker.name + " vs " + target.name +
+                      QStringLiteral(" — toHit ") + QString::number(toHit) +
+                      QStringLiteral(" vs AC ") + QString::number(targetAC) +
+                      QStringLiteral(" (d20 roll ") +
+                      (hitResolved ? QStringLiteral("pre-resolved") : QString::number(roll)) +
+                      QStringLiteral("); base ") + QString::number(baseDamage) +
+                      QStringLiteral(" + dmg roll ") + QString::number(damageRoll) +
+                      QStringLiteral(" = ") + QString::number(baseDamage + damageRoll) +
+                      QStringLiteral("; crit ") + (crit ? "x2" : "none") +
+                      QStringLiteral("; parry/defend ") +
+                      (wasParried ? QStringLiteral("parry")
+                                  : (wasDefending ? QStringLiteral("defend") : QStringLiteral("none"))) +
+                      QStringLiteral("; final ") + QString::number(damage) +
+                      QStringLiteral("; ") + target.name + QStringLiteral(" HP 0/") +
+                      QString::number(target.maxHp) + QStringLiteral(".");
+#endif
             SoundEffects::instance()->play(SoundEffects::Type::Death);
         } else {
-            result = QString("%1 hits %2 for %3 damage.")
-                .arg(attacker.name).arg(target.name).arg(damage);
+            result = QString("%1 hits %2 for %3 damage (%4 HP/%5).")
+                .arg(attacker.name).arg(target.name).arg(damage).arg(target.hp).arg(target.maxHp);
+#ifndef QT_NO_DEBUG
+            result += QStringLiteral("  [DEBUG] ") + attacker.name + " vs " + target.name +
+                      QStringLiteral(" — toHit ") + QString::number(toHit) +
+                      QStringLiteral(" vs AC ") + QString::number(targetAC) +
+                      QStringLiteral(" (d20 roll ") +
+                      (hitResolved ? QStringLiteral("pre-resolved") : QString::number(roll)) +
+                      QStringLiteral("); base ") + QString::number(baseDamage) +
+                      QStringLiteral(" + dmg roll ") + QString::number(damageRoll) +
+                      QStringLiteral(" = ") + QString::number(baseDamage + damageRoll) +
+                      QStringLiteral("; crit ") + (crit ? "x2" : "none") +
+                      QStringLiteral("; parry/defend ") +
+                      (wasParried ? QStringLiteral("parry")
+                                  : (wasDefending ? QStringLiteral("defend") : QStringLiteral("none"))) +
+                      QStringLiteral("; final ") + QString::number(damage) +
+                      QStringLiteral("; ") + target.name + QStringLiteral(" HP ") +
+                      QString::number(target.hp) + QStringLiteral("/") +
+                      QString::number(target.maxHp) + QStringLiteral(".");
+#endif
             SoundEffects::instance()->play((!hitResolved && roll == 20) ? SoundEffects::Type::CriticalHit : SoundEffects::Type::Hit);
         }
         return damage;
     } else {
-        result = QStringLiteral("%1 misses %2 (roll %3 vs AC %4).")
-            .arg(attacker.name).arg(target.name).arg(roll).arg(targetAC);
+        result = QStringLiteral("%1 misses %2 (roll %3 vs AC %4, to-hit %5).")
+            .arg(attacker.name).arg(target.name).arg(roll).arg(targetAC).arg(toHit);
         SoundEffects::instance()->play(SoundEffects::Type::Miss);
+#ifndef QT_NO_DEBUG
+        result += QStringLiteral("  [DEBUG] ") + attacker.name + " vs " + target.name +
+                  QStringLiteral(" — d20 roll ") + QString::number(roll) +
+                  QStringLiteral("; toHit ") + QString::number(toHit) +
+                  QStringLiteral(" vs AC ") + QString::number(targetAC) +
+                  QStringLiteral("; miss; no damage.");
+#endif
         return -1;
     }
 
@@ -314,7 +463,15 @@ void CombatActions::defendFor(int actorIdx, QString& result) {
     defender.hasActed = true;
     // A defensive stance halves all damage taken until the next round.
     defender.isDefending = true;
-    result = QString("%1 takes a defensive stance.").arg(defender.name);
+    result = QString("%1 takes a defensive stance; incoming damage is halved until the next round.")
+                .arg(defender.name);
+#ifndef QT_NO_DEBUG
+    result += QStringLiteral("  [DEBUG] defense: effective defense ") +
+              QString::number(effectiveDefense(defender), 'f', 1) +
+              QStringLiteral(" (lvl ") + QString::number(defender.level) +
+              QStringLiteral("/2 + def/12 ") + QString::number(qBound(0, defender.def / 12, 8)) +
+              QStringLiteral("); damage taken will be halved (minimum 1).");
+#endif
 }
 
 void CombatActions::defend(QString& result) {

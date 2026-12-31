@@ -67,6 +67,7 @@ QString ReleaseInfo::banner() {
 
 QList<QPair<QString, QString>> ReleaseInfo::versionHistory() {
     return {
+        {"7.27.34", "2026-12-31 — richer adventure log + debug combat math: combat log names targets and shows HP; defend states damage halving; debug builds append effective attack/defense, hit chance/roll/fumble, base and damage rolls, crit/backstab multiplier, resistance, parry/defend, final damage and target HP; legacy d20 attack included."},
         {"7.27.33", "2026-12-31 — Quest close fix + dungeon movement buttons removed: QuestDialog now hides and returns focus to the owning city instead of rejecting/closing out of it; dungeon Movement group buttons (^ v < >, Rotate L/R, Back) removed while keyboard movement remains."},
         {"7.27.31", "2026-12-31 — ECS quests + combined city quest dialog: per-character quest ECS with save/load/migration, shared QuestDialog with Board default and Main Quest tab, city main button removed, and dialog close no longer re-enters the main menu."},
         {"7.20.0", "2026-12-23 — Combat feed categorization + 1-man combat wipe fix: message feed tags every line by the 5-section category spec (per-hit XP, floor-tagged kills, spawn detection, classifier; no unsubstituted placeholders), and party participation is gated on hp>0 (not a stale isAlive flag) so a half-alive lone member is no longer dropped at combat start (0 living players -> instant game over); hunger/switch/XP/panel reconciled to the same HP-is-truth rule."},
