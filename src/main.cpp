@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QFontDatabase>
 #include <QScreen>
 #include <QMessageBox>
 #include <QDebug>
@@ -71,10 +72,33 @@ public:
     }
 };
 
+// Bundle Liberation Sans (metric-compatible with Arial) under the Arial family
+// so the font is available on Linux/Windows and selectable in the font dialog.
+static void loadBundledFonts()
+{
+    const QStringList fonts = {
+        ":/resources/fonts/Arial-Regular.ttf",
+        ":/resources/fonts/Arial-Bold.ttf",
+        ":/resources/fonts/Arial-Italic.ttf",
+        ":/resources/fonts/Arial-BoldItalic.ttf",
+        ":/resources/fonts/Courier-Regular.ttf",
+        ":/resources/fonts/Courier-Bold.ttf",
+        ":/resources/fonts/Courier-Italic.ttf",
+        ":/resources/fonts/Courier-BoldItalic.ttf",
+    };
+    for (const QString& f : fonts) {
+        if (QFontDatabase::addApplicationFont(f) < 0)
+            qWarning() << "Failed to load bundled font" << f;
+    }
+}
+
 int main(int argc, char *argv[]) {
     QString platform = "xcb"; // default for normal run
     qputenv("QT_QPA_PLATFORM", qPrintable(platform));
     QApplication a(argc, argv);
+
+    // Make the bundled Arial family available before any UI/font dialog opens.
+    loadBundledFonts();
 
     // Global theme: palette-driven base + QStyle tweaks. QSS is reserved for
     // isolated local widget tweaks, not the global base.

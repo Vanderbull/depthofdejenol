@@ -515,8 +515,8 @@ gameStateManager::gameStateManager(QObject *parent)
 
     qDebug() << "Lua Heartbeat started: Script will run every 10 seconds.";
 
-    fontManager::instance()->setProportionalFont(QFont("MS Sans Serif", 8));
-    fontManager::instance()->setFixedFont(QFont("Courier New", 9));
+    fontManager::instance()->setProportionalFont(QFont("Arial", 8));
+    fontManager::instance()->setFixedFont(QFont("Courier", 9));
 
     // If you want to load the sprite sheet at startup:
     fontManager::instance()->loadSpriteSheet("resources/images/font_spritesheet_transparent.png", 

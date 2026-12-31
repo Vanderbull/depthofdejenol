@@ -7,6 +7,8 @@
 #include <QCheckBox>
 #include <QSlider>
 #include <QFont>
+#include <QComboBox>
+#include <QLineEdit>
 #include <QFontDialog>
 
 #include "gameStateManager.h"
@@ -29,8 +31,6 @@ private slots:
     void onCancelClicked();
     void onDefaultClicked();
     void onNoMusicToggled(bool checked);
-    void onSelectProportionalFont();
-    void onSelectFixedFont();
 
 private:
     void setupUi();
@@ -53,10 +53,18 @@ private:
     QCheckBox *useSoundCanvasMIDICheckBox;
     // Font Settings
     QCheckBox *nonProportionalFontCheckBox;
-    QPushButton *propFontButton;
-    QPushButton *fixedFontButton;
+    QComboBox *propFontCombo;
+    QLineEdit *propFontFilter;
+    int propFontPointSize = 8;
+    QComboBox *fixedFontCombo;
+    QLineEdit *fixedFontFilter;
+    int fixedFontPointSize = 9;
     QFont currentPropFont;
     QFont currentFixedFont;
+    void populatePropFontCombo(const QString& filter = QString());
+    void onPropFontSelected(int index);
+    void populateFixedFontCombo(const QString& filter = QString());
+    void onFixedFontSelected(int index);
     // Action Buttons
     QPushButton *okButton;
     QPushButton *cancelButton;

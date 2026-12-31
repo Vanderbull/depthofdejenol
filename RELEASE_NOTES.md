@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.16 — White Options Checkboxes
+**Latest:** v7.27.21 — Custom Fixed-Font Picker + Bundled Courier
+
+## v7.27.21 — Custom Fixed-Font Picker + Bundled Courier (2026-12-30)
+
+Non-proportional font now uses the same search/filter combo as the proportional picker, listing only bundled `resources/fonts/Courier-*.ttf` (Liberation Mono renamed). Bundled Arial and Courier families (regular/bold/italic/bold italic) are registered at startup; defaults and QSS use Arial/Courier. No OS/QFontDialog dependency for either picker.
+
+### Verified
+- Clean debug build green.
+- Runtime/UI/legibility: player playtest (options font pickers).
 
 ## v7.27.16 — White Options Checkboxes (2026-12-30)
 

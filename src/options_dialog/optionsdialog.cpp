@@ -282,7 +282,7 @@ OptionsDialog::OptionsDialog(QWidget *parent) : QDialog(parent) {
     setWindowTitle("Options");
     setFixedSize(850, 550);
     // Set the default font values
-    currentPropFont = QFont("MS Sans Serif", 8);
+    currentPropFont = QFont("Arial", 8);
     currentFixedFont = QFont("Courier New", 9); // Keeping your original Courier default
     setupUi();
     // Connect the buttons to their slots
@@ -377,22 +377,46 @@ void OptionsDialog::setupUi()
 
     fontSettingsLayout->addWidget(new QLabel("Proportional Font"));
 
-    // Create the button and set its text to the default font name
-    propFontButton = new QPushButton(currentPropFont.family() + " (" + QString::number(currentPropFont.pointSize()) + ")");
-    fontSettingsLayout->addWidget(propFontButton);
+    // Custom font picker: dropdown of bundled resources/fonts/Arial styles
+    // with a search filter. No system/QFontDialog dependency.
+    propFontFilter = new QLineEdit;
+    propFontFilter->setPlaceholderText("Search fonts...");
+    propFontFilter->setClearButtonEnabled(true);
+    fontSettingsLayout->addWidget(propFontFilter);
+
+    propFontCombo = new QComboBox;
+    fontSettingsLayout->addWidget(propFontCombo);
+    populatePropFontCombo();
+
+    connect(propFontFilter, &QLineEdit::textChanged, this, [this](const QString& text) {
+        populatePropFontCombo(text);
+    });
+    connect(propFontCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &OptionsDialog::onPropFontSelected);
 
     fontSettingsLayout->addWidget(new QLabel("Non-Proportional Font"));
-    fixedFontButton = new QPushButton(currentFixedFont.family() + " (" + QString::number(currentFixedFont.pointSize()) + ")");
-    fontSettingsLayout->addWidget(fixedFontButton);
+
+    // Fixed-width font picker: bundled resources/fonts/Courier styles + search.
+    fixedFontFilter = new QLineEdit;
+    fixedFontFilter->setPlaceholderText("Search fonts...");
+    fixedFontFilter->setClearButtonEnabled(true);
+    fontSettingsLayout->addWidget(fixedFontFilter);
+
+    fixedFontCombo = new QComboBox;
+    fontSettingsLayout->addWidget(fixedFontCombo);
+    populateFixedFontCombo();
+
+    connect(fixedFontFilter, &QLineEdit::textChanged, this, [this](const QString& text) {
+        populateFixedFontCombo(text);
+    });
+    connect(fixedFontCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &OptionsDialog::onFixedFontSelected);
 
     defaultButton = new QPushButton("Default");
     fontSettingsLayout->addWidget(defaultButton, 0, Qt::AlignCenter);
 
-    // Connect font buttons
-    connect(propFontButton, &QPushButton::clicked, this, &OptionsDialog::onSelectProportionalFont);
-    connect(fixedFontButton, &QPushButton::clicked, this, &OptionsDialog::onSelectFixedFont);
-
-    // --- Combined Audio Settings Group ---
+    // Connect font widgets
+    // (Proportional/fixed filters and combos are wired in their setup blocks.)
     QGroupBox *audioBox = new QGroupBox("Music & Sound Settings");
     QVBoxLayout *audioLayout = new QVBoxLayout(audioBox);
     // 1. Music Volume Section
@@ -493,47 +517,115 @@ void OptionsDialog::onCancelClicked() {
 
 void OptionsDialog::onDefaultClicked() {
     // 1. Reset the font variables to the requested defaults
-    currentPropFont = QFont("MS Sans Serif", 8);
-    currentFixedFont = QFont("Courier New", 9);
+    currentPropFont = QFont("Arial", 8);
+    currentFixedFont = QFont("Courier", 9);
+    propFontPointSize = 8;
+    fixedFontPointSize = 9;
 
-    // 2. Update the button labels to reflect the reset
-    propFontButton->setText(currentPropFont.family() + " (" + QString::number(currentPropFont.pointSize()) + ")");
-    fixedFontButton->setText(currentFixedFont.family() + " (" + QString::number(currentFixedFont.pointSize()) + ")");
+    // 2. Refresh both font dropdowns to the default styles
+    populatePropFontCombo();
+    populateFixedFontCombo();
 
     // 3. (Optional) Apply the default font to the application immediately
     // QGuiApplication::setFont(currentPropFont);
 
-    qDebug() << "Fonts reset to default: MS Sans Serif and Courier New";
+    qDebug() << "Fonts reset to default: Arial and Courier";
 }
 
+void OptionsDialog::populatePropFontCombo(const QString& filter)
+{
+    if (!propFontCombo) return;
 
+    struct Style {
+        const char* label;
+        QFont::Weight weight;
+        bool italic;
+    };
+    static const Style styles[] = {
+        {"Arial Regular", QFont::Normal, false},
+        {"Arial Bold", QFont::Bold, false},
+        {"Arial Italic", QFont::Normal, true},
+        {"Arial Bold Italic", QFont::Bold, true},
+    };
 
-void OptionsDialog::onSelectProportionalFont() {
-    bool ok;
-    QFont font = QFontDialog::getFont(&ok, currentPropFont, this, "Select Proportional Font");
-    if (ok) {
-        currentPropFont = font;
-        propFontButton->setText(font.family() + " (" + QString::number(font.pointSize()) + ")");
+    int current = 0;
+    if (currentPropFont.weight() == QFont::Bold && currentPropFont.italic()) current = 3;
+    else if (currentPropFont.weight() == QFont::Bold) current = 1;
+    else if (currentPropFont.italic()) current = 2;
+    else current = 0;
 
-        // Push to Global Manager
-        gameStateManager::instance()->setProportionalFont(font);
-        qDebug() << "Proportional font updated to:" << font.family();
+    propFontCombo->clear();
+    int selected = -1;
+    const QString needle = filter.trimmed();
+    for (int i = 0; i < 4; ++i) {
+        const QString label = styles[i].label;
+        if (needle.isEmpty() || label.contains(needle, Qt::CaseInsensitive)) {
+            propFontCombo->addItem(label, i);
+            if (i == current) selected = propFontCombo->count() - 1;
+        }
     }
+    if (selected < 0 && propFontCombo->count() > 0) selected = 0;
+    propFontCombo->setCurrentIndex(selected);
 }
 
-void OptionsDialog::onSelectFixedFont() {
-    QFontDialog dialog(currentFixedFont, this);
-    dialog.setWindowTitle("Select Fixed-Width Font");
+void OptionsDialog::onPropFontSelected(int index)
+{
+    if (index < 0) return;
+    static const QFont::Weight weights[] = {QFont::Normal, QFont::Bold, QFont::Normal, QFont::Bold};
+    static const bool italics[] = {false, false, true, true};
+    currentPropFont = QFont("Arial", propFontPointSize, weights[index], italics[index]);
+    gameStateManager::instance()->setProportionalFont(currentPropFont);
+    qDebug() << "Proportional font updated to:" << currentPropFont.family()
+             << currentPropFont.pointSize() << currentPropFont.weight()
+             << currentPropFont.italic();
+}
 
-    if (dialog.exec() == QDialog::Accepted) {
-        QFont font = dialog.selectedFont();
-        currentFixedFont = font;
-        fixedFontButton->setText(font.family() + " (" + QString::number(font.pointSize()) + ")");
+void OptionsDialog::populateFixedFontCombo(const QString& filter)
+{
+    if (!fixedFontCombo) return;
 
-        // Push to Global Manager
-        gameStateManager::instance()->setFixedFont(font);
-        qDebug() << "Fixed font updated to:" << font.family();
+    struct Style {
+        const char* label;
+        QFont::Weight weight;
+        bool italic;
+    };
+    static const Style styles[] = {
+        {"Courier Regular", QFont::Normal, false},
+        {"Courier Bold", QFont::Bold, false},
+        {"Courier Italic", QFont::Normal, true},
+        {"Courier Bold Italic", QFont::Bold, true},
+    };
+
+    int current = 0;
+    if (currentFixedFont.weight() == QFont::Bold && currentFixedFont.italic()) current = 3;
+    else if (currentFixedFont.weight() == QFont::Bold) current = 1;
+    else if (currentFixedFont.italic()) current = 2;
+    else current = 0;
+
+    fixedFontCombo->clear();
+    int selected = -1;
+    const QString needle = filter.trimmed();
+    for (int i = 0; i < 4; ++i) {
+        const QString label = styles[i].label;
+        if (needle.isEmpty() || label.contains(needle, Qt::CaseInsensitive)) {
+            fixedFontCombo->addItem(label, i);
+            if (i == current) selected = fixedFontCombo->count() - 1;
+        }
     }
+    if (selected < 0 && fixedFontCombo->count() > 0) selected = 0;
+    fixedFontCombo->setCurrentIndex(selected);
+}
+
+void OptionsDialog::onFixedFontSelected(int index)
+{
+    if (index < 0) return;
+    static const QFont::Weight weights[] = {QFont::Normal, QFont::Bold, QFont::Normal, QFont::Bold};
+    static const bool italics[] = {false, false, true, true};
+    currentFixedFont = QFont("Courier", fixedFontPointSize, weights[index], italics[index]);
+    gameStateManager::instance()->setFixedFont(currentFixedFont);
+    qDebug() << "Fixed font updated to:" << currentFixedFont.family()
+             << currentFixedFont.pointSize() << currentFixedFont.weight()
+             << currentFixedFont.italic();
 }
 
 OptionsDialog::~OptionsDialog() {}

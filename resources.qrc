@@ -107,6 +107,14 @@
     <file>resources/images/facewest.png</file>
     <file>resources/images/filter_sand.png</file>
     <file>resources/images/filter_water.png</file>
+    <file>resources/fonts/Arial-Regular.ttf</file>
+    <file>resources/fonts/Arial-Bold.ttf</file>
+    <file>resources/fonts/Arial-Italic.ttf</file>
+    <file>resources/fonts/Arial-BoldItalic.ttf</file>
+    <file>resources/fonts/Courier-Regular.ttf</file>
+    <file>resources/fonts/Courier-Bold.ttf</file>
+    <file>resources/fonts/Courier-Italic.ttf</file>
+    <file>resources/fonts/Courier-BoldItalic.ttf</file>
     <file>resources/images/floor_sand.png</file>
     <file>resources/images/floor_stone.png</file>
     <file>resources/images/floor_water.png</file>
