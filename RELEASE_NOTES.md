@@ -1,6 +1,14 @@
 # Release Notes
 
-**Latest:** v7.27.15 — Fixed Keybinding Capture
+**Latest:** v7.27.16 — White Options Checkboxes
+
+## v7.27.16 — White Options Checkboxes (2026-12-30)
+
+Options dialog checkboxes now render white (indicator and label), applied to every checkbox via a scoped QSS.
+
+### Verified
+- Clean debug build green.
+- Runtime/UI/legibility: player playtest (options dialog checkboxes).
 
 ## v7.27.15 — Fixed Keybinding Capture (2026-12-30)
 

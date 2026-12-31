@@ -327,6 +327,20 @@ OptionsDialog::OptionsDialog(QWidget *parent) : QDialog(parent) {
     });
 }
 
+static void styleWhiteCheckBox(QCheckBox* box)
+{
+    if (!box) return;
+    box->setStyleSheet(
+        "QCheckBox { color: #ffffff; }"
+        "QCheckBox::indicator {"
+        "  width: 16px; height: 16px;"
+        "  background: #ffffff;"
+        "  border: 1px solid #555555;"
+        "  border-radius: 2px;"
+        "}"
+        "QCheckBox::indicator:checked { background: #ffffff; }");
+}
+
 void OptionsDialog::setupUi()
 {
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
@@ -464,6 +478,9 @@ void OptionsDialog::setupUi()
     buttonLayout->addWidget(okButton);
     buttonLayout->addWidget(cancelButton);
     mainLayout->addLayout(buttonLayout);
+
+    for (QCheckBox* box : findChildren<QCheckBox*>())
+        styleWhiteCheckBox(box);
 }
 
 void OptionsDialog::onOkClicked() {
