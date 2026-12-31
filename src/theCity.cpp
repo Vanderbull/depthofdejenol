@@ -18,7 +18,7 @@
 #include "src/library_dialog/library_dialog.h"
 #include "src/journal_dialog/JournalDialog.h"
 #include "src/quest_board/QuestBoardDialog.h"
-#include "src/quest_chain_dialog/QuestChainDialog.h"
+#include "src/quest_dialog/QuestDialog.h"
 #include "src/core/QuestChainDriver.h"
 #include "src/npc_dialog/NPCDialog.h"
 #include "gameStateManager.h"
@@ -195,7 +195,6 @@ void theCity::setupUi()
     tavernButton = new QToolButton(this);
     libraryButton = new QToolButton(this);
     questBoardButton = new QToolButton(this);
-    questChainButton = new QToolButton(this);
     characterSheetButton = new QToolButton(this);
     bestiaryButton = new QToolButton(this);
     // Persistent Guild Encyclopedia (Section 4): new grid button, existing
@@ -222,7 +221,7 @@ void theCity::setupUi()
     const QList<QToolButton*> cityButtons = {
         generalStoreButton, morgueButton, guildsButton, dungeonButton, confinementButton,
         seerButton, bankButton, tavernButton, libraryButton,
-        questBoardButton, questChainButton, characterSheetButton, bestiaryButton,
+        questBoardButton, characterSheetButton, bestiaryButton,
         journalButton, npcButton, exitButton, abyssButton
     };
     for (QToolButton* b : cityButtons)
@@ -238,7 +237,6 @@ void theCity::setupUi()
     tavernButton->setObjectName(QStringLiteral("tavernButton"));
     libraryButton->setObjectName(QStringLiteral("libraryButton"));
     questBoardButton->setObjectName(QStringLiteral("questBoardButton"));
-    questChainButton->setObjectName(QStringLiteral("questChainButton"));
     characterSheetButton->setObjectName(QStringLiteral("characterSheetButton"));
     bestiaryButton->setObjectName(QStringLiteral("bestiaryButton"));
     journalButton->setObjectName(QStringLiteral("journalButton"));
@@ -261,7 +259,6 @@ void theCity::setupUi()
     libraryButton->setVisible(false);
 #endif
     gridLayout->addWidget(questBoardButton,    2, 1);
-    gridLayout->addWidget(questChainButton,    3, 3);
     gridLayout->addWidget(characterSheetButton,2, 2);
     gridLayout->addWidget(bestiaryButton,      2, 3);
     gridLayout->addWidget(journalButton,       3, 0);
@@ -298,7 +295,6 @@ void theCity::setupUi()
     connect(libraryButton,        &QToolButton::clicked, this, &theCity::handleLocationClick);
 #endif
     connect(questBoardButton,     &QToolButton::clicked, this, &theCity::handleLocationClick);
-    connect(questChainButton,     &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(characterSheetButton, &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(bestiaryButton,       &QToolButton::clicked, this, &theCity::handleLocationClick);
     connect(journalButton,        &QToolButton::clicked, this, &theCity::handleLocationClick);
@@ -405,10 +401,6 @@ void theCity::loadButtonIcons()
     questBoardButton->setIcon(QIcon(GameResources::getPixmap("quest_board")));
     questBoardButton->setIconSize(iconSize);
     questBoardButton->setToolTip("Quest Board");
-
-    questChainButton->setIcon(QIcon(GameResources::getPixmap("quest_board")));
-    questChainButton->setIconSize(iconSize);
-    questChainButton->setToolTip("Main Quest");
 
     characterSheetButton->setIcon(QIcon(GameResources::getPixmap("character_sheet")));
     characterSheetButton->setIconSize(iconSize);
@@ -569,15 +561,7 @@ void theCity::on_libraryButton_clicked() {
 }
 
 void theCity::on_questBoardButton_clicked() {
-    QuestBoardDialog *qb = new QuestBoardDialog(this);
-    qb->setAttribute(Qt::WA_DeleteOnClose);
-    qb->show();
-}
-
-void theCity::on_questChainButton_clicked() {
-    QuestChainDialog *qc = new QuestChainDialog(this);
-    qc->setAttribute(Qt::WA_DeleteOnClose);
-    qc->show();
+    QuestDialog::showDialog(this, false, QuestDialog::Board);
 }
 
 
@@ -757,8 +741,8 @@ void theCity::handleLocationClick() {
         subDialog = new LibraryDialog(this);
     }
     else if (binder == questBoardButton) {
-        processLocation(GameConstants::CityLocation::Street);
-        subDialog = new QuestBoardDialog(this);
+        QuestDialog::showDialog(this, false, QuestDialog::Board);
+        return;
     }
     else if (binder == bestiaryButton) {
         processLocation(GameConstants::CityLocation::Library);
@@ -779,10 +763,6 @@ void theCity::handleLocationClick() {
     else if (binder == characterSheetButton) {
         processLocation(GameConstants::CityLocation::None);
         subDialog = new MordorCharacterSheetDialog(this);
-    }
-    else if (binder == questChainButton) {
-        processLocation(GameConstants::CityLocation::Street);
-        subDialog = new QuestChainDialog(this);
     }
     else if (binder == confinementButton) {
         processLocation(GameConstants::CityLocation::None);

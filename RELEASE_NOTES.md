@@ -1,6 +1,17 @@
 # Release Notes
 
-**Latest:** v7.27.26 — Options Height + Menu Shift
+**Latest:** v7.27.31 — ECS Quests + Combined City Quest Dialog
+
+## v7.27.31 — ECS Quests + Combined City Quest Dialog (2026-12-31)
+
+Added a lightweight quest ECS (`src/ecs/QuestEcs`): per-character board-quest records, a party main-chain mirror with dungeon progress, JSON save/load, legacy `QuestRewardGiven_*` migration, and NG+ reset. The quest board, main-quest dialog, chain driver, dungeon advancement, and save/load now use it; a headless probe verifies per-character isolation, rewards, main progression, duplicate prevention, save/load round-trip, and migration.
+
+The city board opens the combined `QuestDialog` on the **Quest Board** tab by default; the **Main Quest** tab is still available from that dialog. The separate city Main Quest button is removed. Closing the dialog returns to the city without re-entering the main menu. The dungeon still opens the dialog on Main Quest.
+
+### Verified
+- Clean debug build green.
+- `make check` PASS (all guards).
+- ECS probe PASS: per-character board isolation, turn-in/fetch rewards, main-step progression, duplicate-reward prevention, save/load round-trip, legacy reward migration.
 
 ## v7.27.26 — Options Height + Menu Shift (2026-12-30)
 

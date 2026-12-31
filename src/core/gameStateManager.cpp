@@ -1,4 +1,5 @@
 #include "gameStateManager.h"
+#include "ecs/QuestEcs.h"
 #include "src/partymanager/PartyManager.h"
 #include "src/core/savegameVersion.h"
 #include "src/core/DungeonLevelState.h"
@@ -2504,6 +2505,33 @@ bool gameStateManager::loadFullGameState(const QString& saveName) {
     // it here as well would load the party twice.
     unpackStateAfterLoading();
 
+    // Restore the ECS quest world (per-character board quests, main-chain
+    // mirror, dungeon progress) and re-derive it from live dungeon state.
+    {
+        const auto& members = m_partyManager->currentParty().members;
+        QuestEcs::instance().loadFromJson(QJsonObject::fromVariantMap(loaded.value("QuestEcs").toMap()), members.size());
+        QuestEcs::instance().migrateLegacyRewards(loaded);
+
+        int deepest = m_gameStateData.value("DeepestFloor").toInt();
+        if (deepest < 1) deepest = m_gameStateData.value("DungeonLevel").toInt();
+        QSet<int> bosses;
+        for (int i = 1; i <= 15; ++i) {
+            if (DungeonLevelRegistry::instance().hasLevel(i)
+                && DungeonLevelRegistry::instance().levelForEdit(i).bossDefeated) {
+                bosses.insert(i);
+            }
+        }
+        QStringList items;
+        for (const Character& member : members) {
+            for (const auto& item : member.inventory) {
+                if (!items.contains(item.name)) items.append(item.name);
+            }
+        }
+        // Sync-only: rewards are not re-applied on load; the ECS marks which
+        // rewards were already granted.
+        QuestEcs::instance().syncDungeon(deepest, bosses, items);
+    }
+
     // Migrate legacy shared bank gold ("BankedGold") into the active character's
     // per-character vault (M579B) for saves written before per-character bank
     // gold existed. Only when the vault is empty and legacy gold is present, so
@@ -2539,6 +2567,7 @@ void gameStateManager::packStateForSaving() {
     // 4. Persist dungeon floor state (monsters, traps, visited tiles, torch).
     m_gameStateData["DungeonLevels"] = DungeonLevelRegistry::instance().toMap();
     m_gameStateData["Library"] = Library::toSaveMap();
+    m_gameStateData["QuestEcs"] = QuestEcs::instance().toJson();
 
     // 5. Version for save schema compatibility.
     m_gameStateData["SaveVersion"] = SavegameVersion::CURRENT_SAVE_VERSION;
@@ -2711,6 +2740,7 @@ void gameStateManager::startNewGamePlus() {
     for (const QString& key : keysToRemove) {
         m_gameStateData.remove(key);
     }
+    QuestEcs::instance().reset();
 
     // 4. Reset play time.
     m_playTimeAccumulatedMs = 0;

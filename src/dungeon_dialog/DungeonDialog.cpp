@@ -27,7 +27,7 @@
 #include "src/spell_casting/SpellCastingDialog.h"
 #include "src/spell_casting/SpellBuffersDialog.h"
 #include "src/quest_board/QuestBoardDialog.h"
-#include "src/quest_chain_dialog/QuestChainDialog.h"
+#include "src/quest_dialog/QuestDialog.h"
 #include "src/core/QuestChainDriver.h"
 #include "src/automap/automap_dialog.h"
 #include "src/core/Endgame.h"
@@ -3013,9 +3013,7 @@ void DungeonDialog::startAbyssRun()
 // 6.3c: open the full main-quest chain while in a dungeon.
 void DungeonDialog::on_questButton_clicked()
 {
-    QuestChainDialog* qc = new QuestChainDialog(this);
-    qc->setAttribute(Qt::WA_DeleteOnClose);
-    qc->exec();
+    QuestDialog::showDialog(this, true, QuestDialog::Main);
 }
 
 // 6.3c: refresh the sidebar objective label from the current quest step.

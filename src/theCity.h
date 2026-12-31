@@ -61,7 +61,6 @@ private slots:
     void on_tavernButton_clicked();
     void on_libraryButton_clicked();
     void on_questBoardButton_clicked();
-    void on_questChainButton_clicked();
     void on_bestiaryButton_clicked();
     void on_journalButton_clicked();
     void on_npcButton_clicked();
@@ -98,7 +97,6 @@ private:
     QToolButton *tavernButton;
     QToolButton *libraryButton;
     QToolButton *questBoardButton;
-    QToolButton *questChainButton;
     QToolButton *characterSheetButton;
     QToolButton *bestiaryButton;
     QToolButton *encyclopediaButton; // Persistent Guild Encyclopedia (Section 4)

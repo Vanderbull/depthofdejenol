@@ -1,4 +1,5 @@
 #include "QuestBoardDialog.h"
+#include "ecs/QuestEcs.h"
 #include "core/CityDialogSize.h"
 #include "gameStateManager.h"
 #include "character.h"
@@ -6,51 +7,45 @@
 #include <QtWidgets>
 #include <QMessageBox>
 
-// --- Static state ---
-static QStringList s_accepted;
-static QMap<QString, int> s_kills;
-static QMap<QString, bool> s_fetched;
+static int activeCharacterIndex()
+{
+    auto *gsm = gameStateManager::instance();
+    int idx = gsm->getActiveCharacterIndex();
+    const int count = gsm->getPartyMembers().size();
+    if (idx < 0 || idx >= count) idx = 0;
+    return idx;
+}
+
+static void ensureParty()
+{
+    QuestEcs::instance().ensureParty(gameStateManager::instance()->getPartyMembers().size());
+}
 
 QList<BoardQuest> QuestBoardDialog::availableQuests() {
+    ensureParty();
     QList<BoardQuest> quests;
-
-    auto make = [](const QString& id, const QString& title, const QString& desc,
-                   const QString& giver, int floor, const QString& monster,
-                   int kills, int gold, int xp) {
-        BoardQuest q;
-        q.id = id;
-        q.title = title;
-        q.description = desc;
-        q.giver = giver;
-        q.targetFloor = floor;
-        q.targetMonster = monster;
-        q.killCount = kills;
-        q.rewardGold = gold;
-        q.rewardXp = xp;
-        return q;
+    static const QStringList boardKeys = {
+        QStringLiteral("kill_rats"), QStringLiteral("kill_goblins"),
+        QStringLiteral("kill_skeletons"), QStringLiteral("kill_orcs"),
+        QStringLiteral("fetch_herb")
     };
-
-    quests.append(make("kill_rats", "Vermin in the Mines",
-                       "Rats have overrun the first floor. Cull them.",
-                       "Guildmaster", 1, "Large Rat", 5, 200, 500));
-    quests.append(make("kill_goblins", "Goblin Troubles",
-                       "Goblins raid the supply caravans. Drive them off.",
-                       "Captain of the Guard", 3, "Goblin", 8, 500, 1500));
-    quests.append(make("kill_skeletons", "The Restless Dead",
-                       "Skeletons stir in the crypts. Put them to rest.",
-                       "Priest of Light", 7, "Skeleton", 10, 1000, 3000));
-    quests.append(make("kill_orcs", "Orc Warband",
-                       "An orc warband holds the deep halls. Break them.",
-                       "Guildmaster", 10, "Orc", 12, 2500, 7500));
-    quests.append(make("fetch_herb", "Medicinal Herbs",
-                       "The temple needs moonpetal herbs from the upper floors.",
-                       "Temple Acolyte", 2, QString(), 0, 300, 800));
-
-    BoardQuest fetch = quests.last();
-    fetch.isFetch = true;
-    fetch.fetchItem = "Moonpetal";
-    quests[quests.size() - 1] = fetch;
-
+    for (const QString& key : boardKeys) {
+        const QuestDefinition* d = QuestEcs::instance().definition(key);
+        if (!d || d->isMain()) continue;
+        BoardQuest q;
+        q.id = d->key;
+        q.title = d->title;
+        q.description = d->description;
+        q.giver = d->giver;
+        q.targetFloor = d->targetFloor;
+        q.targetMonster = d->targetMonster;
+        q.killCount = d->killTarget;
+        q.rewardGold = d->rewardGold;
+        q.rewardXp = d->rewardXp;
+        q.isFetch = d->kind == QuestKind::BoardFetch;
+        q.fetchItem = d->fetchItem;
+        quests.append(q);
+    }
     return quests;
 }
 
@@ -66,87 +61,48 @@ BoardQuest QuestBoardDialog::questById(const QString& id) {
 bool QuestBoardDialog::acceptQuest(const QString& id) {
     BoardQuest q = questById(id);
     if (q.id.isEmpty()) return false;
-    if (s_accepted.contains(id)) return false;
-    s_accepted.append(id);
+    if (!QuestEcs::instance().accept(activeCharacterIndex(), id)) return false;
     JournalDialog::addEntry(QStringLiteral("Quest"),
         QStringLiteral("Accepted quest: %1").arg(q.title));
     return true;
 }
 
 bool QuestBoardDialog::isAccepted(const QString& id) {
-    return s_accepted.contains(id);
+    return QuestEcs::instance().isAccepted(activeCharacterIndex(), id);
 }
 
 QStringList QuestBoardDialog::acceptedQuests() {
-    return s_accepted;
+    return QuestEcs::instance().accepted(activeCharacterIndex());
 }
 
 bool QuestBoardDialog::reportKill(const QString& monsterName, int floor) {
-    bool any = false;
-    for (const QString& id : s_accepted) {
-        BoardQuest q = questById(id);
-        if (q.id.isEmpty() || q.isFetch) continue;
-        if (q.targetMonster != monsterName) continue;
-        if (q.targetFloor != 0 && q.targetFloor != floor) continue;
-        int current = s_kills.value(id, 0);
-        if (current < q.killCount) {
-            s_kills[id] = current + 1;
-            any = true;
-        }
-    }
-    return any;
+    return QuestEcs::instance().reportKill(activeCharacterIndex(), monsterName, floor);
 }
 
 bool QuestBoardDialog::reportFetch(const QString& itemId) {
-    bool any = false;
-    for (const QString& id : s_accepted) {
-        BoardQuest q = questById(id);
-        if (q.id.isEmpty() || !q.isFetch) continue;
-        if (q.fetchItem != itemId) continue;
-        if (!s_fetched.value(id, false)) {
-            s_fetched[id] = true;
-            any = true;
-        }
-    }
-    return any;
+    return QuestEcs::instance().reportFetch(activeCharacterIndex(), itemId);
 }
 
 bool QuestBoardDialog::isComplete(const QString& id) {
-    BoardQuest q = questById(id);
-    if (q.id.isEmpty()) return false;
-    if (!s_accepted.contains(id)) return false;
-
-    if (q.isFetch) {
-        return s_fetched.value(id, false);
-    }
-    return s_kills.value(id, 0) >= q.killCount;
+    return QuestEcs::instance().isComplete(activeCharacterIndex(), id);
 }
 
 bool QuestBoardDialog::turnIn(const QString& id, int& goldOut, int& xpOut) {
+    ensureParty();
     goldOut = 0;
     xpOut = 0;
 
-    if (!isComplete(id)) return false;
-
-    BoardQuest q = questById(id);
-    goldOut = q.rewardGold;
-    xpOut = q.rewardXp;
+    const int idx = activeCharacterIndex();
+    if (!QuestEcs::instance().turnIn(idx, id, goldOut, xpOut)) return false;
 
     auto *gsm = gameStateManager::instance();
-    gsm->addGold(goldOut);
-
-    // Award XP to all living members.
     auto& members = gsm->getPartyMembers();
-    for (auto& c : members) {
-        if (c.isAlive) {
-            c.addExperience(xpOut);
-        }
+    if (idx >= 0 && idx < members.size()) {
+        gsm->addGold(goldOut, idx);
+        members[idx].addExperience(xpOut);
     }
 
-    s_accepted.removeAll(id);
-    s_kills.remove(id);
-    s_fetched.remove(id);
-
+    const BoardQuest q = questById(id);
     JournalDialog::addEntry(QStringLiteral("Quest"),
         QStringLiteral("Completed quest: %1 (+%2 gold, +%3 XP)")
             .arg(q.title).arg(goldOut).arg(xpOut));
@@ -154,21 +110,20 @@ bool QuestBoardDialog::turnIn(const QString& id, int& goldOut, int& xpOut) {
 }
 
 void QuestBoardDialog::reset() {
-    s_accepted.clear();
-    s_kills.clear();
-    s_fetched.clear();
+    QuestEcs::instance().reset();
+}
+
+void QuestBoardDialog::refresh() {
+    refreshList();
+    refreshDetail();
 }
 
 int QuestBoardDialog::questKills(const QString& id) {
-    const BoardQuest q = questById(id);
-    if (q.id.isEmpty() || q.isFetch) return 0;
-    return s_kills.value(id, 0);
+    return QuestEcs::instance().kills(activeCharacterIndex(), id);
 }
 
 bool QuestBoardDialog::questFetched(const QString& id) {
-    const BoardQuest q = questById(id);
-    if (q.id.isEmpty() || !q.isFetch) return false;
-    return s_fetched.value(id, false);
+    return QuestEcs::instance().fetched(activeCharacterIndex(), id);
 }
 
 // --- UI ---
@@ -188,6 +143,9 @@ void QuestBoardDialog::setupUi() {
 
     auto *filterLayout = new QHBoxLayout;
     filterLayout->addWidget(new QLabel(tr("Posted Quests:")));
+    m_activeLabel = new QLabel;
+    filterLayout->addWidget(m_activeLabel);
+    filterLayout->addStretch();
     mainLayout->addLayout(filterLayout);
 
     m_questList = new QListWidget;
@@ -223,17 +181,23 @@ void QuestBoardDialog::setupUi() {
 }
 
 void QuestBoardDialog::refreshList() {
+    ensureParty();
     m_questList->clear();
+
+    const int idx = activeCharacterIndex();
+    const auto& members = gameStateManager::instance()->getPartyMembers();
+    const QString activeName = (idx >= 0 && idx < members.size()) ? members.at(idx).name : QString();
+    m_activeLabel->setText(tr("Active: %1").arg(activeName));
 
     for (const BoardQuest& q : availableQuests()) {
         QString label = q.title;
-        if (s_accepted.contains(q.id)) {
+        if (isAccepted(q.id)) {
             label += isComplete(q.id) ? tr(" [Done]") : tr(" [Active]");
         }
         new QListWidgetItem(label, m_questList);
     }
 
-    m_countLabel->setText(tr("Accepted: %1").arg(s_accepted.size()));
+    m_countLabel->setText(tr("Accepted: %1").arg(acceptedQuests().size()));
 
     if (m_questList->count() > 0) {
         m_questList->setCurrentRow(0);
@@ -253,11 +217,11 @@ void QuestBoardDialog::refreshDetail() {
     QString status;
     if (isComplete(q.id)) {
         status = tr("<b>Status:</b> Complete — return for reward<br>");
-    } else if (s_accepted.contains(q.id)) {
+    } else if (isAccepted(q.id)) {
         if (q.isFetch) {
             status = tr("<b>Status:</b> Accepted — find the %1<br>").arg(q.fetchItem);
         } else {
-            int kills = s_kills.value(q.id, 0);
+            int kills = QuestEcs::instance().kills(activeCharacterIndex(), q.id);
             status = tr("<b>Status:</b> Accepted — %1 / %2 killed<br>")
                 .arg(kills).arg(q.killCount);
         }
@@ -279,7 +243,7 @@ void QuestBoardDialog::refreshDetail() {
 
     // Turn In is only meaningful for a completed, accepted quest.
     m_turnInBtn->setEnabled(isComplete(q.id));
-    m_acceptBtn->setEnabled(!s_accepted.contains(q.id));
+    m_acceptBtn->setEnabled(!isAccepted(q.id));
 }
 
 void QuestBoardDialog::onQuestSelected(QListWidgetItem *item) {
@@ -297,7 +261,7 @@ void QuestBoardDialog::onAcceptClicked() {
 
     const BoardQuest& q = quests[row];
 
-    if (s_accepted.contains(q.id)) {
+    if (isAccepted(q.id)) {
         QMessageBox::information(this, tr("Quest Board"),
                                  tr("You have already accepted this quest."));
         return;

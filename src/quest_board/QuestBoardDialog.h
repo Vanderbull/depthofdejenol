@@ -76,6 +76,9 @@ private slots:
     void onTurnInClicked();
     void onExitClicked();
 
+public:
+    void refresh();
+
 private:
     void setupUi();
     void refreshList();
@@ -84,6 +87,7 @@ private:
     QListWidget *m_questList = nullptr;
     QTextEdit *m_detailText = nullptr;
     QLabel *m_countLabel = nullptr;
+    QLabel *m_activeLabel = nullptr;
     QPushButton *m_acceptBtn = nullptr;
     QPushButton *m_turnInBtn = nullptr;
     QPushButton *m_exitBtn = nullptr;

@@ -1,10 +1,46 @@
 #include "QuestChainDialog.h"
+#include "ecs/QuestEcs.h"
 #include "core/CityDialogSize.h"
 #include "src/core/QuestChain.h"
 #include "gameStateManager.h"
-#include "src/core/DungeonLevelState.h"
 #include <QtWidgets>
 #include <QMessageBox>
+
+QuestChainDialog* QuestChainDialog::s_instance = nullptr;
+
+QuestChainDialog* QuestChainDialog::instance()
+{
+    if (!s_instance) s_instance = new QuestChainDialog(nullptr);
+    return s_instance;
+}
+
+void QuestChainDialog::showDialog(QWidget* parent, bool modal)
+{
+    Q_UNUSED(parent);
+    QuestChainDialog* dlg = instance();
+    dlg->refreshList();
+    dlg->updateDetail();
+
+    if (dlg->isVisible()) {
+        dlg->raise();
+        dlg->activateWindow();
+        return;
+    }
+
+    dlg->setModal(modal);
+    if (modal) {
+        dlg->exec();
+    } else {
+        dlg->show();
+        dlg->raise();
+        dlg->activateWindow();
+    }
+}
+
+static void ensureParty()
+{
+    QuestEcs::instance().ensureParty(gameStateManager::instance()->getPartyMembers().size());
+}
 
 QuestChainDialog::QuestChainDialog(QWidget *parent) : QDialog(parent) {
     setupUi();
@@ -29,6 +65,10 @@ void QuestChainDialog::setupUi() {
     m_progressLabel = new QLabel(tr(""));
     m_progressLabel->setAlignment(Qt::AlignCenter);
     mainLayout->addWidget(m_progressLabel);
+
+    m_activeLabel = new QLabel;
+    m_activeLabel->setAlignment(Qt::AlignCenter);
+    mainLayout->addWidget(m_activeLabel);
 
     // Split layout: step list on left, detail on right
     auto *splitLayout = new QHBoxLayout;
@@ -61,105 +101,68 @@ void QuestChainDialog::setupUi() {
 }
 
 void QuestChainDialog::refreshList() {
-    m_stepList->clear();
-
-    // Get current progress from game state
+    ensureParty();
     gameStateManager* gsm = gameStateManager::instance();
-    int deepestFloor = gsm->getGameValue("DeepestFloor").toInt();
-    if (deepestFloor < 1) {
-        // Track deepest floor from current dungeon level
-        deepestFloor = gsm->getGameValue("DungeonLevel").toInt();
-    }
+    const int idx = gsm->getActiveCharacterIndex();
+    const auto& members = gsm->getPartyMembers();
+    m_activeLabel->setText(tr("Active: %1").arg(idx >= 0 && idx < members.size() ? members.at(idx).name : QString()));
 
-    // Get defeated boss floors from registry
-    QList<int> defeatedBosses;
-    for (int i = 1; i <= 15; ++i) {
-        if (DungeonLevelRegistry::instance().hasLevel(i)) {
-            if (DungeonLevelRegistry::instance().levelForEdit(i).bossDefeated) {
-                defeatedBosses.append(i);
-            }
+    const int step = QuestEcs::instance().mainStep(idx);
+    const bool complete = QuestEcs::instance().isMainComplete(idx);
+    const QList<QuestStep> steps = QuestChain::steps();
+    m_stepList->clear();
+    for (int i = 0; i < steps.size(); ++i) {
+        QString status;
+        if (complete || i < step) {
+            status = "[Done]";
+        } else if (i == step) {
+            status = "[Active]";
+        } else {
+            status = "[Locked]";
         }
+        m_stepList->addItem(QString("%1 %2").arg(status).arg(steps.at(i).title));
     }
 
-    // Get items held by party
-    QStringList itemsHeld;
-    auto& members = gsm->getPartyMembers();
-    for (const auto& member : members) {
-        for (const auto& item : member.inventory) {
-            if (!itemsHeld.contains(item.name)) {
-                itemsHeld.append(item.name);
-            }
-        }
-    }
-
-    QList<QuestStep> steps = QuestChain::steps();
-    for (const QuestStep& step : steps) {
-        QString status = QuestChain::isStepComplete(step, deepestFloor, defeatedBosses, itemsHeld)
-                             ? "[Done]"
-                             : "[Active]";
-        QString text = QString("%1 %2").arg(status).arg(step.title);
-        m_stepList->addItem(text);
+    if (complete) {
+        m_progressLabel->setText(tr("Main quest complete"));
+    } else {
+        m_progressLabel->setText(tr("Step %1 of %2").arg(step + 1).arg(steps.size()));
     }
 }
 
 void QuestChainDialog::updateDetail() {
-    // Get current progress
+    ensureParty();
     gameStateManager* gsm = gameStateManager::instance();
-    int deepestFloor = gsm->getGameValue("DeepestFloor").toInt();
-    if (deepestFloor < 1) {
-        deepestFloor = gsm->getGameValue("DungeonLevel").toInt();
-    }
+    const int idx = gsm->getActiveCharacterIndex();
+    const int step = QuestEcs::instance().mainStep(idx);
+    const bool complete = QuestEcs::instance().isMainComplete(idx);
+    const QList<QuestStep> steps = QuestChain::steps();
 
-    QList<int> defeatedBosses;
-    for (int i = 1; i <= 15; ++i) {
-        if (DungeonLevelRegistry::instance().hasLevel(i)) {
-            if (DungeonLevelRegistry::instance().levelForEdit(i).bossDefeated) {
-                defeatedBosses.append(i);
-            }
-        }
-    }
-
-    QStringList itemsHeld;
-    auto& members = gsm->getPartyMembers();
-    for (const auto& member : members) {
-        for (const auto& item : member.inventory) {
-            if (!itemsHeld.contains(item.name)) {
-                itemsHeld.append(item.name);
-            }
-        }
-    }
-
-    int nextIdx = QuestChain::nextStepIndex(deepestFloor, defeatedBosses, itemsHeld);
-    int totalSteps = QuestChain::stepCount();
-    int completedSteps = totalSteps - (nextIdx >= 0 ? 1 : 0);
-
-    if (QuestChain::isChainComplete(deepestFloor, defeatedBosses, itemsHeld)) {
-        m_progressLabel->setText(tr("<b><font color='gold'>Quest Complete!</font></b>"));
+    if (complete || step >= steps.size()) {
+        m_progressLabel->setText(tr("Main quest complete"));
         m_detailText->setHtml(tr("<h3>The Prince of Devils is defeated!</h3>"
-                                  "<p>You have completed the main quest. The gate is closed forever.</p>"));
-    } else if (nextIdx >= 0) {
-        QuestStep step = QuestChain::step(nextIdx);
-        m_progressLabel->setText(tr("Step %1 of %2").arg(nextIdx + 1).arg(totalSteps));
-
-        QString html = tr("<h3>%1</h3>").arg(step.title);
-        html += tr("<p><b>Objective:</b> %1</p>").arg(QuestChain::objectiveText(step));
-        html += tr("<p>%1</p>").arg(step.description);
-        html += tr("<hr>");
-        html += tr("<p><b>Rewards:</b></p>");
-        html += tr("<ul>");
-        if (step.rewardGold > 0) {
-            html += tr("<li>%1 gold</li>").arg(step.rewardGold);
-        }
-        if (step.rewardXp > 0) {
-            html += tr("<li>%1 XP</li>").arg(step.rewardXp);
-        }
-        html += tr("</ul>");
-
-        m_detailText->setHtml(html);
-    } else {
+                                "<p>You have completed the main quest. The gate is closed forever.</p>"));
+        return;
+    }
+    if (step < 0 || step >= steps.size()) {
         m_progressLabel->setText(tr(""));
         m_detailText->setHtml(tr("<p>No active quest.</p>"));
+        return;
     }
+
+    const QuestStep& s = steps.at(step);
+    m_progressLabel->setText(tr("Step %1 of %2").arg(step + 1).arg(steps.size()));
+
+    QString html = tr("<h3>%1</h3>").arg(s.title);
+    html += tr("<p><b>Objective:</b> %1</p>").arg(QuestChain::objectiveText(s));
+    html += tr("<p>%1</p>").arg(s.description);
+    html += tr("<hr>");
+    html += tr("<p><b>Rewards:</b></p>");
+    html += tr("<ul>");
+    if (s.rewardGold > 0) html += tr("<li>%1 gold</li>").arg(s.rewardGold);
+    if (s.rewardXp > 0) html += tr("<li>%1 XP</li>").arg(s.rewardXp);
+    html += tr("</ul>");
+    m_detailText->setHtml(html);
 }
 
 void QuestChainDialog::onStepSelected(QListWidgetItem *item) {
@@ -169,4 +172,9 @@ void QuestChainDialog::onStepSelected(QListWidgetItem *item) {
 
 void QuestChainDialog::onExitClicked() {
     accept();
+}
+
+void QuestChainDialog::refresh() {
+    refreshList();
+    updateDetail();
 }
