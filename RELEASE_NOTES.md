@@ -1,6 +1,15 @@
 # Release Notes
 
-**Latest:** v7.27.31 — ECS Quests + Combined City Quest Dialog
+**Latest:** v7.27.33 — Quest Close Fix + Dungeon Movement Buttons Removed
+
+## v7.27.33 — Quest Close Fix + Dungeon Movement Buttons Removed (2026-12-31)
+
+`QuestDialog` now remembers its owning window; Exit and window-close hide it and return focus to the city instead of rejecting/closing out of the city. The dungeon Movement group (`^`, `v`, `<`, `>`, `Rotate L`, `Rotate R`, `Back`) was removed; keyboard movement/rotation/back remains.
+
+### Verified
+- Clean debug build green.
+- `make check` PASS (all guards).
+- ECS probe PASS.
 
 ## v7.27.31 — ECS Quests + Combined City Quest Dialog (2026-12-31)
 

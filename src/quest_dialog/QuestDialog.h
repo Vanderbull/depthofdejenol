@@ -25,6 +25,9 @@ public:
 private slots:
     void onExitClicked();
 
+protected:
+    void closeEvent(QCloseEvent *event) override;
+
 private:
     void setupUi();
 
@@ -32,6 +35,7 @@ private:
     QuestBoardDialog *m_board = nullptr;
     QuestChainDialog *m_main = nullptr;
     QPushButton *m_exitBtn = nullptr;
+    QWidget *m_owner = nullptr;
 
     static QuestDialog* s_instance;
 };

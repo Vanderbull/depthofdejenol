@@ -1452,35 +1452,6 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     rightPanelLayout->addWidget(spellSlotBox);
     refreshSpellSlotButtons();
 
-    // 5. Directional Buttons (Movement)
-    QGroupBox *moveBox = new QGroupBox("Movement");
-    QGridLayout *moveLayout = new QGridLayout(moveBox);
-    m_upButton = new QPushButton("^");
-    m_downButton = new QPushButton("v");
-    m_leftButton = new QPushButton("<");
-    m_rightButton = new QPushButton(">");
-    // Rotate
-    m_rotateLeftButton = new QPushButton("Rotate L");
-    m_rotateRightButton = new QPushButton("Rotate R");
-    // Auto-backtrack
-    m_backtrackButton = new QPushButton("Back");
-    m_backtrackButton->setToolTip("Retrace your steps");
-    moveLayout->addWidget(m_rotateLeftButton, 0, 0);
-    moveLayout->addWidget(m_upButton, 0, 1);
-    moveLayout->addWidget(m_rotateRightButton, 0, 2);
-    moveLayout->addWidget(m_leftButton, 1, 0);
-    moveLayout->addWidget(m_downButton, 1, 1);
-    moveLayout->addWidget(m_rightButton, 1, 2);
-    moveLayout->addWidget(m_backtrackButton, 2, 0, 1, 3);
-    rightPanelLayout->addWidget(moveBox);
-    // Connections (Movements)
-    connect(m_upButton, &QPushButton::clicked, this, &DungeonDialog::moveForward);
-    connect(m_downButton, &QPushButton::clicked, this, &DungeonDialog::moveBackward);
-    connect(m_leftButton, &QPushButton::clicked, this, &DungeonDialog::moveStepLeft);
-    connect(m_rightButton, &QPushButton::clicked, this, &DungeonDialog::moveStepRight);
-    connect(m_rotateLeftButton, &QPushButton::clicked, this, &DungeonDialog::on_rotateLeftButton_clicked);
-    connect(m_rotateRightButton, &QPushButton::clicked, this, &DungeonDialog::on_rotateRightButton_clicked);
-    connect(m_backtrackButton, &QPushButton::clicked, this, &DungeonDialog::on_backtrackButton_clicked);
     // Connections (Actions)
 //    connect(m_fightButton, &QPushButton::clicked, this, &DungeonDialog::on_fightButton_clicked);
 //    connect(m_spellButton, &QPushButton::clicked, this, &DungeonDialog::on_spellButton_clicked);

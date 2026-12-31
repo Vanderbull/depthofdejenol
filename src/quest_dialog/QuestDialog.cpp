@@ -8,6 +8,7 @@
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QTabWidget>
+#include <QCloseEvent>
 
 QuestDialog* QuestDialog::s_instance = nullptr;
 
@@ -26,8 +27,8 @@ QuestDialog* QuestDialog::instance()
 
 void QuestDialog::showDialog(QWidget* parent, bool modal, Tab startTab)
 {
-    Q_UNUSED(parent);
     QuestDialog* dlg = instance();
+    dlg->m_owner = parent;
     dlg->m_tabs->setCurrentIndex(startTab == Main ? 1 : 0);
     if (startTab == Main) dlg->m_main->refresh();
     else dlg->m_board->refresh();
@@ -88,5 +89,20 @@ void QuestDialog::setupUi()
 
 void QuestDialog::onExitClicked()
 {
-    reject();
+    if (m_owner) {
+        m_owner->raise();
+        m_owner->activateWindow();
+    }
+    hide();
+}
+
+void QuestDialog::closeEvent(QCloseEvent *event)
+{
+    // Closing the quest window must never tear down or exit the city.
+    if (m_owner) {
+        m_owner->raise();
+        m_owner->activateWindow();
+    }
+    hide();
+    event->accept();
 }

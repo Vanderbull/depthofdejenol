@@ -245,12 +245,6 @@ public:
     QTextBrowser *m_messageLog;
     // Buttons
     QMap<QString, QPushButton*> m_controls;
-    QPushButton *m_upButton;
-    QPushButton *m_downButton;
-    QPushButton *m_leftButton;
-    QPushButton *m_rightButton;
-    QPushButton *m_rotateLeftButton;
-    QPushButton *m_rotateRightButton;
     // Gold Management Members
     QLabel *m_goldLabel;
     void updateGoldLabel();
@@ -374,7 +368,6 @@ public:
     QSet<int> m_hungerWarned;
     // Auto-backtrack
     void on_backtrackButton_clicked();
-    QPushButton* m_backtrackButton = nullptr;
     // Diagonal movement
     void moveDiagonalForwardLeft();
     void moveDiagonalForwardRight();
