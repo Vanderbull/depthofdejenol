@@ -1,6 +1,36 @@
 # Release Notes
 
-**Latest:** v7.27.36 — Monster Spawn ECS Dialog Wiring
+**Latest:** v7.27.37 — Monsters Spawn Only When the Party Leaves the Level
+
+## v7.27.37 — Monsters Spawn Only When the Party Leaves the Level
+
+Floor generation/entry no longer spawns lairs or the boss; the level is empty
+on arrival. `spawnLevelMonstersOnLeave()` runs before the leave snapshot and
+spawns missing lairs (and a non-defeated boss), so the monsters are present
+when the party returns. Returning restores the saved floor without the old
+30% respawn. Wandering triggers are not invoked during exploration; the helper
+is retained for deferred/future use. Legacy `Unknown` migrated monsters are not
+duplicated. Spawn candidates come from retained room tiles (persisted and
+restored) or, for old saves without a layout, visited floor tiles; they never
+use walls or stairs. Restoring a level also regenerates its deterministic
+wall/room layout and removes the snapshot stairs from obstacles, so stale
+walls from the previous floor cannot block the stairs up. Loading an old save
+with empty roomTiles backfills them from the deterministic layout, so restored
+floors do not fall back to a tiny visited set and saves written later carry
+the layout. Chutes and pit falls now use the same leave path (spawn + store the
+current floor) as stairs, so those transitions no longer bypass monster
+spawning/saving. Entering the dungeon from the city also rebuilds the ECS from
+the floor and spawns missing lairs/boss, storing the floor; level-to-level
+transitions still spawn on leave.
+
+### Verified
+- Clean debug build green.
+- `make check` PASS (all guards).
+- Monster spawn ECS probe PASS.
+- Dungeon snapshot roundtrip probe PASS (`roomTiles` + monsters persist).
+- Savegame load probe PASS when saves exist (skips on a fresh/empty save
+  directory; old roomTiles backfilled, layouts regenerate, stairs walkable).
+- No GUI runtime playtest (headless wiring/build only).
 
 ## v7.27.36 — Monster Spawn ECS Dialog Wiring (2026-12-31)
 

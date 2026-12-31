@@ -18,7 +18,7 @@ void DungeonHandlers::handlePit(DungeonDialog* dialog, int x, int y)
         if (QRandomGenerator::global()->bounded(100) < 25) {
             dialog->logMessage("<font color='orange'>The floor crumbles away! You tumble to the level below...</font>");
             int nextLevel = gameStateManager::instance()->getGameValue("DungeonLevel").toInt() + 1;
-            dialog->enterLevel(nextLevel);
+            dialog->leaveFloorAndEnterLevel(nextLevel);
         }
     }
 }
@@ -79,7 +79,7 @@ void DungeonHandlers::handleTrap(DungeonDialog* dialog, int x, int y)
             if (QRandomGenerator::global()->bounded(100) < 25) {
                 dialog->logMessage("<font color='orange'>You tumble to the level below...</font>");
                 int nextLevel = gsm->getGameValue("DungeonLevel").toInt() + 1;
-                dialog->enterLevel(nextLevel);
+                dialog->leaveFloorAndEnterLevel(nextLevel);
             }
         } else if (trapType == "Snare") {
             if (members[0].isAlive) {
@@ -112,7 +112,7 @@ void DungeonHandlers::handleChute(DungeonDialog* dialog, int x, int y)
         gameStateManager* gsm = gameStateManager::instance();
         int nextLevel = gsm->getGameValue("DungeonLevel").toInt() + 1;
         // 3. Trigger Level Transition
-        dialog->enterLevel(nextLevel);
+        dialog->leaveFloorAndEnterLevel(nextLevel);
     }
 };
 

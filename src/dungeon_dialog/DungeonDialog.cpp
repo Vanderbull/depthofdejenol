@@ -550,7 +550,6 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
                 }
             }
         }
-        spawnWanderingMonster(); // locked door opened/passed: wandering monsters stir
     }
     syncFloorDoorsToMaps();
     // Record current position as a breadcrumb before moving
@@ -619,9 +618,6 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
     }
 
     DungeonHandlers::handleEncounters(this, newX, newY);
-    // Wandering monsters stir as the player moves (dynamic spawns, indefinite
-    // respawn — a level is never permanently cleared).
-    spawnWanderingMonster();
     DungeonHandlers::handlePit(this, newX, newY); // Added pit check
     
     // v6.2.0 slice 6.2c: stepping on a rune-lever activates it (skill-gated).
@@ -1132,37 +1128,8 @@ int currentLevel = gsm->getGameValue("DungeonLevel").toInt();
         
     }
     syncFloorTrapsToMaps();
-    // Laired monsters (fixed locations): a fixed number of lairs at
-    // predetermined coordinates (room centers / chest tiles) with specific
-    // monster types (weighted by the floor's depth band). Their presence is
-    // still subject to spawn/respawn chances: leaving, resting in town and
-    // returning can repopulate a lair (see the registry respawn).
-    {
-        const int lairCount = 3;
-        const QPair<int, int> playerPair = getCurrentPosition();
-        const QPoint playerPos(playerPair.first, playerPair.second);
-        QList<QPoint> lairCandidates;
-        for (const auto& roomTile : m_roomFloorTiles.values()) {
-            const QPoint p(roomTile.first, roomTile.second);
-            const bool stair = (p.x() == m_stairsUpPosition.first && p.y() == m_stairsUpPosition.second)
-                            || (p.x() == m_stairsDownPosition.first && p.y() == m_stairsDownPosition.second);
-            if (p == playerPos || stair)
-                continue;
-            if (m_treasurePositions.contains(roomTile))
-                continue;
-            lairCandidates.append(p);
-        }
-
-        QStringList pool = thematicMonsters;
-        if (pool.isEmpty()) pool = {"Orc"};
-        FloorSpawnRules rules;
-        rules.weightedPool = EncounterBuilder::weightedExpansion(pool, monsterTable, currentLevel);
-        rules.lairTiles = lairCandidates;
-        rules.lairCount = lairCount;
-        rules.wanderingChancePercent = 0;
-        monsterEcs().spawnLairs(rules, rng);
-    }
-    syncFloorMonstersToMaps();
+    // Laired monsters are spawned when the party leaves the level (see
+    // spawnLevelMonstersOnLeave); generation intentionally leaves them absent.
     if (currentLevel == 1) {
         QList<QPair<int, int>> wallList = m_obstaclePositions.values();
         bool placed = false;
@@ -1489,6 +1456,17 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     // Pin the scene rect so the view can scale it up to fill the window.
     m_dungeonScene->setSceneRect(0, 0, 300, 300);
     enterLevel(initialLevel); // Use initialLevel retrieved from GameState
+
+    // Entering the dungeon from the city is a fresh entry point: populate the
+    // floor with missing lairs/boss and persist them so an immediate save keeps
+    // them. Level-to-level transitions still use the leave path. Rebuild the ECS
+    // first so a new dialog cannot inherit stale entities from the previous floor.
+    if (!m_inAbyss) {
+        rebuildEcsFromMaps();
+        spawnLevelMonstersOnLeave();
+        storeCurrentFloorSnapshot();
+    }
+
     drawMinimap();
     renderWireframeView();
     QTimer::singleShot(0, this, [this]() { fitViewport(); });
@@ -1633,33 +1611,22 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
         rebuildFloorDoors();
         rebuildFloorChests();
         m_roomFloorTiles.clear();
+        if (!snap->roomTiles.isEmpty())
+            m_roomFloorTiles = snap->roomTiles;
 
-        // Some of the cleared monsters have moved back in.
-        QRandomGenerator respawnRng(static_cast<quint32>(level * 7919 + 13));
-        const QList<QVariantMap>& table = gameStateManager::instance()->getMonsterData();
-        const QStringList bandPool = EncounterBuilder::thematicMonstersForFloor(table, level);
-        const QList<QString> weightedPool = EncounterBuilder::weightedExpansion(bandPool, table, level);
-        QList<QPoint> respawnTiles;
-        for (int y = 0; y < MAP_SIZE; ++y) {
-            for (int x = 0; x < MAP_SIZE; ++x) {
-                const QPoint p(x, y);
-                const bool stair = (p.x() == m_stairsUpPosition.first && p.y() == m_stairsUpPosition.second)
-                                || (p.x() == m_stairsDownPosition.first && p.y() == m_stairsDownPosition.second);
-                if (m_obstaclePositions.contains({x, y})
-                    || m_treasurePositions.contains({x, y})
-                    || stair)
-                    continue;
-                respawnTiles.append(p);
-            }
-        }
-        FloorSpawnRules respawnRules;
-        respawnRules.weightedPool = weightedPool;
-        respawnRules.originalMonsterCount = theme.monsterCount;
-        respawnRules.respawnFraction = 0.3;
-        respawnRules.respawnTiles = respawnTiles;
-        monsterEcs().respawn(respawnRules, respawnRng);
-        syncFloorMonstersToMaps();
-        registry.levelForEdit(level).monsterPositions = m_monsterPositions;
+        // Rebuild the deterministic wall/room layout. The snapshot does not store
+        // obstacles; leaving the previous floor's obstacle set here can put rocks
+        // on stairs/rooms. Regenerate with the level seed and keep the snapshot's
+        // rooms/stairs authoritative.
+        QRandomGenerator levelRng(level + 12345);
+        generateRandomObstacles(40, levelRng);
+        if (!snap->roomTiles.isEmpty())
+            m_roomFloorTiles = snap->roomTiles;
+        m_obstaclePositions.remove(snap->stairsUp);
+        m_obstaclePositions.remove(snap->stairsDown);
+
+        // The snapshot contains the monsters spawned when the party last left this
+        // level; returning must not spawn a fresh wave.
 
         QPair<int, int> landing = movingUp ? m_stairsDownPosition : m_stairsUpPosition;
         gsm->setDungeonLevel(level);
@@ -1695,21 +1662,8 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
     // v6.2.0 slice 6.2c: place a rune-lever puzzle linked to a locked chest.
     generatePuzzles(levelRng);
 
-    // 3. Boss floors get their guardian placed on a room tile.
-    if (theme.isBossFloor && !theme.bossName.isEmpty()) {
-        QList<QPair<int, int>> roomTiles = m_roomFloorTiles.values();
-        if (!roomTiles.isEmpty()) {
-            QPair<int, int> bossPos = roomTiles.at(levelRng.bounded(roomTiles.size()));
-            if (bossPos != m_stairsUpPosition && bossPos != m_stairsDownPosition) {
-                if (monsterEcs().spawnBoss(theme.bossName,
-                                           QPoint(bossPos.first, bossPos.second), true)) {
-                    syncFloorMonstersToMaps();
-                    logMessage(QString("<font color='red'>A dreadful presence stirs: %1!</font>")
-                               .arg(theme.bossName));
-                }
-            }
-        }
-    }
+    // 3. Boss floors are populated when the party leaves the level (see
+    // spawnLevelMonstersOnLeave); generation intentionally leaves them absent.
 
     // 4. Determine Landing Position
     // Arrive at the Down stairs if moving Up, or Up stairs if moving Down
@@ -1721,6 +1675,7 @@ void DungeonDialog::enterLevel(int level, bool movingUp)
     snap.depth = level;
     snap.generated = true;
     snap.monsterPositions = m_monsterPositions;
+    snap.roomTiles = QSet<QPair<int, int>>(m_roomFloorTiles.begin(), m_roomFloorTiles.end());
     snap.treasurePositions = m_treasurePositions;
     snap.visitedTiles = m_visitedTiles;
     snap.stairsUp = m_stairsUpPosition;
@@ -3050,6 +3005,106 @@ bool DungeonDialog::hasLivingCombatMonster() const
     return false;
 }
 
+void DungeonDialog::spawnLevelMonstersOnLeave()
+{
+    gameStateManager* gsm = gameStateManager::instance();
+    const int level = qMax(1, gsm->getGameValue("DungeonLevel").toInt());
+    const QList<QVariantMap>& monsterTable = gsm->getMonsterData();
+    QStringList pool = getThematicMonsters(level);
+    if (pool.isEmpty()) pool = {"Orc"};
+
+    bool hasLair = false;
+    bool hasBoss = false;
+    bool hasUnknown = false;
+    for (const MonsterState& monster : monsterEcs().aliveMonsters()) {
+        switch (monster.origin) {
+        case MonsterOrigin::Lair: hasLair = true; break;
+        case MonsterOrigin::Boss: hasBoss = true; break;
+        case MonsterOrigin::Unknown: hasUnknown = true; break;
+        default: break;
+        }
+    }
+
+    // Legacy/migrated entries are Unknown; do not duplicate them on leave.
+    if (hasUnknown) {
+        syncFloorMonstersToMaps();
+        return;
+    }
+
+    const QPair<int, int> playerPair = getCurrentPosition();
+    const QPoint playerPos(playerPair.first, playerPair.second);
+
+    // Prefer retained room tiles; if an old snapshot has no layout, use visited
+    // floor tiles (never walls) rather than guessing the whole map.
+    QList<QPair<int, int>> spawnTiles = m_roomFloorTiles.values();
+    if (spawnTiles.isEmpty())
+        spawnTiles = QList<QPair<int, int>>(m_visitedTiles.begin(), m_visitedTiles.end());
+    if (spawnTiles.isEmpty()) {
+        syncFloorMonstersToMaps();
+        return;
+    }
+
+    // Lairs: up to 3 room tiles, avoiding stairs/player/treasure/water/pits.
+    if (!hasLair) {
+        QList<QPoint> lairCandidates;
+        for (const auto& tile : spawnTiles) {
+            const QPoint p(tile.first, tile.second);
+            const bool stair = (p.x() == m_stairsUpPosition.first && p.y() == m_stairsUpPosition.second)
+                            || (p.x() == m_stairsDownPosition.first && p.y() == m_stairsDownPosition.second);
+            if (p == playerPos || stair || m_treasurePositions.contains(tile)
+                || m_waterPositions.contains(tile) || m_pitPositions.contains(tile))
+                continue;
+            if (monsterEcs().positionTaken(p))
+                continue;
+            lairCandidates.append(p);
+        }
+        if (!lairCandidates.isEmpty()) {
+            FloorSpawnRules rules;
+            rules.weightedPool = EncounterBuilder::weightedExpansion(pool, monsterTable, level);
+            rules.lairTiles = lairCandidates;
+            rules.lairCount = 3;
+            rules.wanderingChancePercent = 0;
+            QRandomGenerator lairRng(static_cast<quint32>(level * 104729u + 17u));
+            monsterEcs().spawnLairs(rules, lairRng);
+        }
+    }
+
+    // Boss: spawn a missing guardian on leave, but never after it is defeated.
+    FloorTheme theme = m_inAbyss ? AbyssThemes::forLevel(level)
+                                : DungeonThemes::forLevel(level);
+    if (theme.isBossFloor && !theme.bossName.isEmpty()) {
+        bool bossDefeated = false;
+        DungeonLevelRegistry* reg = m_inAbyss ? &m_abyssRegistry
+                                             : &DungeonLevelRegistry::instance();
+        if (const LevelSnapshot* snap = reg->level(level))
+            bossDefeated = snap->bossDefeated;
+
+        if (!bossDefeated && !hasBoss) {
+            const QList<QPair<int, int>> roomTiles = spawnTiles;
+            QRandomGenerator bossRng(static_cast<quint32>(level * 7919u + 313u));
+            QPoint bossPos(-1, -1);
+            for (int i = 0; i < roomTiles.size(); ++i) {
+                const QPair<int, int> tile = roomTiles.at(bossRng.bounded(roomTiles.size()));
+                const QPoint p(tile.first, tile.second);
+                const bool stair = (p.x() == m_stairsUpPosition.first && p.y() == m_stairsUpPosition.second)
+                                || (p.x() == m_stairsDownPosition.first && p.y() == m_stairsDownPosition.second);
+                if (stair || p == playerPos || monsterEcs().positionTaken(p)
+                    || m_waterPositions.contains(tile) || m_pitPositions.contains(tile))
+                    continue;
+                bossPos = p;
+                break;
+            }
+            if (bossPos != QPoint(-1, -1)) {
+                monsterEcs().spawnBoss(theme.bossName, bossPos, true);
+                logMessage(QString("<font color='red'>A dreadful presence stirs: %1!</font>")
+                           .arg(theme.bossName));
+            }
+        }
+    }
+
+    syncFloorMonstersToMaps();
+}
+
 void DungeonDialog::handlePartyWipe()
 {
     stopCombatTick();
@@ -3121,6 +3176,7 @@ void DungeonDialog::storeCurrentFloorSnapshot()
     snap.depth = level;
     snap.generated = true;
     snap.monsterPositions = m_monsterPositions;
+    snap.roomTiles = QSet<QPair<int, int>>(m_roomFloorTiles.begin(), m_roomFloorTiles.end());
     snap.treasurePositions = m_treasurePositions;
     snap.visitedTiles = m_visitedTiles;
     snap.stairsUp = m_stairsUpPosition;
@@ -3730,8 +3786,6 @@ void DungeonDialog::on_restButton_clicked()
     // Resting also relights the torch.
     restForTorch();
     SoundEffects::instance()->play(SoundEffects::Type::Rest);
-    // Wandering monsters stir while resting (dynamic spawns, indefinite respawn).
-    spawnWanderingMonster();
 }
 
 // One context-aware stairs action: which way you go depends on which stair
@@ -3836,6 +3890,15 @@ void DungeonDialog::rotate(int step)
     renderWireframeView();
 }
 
+void DungeonDialog::leaveFloorAndEnterLevel(int nextLevel, bool movingUp)
+{
+    // Any level transition must populate the floor being left before leaving it;
+    // otherwise chutes/pits would bypass the leave spawn and the saved floor.
+    spawnLevelMonstersOnLeave();
+    storeCurrentFloorSnapshot();
+    enterLevel(nextLevel, movingUp);
+}
+
 void DungeonDialog::transitionLevel(StairDirection direction)
 {
     gameStateManager* gsm = gameStateManager::instance();
@@ -3855,6 +3918,8 @@ void DungeonDialog::transitionLevel(StairDirection direction)
         logMessage("There are no stairs here to take.");
         return;
     }
+    // Populate the level's lairs/boss only when the party leaves it.
+    spawnLevelMonstersOnLeave();
     // Persist the floor we're leaving so fog/exploration and state survive.
     storeCurrentFloorSnapshot();
     if (isGoingUp) {
@@ -3894,6 +3959,8 @@ void DungeonDialog::handleSurfaceExit()
 {
     // Log the exit for the user
     logMessage("You climb the stairs and emerge into the bright sunlight of The City.");
+    // Populate the level's lairs/boss only when the party leaves it.
+    spawnLevelMonstersOnLeave();
     // Persist the floor before leaving so fog/exploration and state survive.
     storeCurrentFloorSnapshot();
     // Drop dead bodies from the roster (they are in the morgue) before returning

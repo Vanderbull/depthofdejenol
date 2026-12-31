@@ -19,6 +19,9 @@ struct LevelSnapshot {
 
     // Where things are.
     QMap<QPair<int, int>, QString> monsterPositions;
+    // Floor layout retained for spawning/rendering after restore. Without this,
+    // a restored floor must fall back to visited tiles rather than guess walls.
+    QSet<QPair<int, int>> roomTiles;
     QMap<QPair<int, int>, QString> treasurePositions;
     // Post-combat loot chests (6.4a): tile -> loot item names in the chest.
     QMap<QPair<int, int>, QStringList> lootChests;

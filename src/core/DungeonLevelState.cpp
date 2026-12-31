@@ -1,3 +1,4 @@
+#include "DungeonFloorGenerator.h"
 #include "DungeonLevelState.h"
 #include <QVariantMap>
 #include <QVariantList>
@@ -96,6 +97,7 @@ QVariantMap LevelSnapshot::toMap() const {
     m["level"] = level;
     m["generated"] = generated;
     m["monsters"] = monsterMapToList(monsterPositions);
+    m["roomTiles"] = positionsToList(roomTiles);
     m["treasures"] = monsterMapToList(treasurePositions);
     m["lootChests"] = lootChestsToList(lootChests);
     m["droppedItems"] = droppedItemsToList(droppedItems);
@@ -149,6 +151,7 @@ void LevelSnapshot::loadFromMap(const QVariantMap& map) {
     depth = map.value("depth", level).toInt();
     generated = map.value("generated", false).toBool();
     monsterPositions = listToMonsterMap(map.value("monsters").toList());
+    roomTiles = listToPositions(map.value("roomTiles").toList());
     treasurePositions = listToMonsterMap(map.value("treasures").toList());
     lootChests = listToLootChests(map.value("lootChests").toList());
     droppedItems = listToDroppedItems(map.value("droppedItems").toList());
@@ -265,6 +268,14 @@ void DungeonLevelRegistry::loadFromMap(const QVariantMap& map) {
     for (const QVariant& v : map.value("levels").toList()) {
         LevelSnapshot snap;
         snap.loadFromMap(v.toMap());
+        // Old saves predate roomTiles. Regenerate the deterministic room layout
+        // so restored floors do not fall back to a tiny visited set and saves
+        // written later carry the layout. Non-empty saves are authoritative.
+        if (snap.generated && snap.roomTiles.isEmpty()) {
+            QRandomGenerator rng(snap.level + 12345);
+            const DungeonFloorLayout layout = generateFloorLayout(rng, 30, 40);
+            snap.roomTiles = layout.roomTiles;
+        }
         m_levels[snap.level] = snap;
     }
 }

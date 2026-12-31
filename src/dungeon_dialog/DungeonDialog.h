@@ -457,6 +457,7 @@ public:
     void handleMovement(int actionIndex);
     void handleSurfaceExit();
     void transitionLevel(StairDirection direction);
+    void leaveFloorAndEnterLevel(int nextLevel, bool movingUp = false);
     void tryUseStairs(bool goingUp);
     void storeCurrentFloorSnapshot();
     void rotate(int step);
@@ -464,10 +465,10 @@ public:
     // Helper functions
     void logMessage(const QString& message); 
     void spawnMonsters(const QString& monsterType, int count);
-    // Wandering monsters (dynamic spawns): spawned on movement/door-opening/rest
-    // and respawn indefinitely, so a level is never permanently cleared. Group
-    // size capped at 4 groups of up to 4 (pack enemies).
+    // Wandering helper: retained for deferred/future spawning, but not invoked
+    // during exploration in this slice; lairs/boss spawn on level exit.
     void spawnWanderingMonster();
+    void spawnLevelMonstersOnLeave();
     void revealAroundPlayer(int x, int y, int z);
     void populateRandomTreasures(int level, int treasureCount, QRandomGenerator& rng);
     void processTreasureOpening();
