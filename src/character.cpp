@@ -1,4 +1,6 @@
 #include "character.h"
+
+#include "core/Resistances.h"
 #include "GuildCatalog.h"
 #include <cmath>
 #include "src/items/ItemDatabase.h"
@@ -73,6 +75,36 @@ static QList<HeldItem> loadInventoryFromVariant(const QVariant& var) {
     return {};
 }
 
+namespace {
+QVariantMap resistanceMapFromMap(const QVariantMap& map)
+{
+    QVariantMap res = map.value("Resistances").toMap();
+    if (res.isEmpty())
+        res = map.value("resistances").toMap();
+    if (res.isEmpty()) {
+        const QStringList& names = resistanceSlotNames();
+        for (int i = 0; i < kResistanceSlots; ++i) {
+            const QString key = QStringLiteral("Res") + names.at(i);
+            if (map.contains(key))
+                res.insert(names.at(i), map.value(key));
+        }
+    }
+    return res;
+}
+
+void loadResistances(const QVariantMap& map, int16_t out[kResistanceSlots])
+{
+    const QVariantMap res = resistanceMapFromMap(map);
+    const QStringList& names = resistanceSlotNames();
+    for (int i = 0; i < kResistanceSlots; ++i) {
+        bool ok = false;
+        const int value = res.value(names.at(i), 0).toInt(&ok);
+        out[i] = qBound<int>(0, value, 100);
+        Q_UNUSED(ok)
+    }
+}
+} // namespace
+
 QVariantMap Character::toMap() const {
     QVariantMap map;
     map["Age"]          = age;
@@ -93,6 +125,12 @@ QVariantMap Character::toMap() const {
     map["Dexterity"]    = dexterity;
     map["StatPoints"]   = statPoints;
     map["SkillPoints"] = m_skillPoints;
+
+    QVariantMap resistanceValues;
+    const QStringList& resistanceNames = resistanceSlotNames();
+    for (int i = 0; i < kResistanceSlots; ++i)
+        resistanceValues.insert(resistanceNames.at(i), static_cast<int>(resistances[i]));
+    map["Resistances"] = resistanceValues;
 
     // Serialize skill levels.
     QVariantMap skillLevelMap;
@@ -193,6 +231,7 @@ void Character::loadFromMap(const QVariantMap &map) {
     maxHp        = map.value("MaxHP").toInt();
     gold         = map.value("Gold").toLongLong();
     M579B        = map.value("BankGold").toLongLong();
+    loadResistances(map, resistances);
     
     strength     = map.value("Strength").toInt();
     intelligence = map.value("Intelligence").toInt();

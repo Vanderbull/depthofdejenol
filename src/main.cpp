@@ -25,6 +25,7 @@
 #include <QWidget>
 
 #include "src/ui/Theme.h"
+#include "core/Logger.h"
 #include "src/ui/BlackLandsStyle.h"
 #include "src/loadingscreen/LoadingScreen.h"
 #include "src/storyDialog.h"
@@ -96,6 +97,24 @@ int main(int argc, char *argv[]) {
     QString platform = "xcb"; // default for normal run
     qputenv("QT_QPA_PLATFORM", qPrintable(platform));
     QApplication a(argc, argv);
+
+    // Route all Qt terminal output to logs/blacklands.log. ECS code adds
+    // entity/component context through logEcs().
+    const QString logDir = qEnvironmentVariable("BLACKLANDS_LOG_DIR");
+    const QString levelName = qEnvironmentVariable("BLACKLANDS_LOG_LEVEL");
+    Logger::Level minLevel = Logger::Level::Debug;
+    if (levelName == "info")
+        minLevel = Logger::Level::Info;
+    else if (levelName == "warning")
+        minLevel = Logger::Level::Warning;
+    else if (levelName == "error")
+        minLevel = Logger::Level::Error;
+    else if (levelName == "off")
+        minLevel = Logger::Level::Off;
+
+    Logger::instance().init(logDir.isEmpty() ? QString("logs") : logDir,
+                           "blacklands.log", minLevel);
+    qInfo().noquote() << "[startup] blacklands" << qApp->applicationFilePath();
 
     // Make the bundled Arial family available before any UI/font dialog opens.
     loadBundledFonts();

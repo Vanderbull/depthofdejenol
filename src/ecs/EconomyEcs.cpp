@@ -1,5 +1,7 @@
 #include "EconomyEcs.h"
 
+#include "core/Logger.h"
+
 #include <QJsonArray>
 #include <QJsonValue>
 
@@ -57,6 +59,16 @@ QList<HeldItem> itemsFromJson(const QJsonArray& array)
 
 } // namespace
 
+namespace {
+void logEcsOp(std::uint64_t entity, const QString& component, const QString& operation,
+              const QString& detail, Logger::Level level = Logger::Level::Debug)
+{
+    Logger::instance().logEcs(entity, component,
+                             QStringLiteral("%1: %2").arg(operation, detail),
+                             level, QStringLiteral("EconomyEcs"));
+}
+} // namespace
+
 EconomyEcs& EconomyEcs::instance()
 {
     static EconomyEcs economy;
@@ -88,6 +100,8 @@ bool EconomyEcs::ensureParty(int count)
         m_inventory.insert(id, InventoryComponent{});
         m_vaultInventory.insert(id, VaultInventoryComponent{});
         m_memberEntities.insert(index, id);
+        logEcsOp(id, "PartyMember", "ensureParty",
+                 QString("created member=%1 partySize=%2").arg(index).arg(m_memberEntities.size()));
     }
     return true;
 }
@@ -108,37 +122,81 @@ bool EconomyEcs::loadFromParty(const Party& party)
         m_vaultGold[id].banked = qMax<int64_t>(0, member.M579B);
         m_inventory[id].items = member.inventory;
         m_vaultInventory[id].items = member.bankInventory;
+        logEcsOp(id, "PartyMember", "loadFromParty",
+                 QString("gold=%1 bank=%2 inventory=%3 vault=%4")
+                     .arg(member.gold).arg(member.M579B)
+                     .arg(member.inventory.size()).arg(member.bankInventory.size()));
     }
+    Logger::instance().info(QStringLiteral("seeded Party members=%1").arg(party.members.size()),
+                           QStringLiteral("EconomyEcs"));
     return true;
 }
 
 bool EconomyEcs::depositGold(int member, qint64 amount)
 {
-    if (amount <= 0)
+    if (amount <= 0) {
+        logEcsOp(0, "Gold", "depositGold",
+                 QString("member=%1 amount=%2 FAILED: non-positive amount").arg(member).arg(amount),
+                 Logger::Level::Warning);
         return false;
+    }
     const EconomyEntityId id = entityForMember(member);
-    if (id == 0)
+    if (id == 0) {
+        logEcsOp(0, "Gold", "depositGold",
+                 QString("member=%1 amount=%2 FAILED: unknown member").arg(member).arg(amount),
+                 Logger::Level::Warning);
         return false;
-    if (amount > m_gold[id].onHand)
+    }
+    if (amount > m_gold[id].onHand) {
+        logEcsOp(id, "Gold", "depositGold",
+                 QString("member=%1 amount=%2 FAILED: onHand=%3")
+                     .arg(member).arg(amount).arg(m_gold[id].onHand),
+                 Logger::Level::Warning);
         return false;
+    }
 
+    const qint64 beforeGold = m_gold[id].onHand;
+    const qint64 beforeBank = m_vaultGold[id].banked;
     m_gold[id].onHand -= amount;
     m_vaultGold[id].banked += amount;
+    logEcsOp(id, "Gold", "depositGold",
+             QString("member=%1 amount=%2 onHand %3 -> %4 bank %5 -> %6")
+                 .arg(member).arg(amount).arg(beforeGold).arg(m_gold[id].onHand)
+                 .arg(beforeBank).arg(m_vaultGold[id].banked));
     return true;
 }
 
 bool EconomyEcs::withdrawGold(int member, qint64 amount)
 {
-    if (amount <= 0)
+    if (amount <= 0) {
+        logEcsOp(0, "Gold", "withdrawGold",
+                 QString("member=%1 amount=%2 FAILED: non-positive amount").arg(member).arg(amount),
+                 Logger::Level::Warning);
         return false;
+    }
     const EconomyEntityId id = entityForMember(member);
-    if (id == 0)
+    if (id == 0) {
+        logEcsOp(0, "Gold", "withdrawGold",
+                 QString("member=%1 amount=%2 FAILED: unknown member").arg(member).arg(amount),
+                 Logger::Level::Warning);
         return false;
-    if (amount > m_vaultGold[id].banked)
+    }
+    if (amount > m_vaultGold[id].banked) {
+        logEcsOp(id, "Gold", "withdrawGold",
+                 QString("member=%1 amount=%2 FAILED: banked=%3")
+                     .arg(member).arg(amount).arg(m_vaultGold[id].banked),
+                 Logger::Level::Warning);
         return false;
+    }
 
+    const qint64 beforeGold = m_gold[id].onHand;
+    const qint64 beforeBank = m_vaultGold[id].banked;
     m_vaultGold[id].banked -= amount;
     m_gold[id].onHand += amount;
+    logEcsOp(id, "Gold", "withdrawGold",
+             QString("member=%1 amount=%2 onHand %3 -> %4 bank %5 -> %6")
+                 .arg(member).arg(amount).arg(beforeGold).arg(m_gold[id].onHand)
+                 .arg(beforeBank).arg(m_vaultGold[id].banked));
     return true;
 }
 
@@ -158,10 +216,18 @@ bool EconomyEcs::partyPoolDeposit(int activeMember, qint64& deposited)
         m_gold[id].onHand = 0;
     }
 
-    if (total <= 0)
+    if (total <= 0) {
+        logEcsOp(active, "Gold", "partyPoolDeposit",
+                 QString("active=%1 FAILED: total on-hand gold=0").arg(activeMember),
+                 Logger::Level::Warning);
         return false;
+    }
+    const qint64 beforeBank = m_vaultGold[active].banked;
     m_vaultGold[active].banked += total;
     deposited = total;
+    logEcsOp(active, "Gold", "partyPoolDeposit",
+             QString("active=%1 pooled=%2 bank %3 -> %4")
+                 .arg(activeMember).arg(total).arg(beforeBank).arg(m_vaultGold[active].banked));
     return true;
 }
 
@@ -169,10 +235,22 @@ bool EconomyEcs::depositItem(int member, int inventoryIndex)
 {
     const EconomyEntityId id = entityForMember(member);
     if (id == 0 || inventoryIndex < 0 ||
-        inventoryIndex >= m_inventory[id].items.size())
+        inventoryIndex >= m_inventory[id].items.size()) {
+        logEcsOp(id, "Inventory", "depositItem",
+                 QString("member=%1 slot=%2 FAILED: invalid inventory slot")
+                     .arg(member).arg(inventoryIndex),
+                 Logger::Level::Warning);
         return false;
+    }
 
+    const QString name = m_inventory[id].items.at(inventoryIndex).name;
+    const int beforeCount = m_inventory[id].items.size();
     m_vaultInventory[id].items.append(m_inventory[id].items.takeAt(inventoryIndex));
+    logEcsOp(id, "Inventory", "depositItem",
+             QString("member=%1 slot=%2 item='%3' inventory %4 -> %5 vault %6 -> %7")
+                 .arg(member).arg(inventoryIndex).arg(name)
+                 .arg(beforeCount).arg(m_inventory[id].items.size())
+                 .arg(m_vaultInventory[id].items.size() - 1).arg(m_vaultInventory[id].items.size()));
     return true;
 }
 
@@ -180,19 +258,40 @@ bool EconomyEcs::withdrawItem(int member, int vaultIndex)
 {
     const EconomyEntityId id = entityForMember(member);
     if (id == 0 || vaultIndex < 0 ||
-        vaultIndex >= m_vaultInventory[id].items.size())
+        vaultIndex >= m_vaultInventory[id].items.size()) {
+        logEcsOp(id, "VaultInventory", "withdrawItem",
+                 QString("member=%1 slot=%2 FAILED: invalid vault slot")
+                     .arg(member).arg(vaultIndex),
+                 Logger::Level::Warning);
         return false;
+    }
 
+    const QString name = m_vaultInventory[id].items.at(vaultIndex).name;
+    const int beforeVault = m_vaultInventory[id].items.size();
     m_inventory[id].items.append(m_vaultInventory[id].items.takeAt(vaultIndex));
+    logEcsOp(id, "VaultInventory", "withdrawItem",
+             QString("member=%1 slot=%2 item='%3' vault %4 -> %5 inventory %6 -> %7")
+                 .arg(member).arg(vaultIndex).arg(name)
+                 .arg(beforeVault).arg(m_vaultInventory[id].items.size())
+                 .arg(m_inventory[id].items.size() - 1).arg(m_inventory[id].items.size()));
     return true;
 }
 
 bool EconomyEcs::addItemToMember(int member, const HeldItem& item)
 {
     const EconomyEntityId id = entityForMember(member);
-    if (id == 0)
+    if (id == 0) {
+        logEcsOp(0, "Inventory", "addItemToMember",
+                 QString("member=%1 item='%2' FAILED: unknown member")
+                     .arg(member).arg(item.name),
+                 Logger::Level::Warning);
         return false;
+    }
+    const int before = m_inventory[id].items.size();
     m_inventory[id].items.append(item);
+    logEcsOp(id, "Inventory", "addItemToMember",
+             QString("member=%1 item='%2' id=%3 inventory %4 -> %5")
+                 .arg(member).arg(item.name).arg(int(item.M4E97)).arg(before).arg(m_inventory[id].items.size()));
     return true;
 }
 
@@ -201,63 +300,121 @@ bool EconomyEcs::removeItemFromMember(int member, int inventoryIndex, QString& r
     const EconomyEntityId id = entityForMember(member);
     if (id == 0 || inventoryIndex < 0 || inventoryIndex >= m_inventory[id].items.size()) {
         reason = "Invalid inventory slot.";
+        logEcsOp(id, "Inventory", "removeItemFromMember",
+                 QString("member=%1 slot=%2 FAILED: invalid inventory slot")
+                     .arg(member).arg(inventoryIndex),
+                 Logger::Level::Warning);
         return false;
     }
     const QString name = m_inventory[id].items.at(inventoryIndex).name;
+    const int before = m_inventory[id].items.size();
     m_inventory[id].items.removeAt(inventoryIndex);
     reason = QString("Removed %1.").arg(name);
+    logEcsOp(id, "Inventory", "removeItemFromMember",
+             QString("member=%1 slot=%2 item='%3' inventory %4 -> %5")
+                 .arg(member).arg(inventoryIndex).arg(name)
+                 .arg(before).arg(m_inventory[id].items.size()));
     return true;
 }
 
 bool EconomyEcs::setMemberInventory(int member, const QList<HeldItem>& items)
 {
     const EconomyEntityId id = entityForMember(member);
-    if (id == 0)
+    if (id == 0) {
+        logEcsOp(0, "Inventory", "setMemberInventory",
+                 QString("member=%1 count=%2 FAILED: unknown member").arg(member).arg(items.size()),
+                 Logger::Level::Warning);
         return false;
+    }
+    const int before = m_inventory[id].items.size();
     m_inventory[id].items = items;
+    logEcsOp(id, "Inventory", "setMemberInventory",
+             QString("member=%1 count %2 -> %3")
+                 .arg(member).arg(before).arg(m_inventory[id].items.size()));
     return true;
 }
 
 bool EconomyEcs::setMemberVaultInventory(int member, const QList<HeldItem>& items)
 {
     const EconomyEntityId id = entityForMember(member);
-    if (id == 0)
+    if (id == 0) {
+        logEcsOp(0, "VaultInventory", "setMemberVaultInventory",
+                 QString("member=%1 count=%2 FAILED: unknown member").arg(member).arg(items.size()),
+                 Logger::Level::Warning);
         return false;
+    }
+    const int before = m_vaultInventory[id].items.size();
     m_vaultInventory[id].items = items;
+    logEcsOp(id, "VaultInventory", "setMemberVaultInventory",
+             QString("member=%1 count %2 -> %3")
+                 .arg(member).arg(before).arg(m_vaultInventory[id].items.size()));
     return true;
 }
 
 bool EconomyEcs::setMemberGold(int member, qint64 amount)
 {
     const EconomyEntityId id = entityForMember(member);
-    if (id == 0)
+    if (id == 0) {
+        logEcsOp(0, "Gold", "setMemberGold",
+                 QString("member=%1 amount=%2 FAILED: unknown member").arg(member).arg(amount),
+                 Logger::Level::Warning);
         return false;
+    }
+    const qint64 before = m_gold[id].onHand;
     m_gold[id].onHand = qMax<qint64>(0, amount);
+    logEcsOp(id, "Gold", "setMemberGold",
+             QString("member=%1 amount=%2 onHand %3 -> %4")
+                 .arg(member).arg(amount).arg(before).arg(m_gold[id].onHand));
     return true;
 }
 
 bool EconomyEcs::setMemberBankGold(int member, qint64 amount)
 {
     const EconomyEntityId id = entityForMember(member);
-    if (id == 0)
+    if (id == 0) {
+        logEcsOp(0, "VaultGold", "setMemberBankGold",
+                 QString("member=%1 amount=%2 FAILED: unknown member").arg(member).arg(amount),
+                 Logger::Level::Warning);
         return false;
+    }
+    const qint64 before = m_vaultGold[id].banked;
     m_vaultGold[id].banked = qMax<int64_t>(0, amount);
+    logEcsOp(id, "VaultGold", "setMemberBankGold",
+             QString("member=%1 amount=%2 banked %3 -> %4")
+                 .arg(member).arg(amount).arg(before).arg(m_vaultGold[id].banked));
     return true;
 }
 
 bool EconomyEcs::changeBankGold(int member, qint64 delta)
 {
     const EconomyEntityId id = entityForMember(member);
-    if (id == 0)
+    if (id == 0) {
+        logEcsOp(0, "VaultGold", "changeBankGold",
+                 QString("member=%1 delta=%2 FAILED: unknown member").arg(member).arg(delta),
+                 Logger::Level::Warning);
         return false;
+    }
     if (delta >= 0) {
+        const qint64 before = m_vaultGold[id].banked;
         m_vaultGold[id].banked += delta;
+        logEcsOp(id, "VaultGold", "changeBankGold",
+                 QString("member=%1 delta=%2 banked %3 -> %4")
+                     .arg(member).arg(delta).arg(before).arg(m_vaultGold[id].banked));
         return true;
     }
     const qint64 amount = -delta;
-    if (amount > m_vaultGold[id].banked)
+    if (amount > m_vaultGold[id].banked) {
+        logEcsOp(id, "VaultGold", "changeBankGold",
+                 QString("member=%1 delta=%2 FAILED: banked=%3")
+                     .arg(member).arg(delta).arg(m_vaultGold[id].banked),
+                 Logger::Level::Warning);
         return false;
+    }
+    const qint64 before = m_vaultGold[id].banked;
     m_vaultGold[id].banked -= amount;
+    logEcsOp(id, "VaultGold", "changeBankGold",
+             QString("member=%1 delta=%2 banked %3 -> %4")
+                 .arg(member).arg(delta).arg(before).arg(m_vaultGold[id].banked));
     return true;
 }
 
@@ -273,6 +430,8 @@ bool EconomyEcs::writeToParty(Party& party) const
         member.inventory = m_inventory.value(id).items;
         member.bankInventory = m_vaultInventory.value(id).items;
     }
+    Logger::instance().debug(QStringLiteral("projected Party members=%1").arg(party.members.size()),
+                            QStringLiteral("EconomyEcs"));
     return true;
 }
 
@@ -293,30 +452,67 @@ bool EconomyEcs::partyDepositItems(int activeMember, int& deposited)
         deposited += source.size();
         source.clear();
     }
+    if (deposited > 0)
+        logEcsOp(active, "Inventory", "partyDepositItems",
+                 QString("active=%1 deposited=%2")
+                     .arg(activeMember).arg(deposited));
+    else
+        logEcsOp(active, "Inventory", "partyDepositItems",
+                 QString("active=%1 FAILED: no items").arg(activeMember),
+                 Logger::Level::Warning);
     return deposited > 0;
 }
 
 bool EconomyEcs::earnGold(int member, qint64 amount)
 {
-    if (amount <= 0)
+    if (amount <= 0) {
+        logEcsOp(0, "Gold", "earnGold",
+                 QString("member=%1 amount=%2 FAILED: non-positive amount").arg(member).arg(amount),
+                 Logger::Level::Warning);
         return false;
+    }
     const EconomyEntityId id = entityForMember(member);
-    if (id == 0)
+    if (id == 0) {
+        logEcsOp(0, "Gold", "earnGold",
+                 QString("member=%1 amount=%2 FAILED: unknown member").arg(member).arg(amount),
+                 Logger::Level::Warning);
         return false;
+    }
+    const qint64 before = m_gold[id].onHand;
     m_gold[id].onHand += amount;
+    logEcsOp(id, "Gold", "earnGold",
+             QString("member=%1 amount=%2 onHand %3 -> %4")
+                 .arg(member).arg(amount).arg(before).arg(m_gold[id].onHand));
     return true;
 }
 
 bool EconomyEcs::spendGold(int member, qint64 amount)
 {
-    if (amount <= 0)
+    if (amount <= 0) {
+        logEcsOp(0, "Gold", "spendGold",
+                 QString("member=%1 amount=%2 FAILED: non-positive amount").arg(member).arg(amount),
+                 Logger::Level::Warning);
         return false;
+    }
     const EconomyEntityId id = entityForMember(member);
-    if (id == 0)
+    if (id == 0) {
+        logEcsOp(0, "Gold", "spendGold",
+                 QString("member=%1 amount=%2 FAILED: unknown member").arg(member).arg(amount),
+                 Logger::Level::Warning);
         return false;
-    if (amount > m_gold[id].onHand)
+    }
+    if (amount > m_gold[id].onHand) {
+        logEcsOp(id, "Gold", "spendGold",
+                 QString("member=%1 amount=%2 FAILED: onHand=%3")
+                     .arg(member).arg(amount).arg(m_gold[id].onHand),
+                 Logger::Level::Warning);
         return false;
+    }
+    const qint64 before = m_gold[id].onHand;
     m_gold[id].onHand -= amount;
+    logEcsOp(id, "Gold", "spendGold",
+             QString("member=%1 amount=%2 onHand %3 -> %4")
+                 .arg(member).arg(amount).arg(before).arg(m_gold[id].onHand));
     return true;
 }
 
@@ -415,11 +611,15 @@ bool EconomyEcs::loadFromJson(const QJsonObject& json)
     const qulonglong persistedNext = json.value("nextEntityId").toString().toULongLong(&nextOk);
     if (nextOk)
         m_nextEntityId = qMax<EconomyEntityId>(m_nextEntityId, persistedNext);
+    Logger::instance().info(QStringLiteral("loaded ECS JSON entities=%1").arg(size),
+                           QStringLiteral("EconomyEcs"));
     return true;
 }
 
 void EconomyEcs::reset()
 {
+    Logger::instance().info(QStringLiteral("reset entities=%1").arg(m_memberEntities.size()),
+                           QStringLiteral("EconomyEcs"));
     m_gold.clear();
     m_vaultGold.clear();
     m_inventory.clear();

@@ -46,6 +46,7 @@ INCLUDEPATH += $$PWD/src/core
 #--------------------------------------------------
 SOURCES += \
     src/core/savegameVersion.cpp \
+    src/core/Logger.cpp \
     src/core/gameStateManager.cpp \
     src/partymanager/PartyManager.cpp \
     src/core/audioManager.cpp \
@@ -174,6 +175,8 @@ HEADERS += src/core/DungeonLevelState.h
 SOURCES += src/core/DungeonLevelState.cpp
 HEADERS += src/core/FloorChests.h
 SOURCES += src/core/FloorChests.cpp
+HEADERS += src/core/Logger.h
+HEADERS += src/core/Resistances.h
 HEADERS += src/core/FloorMonsters.h
 SOURCES += src/core/FloorMonsters.cpp
 HEADERS += src/core/FloorTraps.h
@@ -388,7 +391,7 @@ lessThan(VERSION_INT, 0): VERSION_INT = 0
 # Bump MAJOR for the first finishable release or a fundamental rework.
 # Bump MINOR for new features/mechanics. Bump PATCH for fixes/balance/polish.
 SEMVER_MAJOR = "7"
-SEMVER_MINOR = "28"
+SEMVER_MINOR = "29"
 SEMVER_PATCH = 0
 SEMVER = \"$${SEMVER_MAJOR}.$${SEMVER_MINOR}.$${SEMVER_PATCH}\"
 

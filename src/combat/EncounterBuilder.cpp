@@ -1,4 +1,6 @@
 #include "EncounterBuilder.h"
+
+#include "core/Resistances.h"
 #include "CombatActions.h"
 #include "src/core/Endgame.h"
 #include "src/core/MonsterBalance.h"
@@ -41,6 +43,11 @@ int bandHigh(int floorLevel) { return qMin(DungeonThemes::MAX_DEPTH, floorLevel 
 int bandOf(int offset) { return offset <= -2 ? 0 : offset == -1 ? 1 : offset == 0 ? 2 : offset == 1 ? 3 : 4; }
 
 } // namespace
+
+void EncounterBuilder::applyResistancesFromMap(CombatParticipant& p, const QVariantMap& monsterData)
+{
+    applyResistanceMap(p.resistances, monsterData);
+}
 
 QList<CombatParticipant> EncounterBuilder::buildEncounter(
     const QString& monsterName,
@@ -162,6 +169,7 @@ QList<CombatParticipant> EncounterBuilder::buildEncounter(
         p.damageMod = baseDamageMod;
         p.swings = baseSwings;
         p.levelScale = 0;  // Monsters don't scale with level by default
+        applyResistancesFromMap(p, monsterInfo);
 
         // Set abilities based on monster name and bestiary category.
         QString lowerName = monsterName.toLower();

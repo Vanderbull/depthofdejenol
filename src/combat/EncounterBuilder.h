@@ -64,6 +64,7 @@ public:
     // preserving the current hit rate while routing enemy attacks through the
     // 6.1b skill-check path (the mod scales with the monster's level = depth).
     static void applyMonsterSkill(CombatParticipant& p);
+    static void applyResistancesFromMap(CombatParticipant& p, const QVariantMap& monsterData);
 };
 
 #endif // ENCOUNTERBUILDER_H

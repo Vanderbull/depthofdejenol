@@ -12,6 +12,7 @@
 #include <QString>
 
 #include "StatusEffects.h"
+#include "core/Resistances.h"
 
 enum class CombatRow { Front, Back };
 
@@ -93,7 +94,7 @@ struct CombatParticipant {
     // Tick-engine combat modifiers (design §3/§5). Defaults preserve the
     // legacy behaviour when the new formula isn't in play.
     int sizeClass = 0;              // >0 large (easier to hit, more HP scaling), <0 small (evasive)
-    double resistances[10] = {};    // per-element mitigation 0-1 (index 0 = physical/generic)
+    int16_t resistances[kResistanceSlots] = {}; // same 0..100 schema as Character; copied at encounter build
     int guildCombat = 0;            // active guild's combat rating (non-stacking; active guild only)
     double backstabChance = 0.0;    // opening/unalerted backstab chance 0-1
     double critChance = 0.0;        // per-swing crit chance 0-1

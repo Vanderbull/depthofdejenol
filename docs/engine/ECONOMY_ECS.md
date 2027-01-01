@@ -62,6 +62,10 @@ and vault components are `qint64`, and `gameStateManager::addGold`/`spendGold`/e
 accept 64-bit amounts. Bank deposit/withdraw-all and manual amount entry no longer
 cast through `int`, so large vault withdrawals cannot silently truncate.
 
+
+
+ECS mutations are logged by `Logger::logEcs` with entity/component/system
+context and before/after values; see `docs/engine/LOGGING.md`.
 Bank UI: a party-member combo lists every living member; the player inventory
 and vault populate for the selected character, and gold/party operations target
 that index. The dialog refreshes the roster/inventories when `party_data` changes.

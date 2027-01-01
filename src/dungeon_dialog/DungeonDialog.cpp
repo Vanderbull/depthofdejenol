@@ -1945,6 +1945,8 @@ bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
         p.def = 10 + (c.effectiveDexterity() - 10) / 2;
         p.speed = c.effectiveDexterity();
         p.dex = c.effectiveDexterity();
+        for (int i = 0; i < kResistanceSlots; ++i)
+            p.resistances[i] = c.resistances[i];
         p.mana = c.mana;
         p.maxMana = c.maxMana;
 
@@ -2013,6 +2015,7 @@ bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
         boss.level = bossData["level"].toInt();
         boss.damageMod = bossData["damageMod"].toInt();
         boss.swings = bossData["swings"].toInt();
+        EncounterBuilder::applyResistancesFromMap(boss, bossData);
         // Calibrate the boss's combat skill so its attack routes through the
         // 6.1b skill-check path (same calibration as regular monsters).
         EncounterBuilder::applyMonsterSkill(boss);
@@ -2059,6 +2062,8 @@ bool DungeonDialog::startCombatAt(const QPair<int, int>& pos)
             const CombatParticipant& mp = parts.first();
             p.att = mp.att; p.def = mp.def; p.speed = mp.speed; p.dex = mp.dex;
             p.level = mp.level; p.damageMod = mp.damageMod; p.swings = mp.swings;
+            for (int i = 0; i < kResistanceSlots; ++i)
+                p.resistances[i] = mp.resistances[i];
         } else {
             p.att = 5; p.def = 5; p.speed = 5; p.dex = 5; p.level = 1;
         }

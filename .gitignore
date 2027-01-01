@@ -141,3 +141,5 @@ yarn.lock
 
 # nginx
 
+# runtime logs
+logs/

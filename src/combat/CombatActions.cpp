@@ -184,7 +184,7 @@ int CombatActions::attackForRng(int attackerIdx, int targetIndex, QString& resul
                 }
             }
             dmg *= critMult;
-            const double physRes = qBound(0.0, t.resistances[0], 0.95);  // per-current target (§5)
+            const double physRes = resistanceMitigation(t.resistances, 7); // Physical (canonical slot 7)
             dmg = qMax(1, static_cast<int>(dmg * (1.0 - physRes)));  // resistances (§5)
             const bool wasParried = t.isParried;
             const bool wasDefending = t.isDefending;
@@ -490,7 +490,7 @@ int CombatActions::castSpellFor(int casterIdx, int targetIndex, int spellPower, 
 
     // Spell damage: spellPower + caster.att, mitigated by target resistance (§5).
     int damage = spellPower + caster.att;
-    damage = qMax(1, static_cast<int>(damage * (1.0 - qBound(0.0, target.resistances[0], 0.95))));
+    damage = qMax(1, static_cast<int>(damage * (1.0 - resistanceMitigation(target.resistances, 7))));
     target.hp -= damage;
     if (target.hp <= 0) {
         target.hp = 0;

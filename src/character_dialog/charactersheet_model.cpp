@@ -1,4 +1,5 @@
 #include "charactersheet_model.h"
+#include "core/Resistances.h"
 
 #include <QtGlobal>
 
@@ -9,15 +10,6 @@
 #include "core/GameConstants.h"
 
 namespace {
-
-// Core resistance index order (verified in library_dialog.cpp):
-//   0 Fire, 1 Cold, 2 Electric, 3 Mind, 4 Poison, 5 Disease, 6 Magic,
-//   7 Physical, 8 Weapon, 9 Spell, 10 Special, 11 unused.
-// The spec's ten types are Fire..Drain; the core tracks Physical/Weapon/Spell/
-// Special instead of Stone/Paralysis/Drain, so those read 0 here.
-int coreResistIndex(int specIndex) {
-    return (specIndex >= 0 && specIndex <= 6) ? specIndex : -1;
-}
 
 SheetItem toSheetItem(const HeldItem& it, const ItemDatabase& db) {
     SheetItem si;
@@ -113,16 +105,13 @@ CharacterSheetData buildCharacterSheetData(const Character& c) {
     d.vitals.attack = c.effectiveAttack();
     d.vitals.defense = c.effectiveDefense();
 
-    // Resistances: the spec's ten types. Fire..Magic from core indices 0..6;
-    // Stone/Paralysis/Drain are not tracked by the core (it uses
-    // Physical/Weapon/Spell/Special) and read 0.
+    // Resistances: the canonical 12-slot Character schema. Combat copies this
+    // same array into the combat participant; no second array/defaults.
     const QStringList resNames = {"Fire", "Cold", "Electric", "Mind", "Poison",
-                                 "Disease", "Magic", "Stone", "Paralysis", "Drain"};
-    for (int i = 0; i < 10; ++i) {
-        const int coreIdx = coreResistIndex(i);
-        d.vitals.resistances.insert(resNames[i],
-                                    (coreIdx >= 0) ? c.resistances[coreIdx] : 0);
-    }
+                                 "Disease", "Magic", "Physical", "Weapon",
+                                 "Spell", "Special", "Unused"};
+    for (int i = 0; i < kResistanceSlots; ++i)
+        d.vitals.resistances.insert(resNames[i], c.resistances[i]);
 
     // 4. Status & conditions -------------------------------------------------
     d.status.poisoned = (c.statusFlags & GameConstants::Poisoned) != 0;
