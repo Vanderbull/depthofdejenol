@@ -1,6 +1,7 @@
 #include "SpellCastingDialog.h"
 #include "../core/game_resources.h"
 #include "../core/gameStateManager.h"
+#include "src/ecs/CharacterEcs.h"
 
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -428,7 +429,8 @@ SpellResult SpellCastingDialog::castHealingSpell(const QJsonObject& spell)
     int newHP = qMin(c.maxHp, c.hp + healing);
     int actualHealing = newHP - c.hp;
     c.hp = newHP;
-    
+    CharacterEcs::instance().setPartyMember(gsm->getParty(), 0, c);
+
     result.success = true;
     result.healingDone = actualHealing;
     result.message = QString("You cast %1 and recover %2 HP!").arg(spellName).arg(actualHealing);

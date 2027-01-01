@@ -161,8 +161,6 @@ QVariantMap Character::toMap() const {
     map["PlayTimeSeconds"] = playTimeSeconds;
     map["Mana"]         = mana;
     map["MaxMana"]      = maxMana;
-    map["Hunger"]       = hunger;
-    map["MaxHunger"]    = maxHunger;
     map["StatusFlags"] = statusFlags;
     map["isAlive"]      = isAlive;
     map["DungeonLevel"] = dungeonLevel;
@@ -273,10 +271,6 @@ void Character::loadFromMap(const QVariantMap &map) {
 
     mana         = map.value("Mana", 0).toInt();
     maxMana      = map.value("MaxMana", 0).toInt();
-
-    // Default full so saves written before hunger existed do not start starving.
-    hunger       = map.value("Hunger", 100).toInt();
-    maxHunger    = map.value("MaxHunger", 100).toInt();
 
     statusFlags  = map.value("StatusFlags", StatusFlag::None).toUInt();
     // Default true so saves written before this field existed still load as alive.
@@ -880,17 +874,7 @@ bool Character::useConsumable(int inventoryIndex, QString& effectDescription) {
     return true;
 }
 
-// --- Food / hunger ---
-
-void Character::consumeHunger(int amount) {
-    if (amount <= 0) return;
-    hunger = qMax(0, hunger - amount);
-}
-
-void Character::restoreHunger(int amount) {
-    if (amount <= 0) return;
-    hunger = qMin(maxHunger, hunger + amount);
-}
+// --- Food ---
 
 bool Character::eatFood(int inventoryIndex, QString& effectDescription) {
     if (inventoryIndex < 0 || inventoryIndex >= inventory.size()) {
@@ -899,11 +883,6 @@ bool Character::eatFood(int inventoryIndex, QString& effectDescription) {
     }
 
     HeldItem item = inventory[inventoryIndex];
-    const ItemDef* def = ItemDatabase::instance().byName(item.name);
-    if (!def) {
-        effectDescription = QString("Unknown item: %1").arg(item.name);
-        return false;
-    }
 
     // Only real food (type 35) can be eaten. The old check used type 22, which
     // is Amulets — so it accepted jewellery and rejected every actual meal.
@@ -912,11 +891,7 @@ bool Character::eatFood(int inventoryIndex, QString& effectDescription) {
         return false;
     }
 
-    // Food restores hunger based on spellLvl (10 + spellLvl*5, min 10).
-    int restoreAmount = qMax(10, 10 + def->spellLvl * 5);
-    restoreHunger(restoreAmount);
-    effectDescription = QString("You eat the %1. (+%2 hunger)")
-                            .arg(item.name).arg(restoreAmount);
+    effectDescription = QString("You eat the %1.").arg(item.name);
 
     // Decrement charges.
     item.M4ED4--;

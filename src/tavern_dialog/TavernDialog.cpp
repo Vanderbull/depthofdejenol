@@ -3,6 +3,7 @@
 #include "gameStateManager.h"
 #include "src/core/GoldSinks.h"
 #include "character.h"
+#include "src/ecs/CharacterEcs.h"
 #include "src/create_character/createcharacterdialog.h"
 #include "src/race_data/RaceData.h"
 #include <QtWidgets>
@@ -25,14 +26,16 @@ void TavernDialog::setupUi() {
     applyCityDialogSize(this);
 
     auto *mainLayout = new QVBoxLayout(this);
+    mainLayout->setContentsMargins(12, 40, 12, 12);
 
-    // Gold display
-    m_goldLabel = new QLabel;
-    m_goldLabel->setStyleSheet("font-weight: bold; font-size: 14px;");
-    mainLayout->addWidget(m_goldLabel);
+    // Gold display: fixed upper-left corner of the fullscreen tavern window.
+    // No font-size/bold override: match the dungeon's status-bar gold label.
+    m_goldLabel = new QLabel(this);
+    m_goldLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    m_goldLabel->setGeometry(12, 8, 600, 24);
 
     // Whole-party status: one line per character (party capped at 4).
-    QGroupBox *partyGroup = new QGroupBox(tr("Party"));
+    QGroupBox *partyGroup = new QGroupBox(tr("Party Status"));
     auto *partyLayout = new QVBoxLayout(partyGroup);
     m_partyLabel = new QLabel;
     QFont fixed("Monospace");
@@ -44,25 +47,17 @@ void TavernDialog::setupUi() {
 
     mainLayout->addSpacing(10);
 
-    // Cure checkboxes (above the action row)
-    auto *cureGroup = new QGroupBox(tr("Cure Status"));
-    auto *cureLayout = new QHBoxLayout(cureGroup);
-    m_curePoisonCheck = new QCheckBox(tr("Cure Poison"));
-    m_cureBlindCheck = new QCheckBox(tr("Cure Blindness"));
-    cureLayout->addWidget(m_curePoisonCheck);
-    cureLayout->addWidget(m_cureBlindCheck);
-    mainLayout->addWidget(cureGroup);
-
     // Action row: Rest (left) | Cure | Recruit (right)
     auto *actionWidget = new QWidget;
     auto *actionRow = new QHBoxLayout(actionWidget);
     actionWidget->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
 
     m_restBtn = new QPushButton(tr("Rest"));
-    m_restBtn->setToolTip(tr("Rest 8 hours — full HP, mana and hunger"));
+    m_restBtn->setToolTip(tr("Rest the active character 8 hours — free full HP and mana."));
     actionRow->addWidget(m_restBtn);
 
     m_cureBtn = new QPushButton(tr("Cure"));
+    m_cureBtn->setToolTip(tr("Cure poison and blindness for the whole party."));
     actionRow->addWidget(m_cureBtn);
 
     m_recruitBtn = new QPushButton(tr("Recruit"));
@@ -84,15 +79,16 @@ void TavernDialog::setupUi() {
     connect(m_cureBtn, &QPushButton::clicked, this, &TavernDialog::onCureClicked);
     connect(m_exitBtn, &QPushButton::clicked, this, &TavernDialog::onExitClicked);
     connect(m_recruitBtn, &QPushButton::clicked, this, &TavernDialog::onRecruitClicked);
+    m_goldLabel->raise();
 }
 
 void TavernDialog::refreshStatus() {
     auto *gsm = gameStateManager::instance();
-    int partyGold = gsm->getGold();
-    m_goldLabel->setText(tr("Party Gold: %1").arg(partyGold));
+    const long long partyGold = gsm->getGold(gsm->getActiveCharacterIndex());
+    m_goldLabel->setText(tr("Gold: %L1").arg(partyGold));
 
-    // Show the whole party (max 4): one line per character with HP, mana,
-    // hunger and active status.
+    // Show the whole party (max 4): one line per character with HP, mana
+    // and active status.
     const auto& members = gsm->getPartyMembers();
     const int active = gsm->getCurrentCharacterIndex();
 
@@ -107,8 +103,6 @@ void TavernDialog::refreshStatus() {
                            .arg(c.name)
                            .arg(c.hp).arg(c.maxHp)
                            .arg(c.mana).arg(c.maxMana);
-        if (c.maxHunger > 0)
-            line += QString(" — Hunger %1/%2").arg(c.hunger).arg(c.maxHunger);
 
         QStringList statuses;
         if (!c.isAlive || c.hp <= 0) {
@@ -118,10 +112,6 @@ void TavernDialog::refreshStatus() {
             if (c.statusFlags & GameConstants::Blinded) statuses << tr("Blinded");
             if (c.statusFlags & GameConstants::OnFire) statuses << tr("On fire");
             if (c.statusFlags & GameConstants::Snared) statuses << tr("Snared");
-            if (c.maxHunger > 0) {
-                if (c.isStarving()) statuses << tr("Starving");
-                else if (c.isHungerLow()) statuses << tr("Hungry");
-            }
             if (statuses.isEmpty()) statuses << tr("Healthy");
         }
         line += QString(" — %1").arg(statuses.join(", "));
@@ -135,50 +125,64 @@ void TavernDialog::onRestClicked() {
     auto *gsm = gameStateManager::instance();
     const int hours = 8;   // resting is always 8 hours / full recovery
 
-    // Everyone alive pays and is restored: they eat and may need mana/hunger.
-    const auto& members = gsm->getPartyMembers();
-    int livingCount = 0;
-    // HP is the single source of truth; a stale isAlive flag must not skip a
-    // living character (or count a downed one) during rest.
-    for (const auto& c : members) if (c.hp > 0) livingCount++;
-
-    int cost = restCost(hours, livingCount);
-    if (cost > gsm->getGold()) {
-        QMessageBox::warning(this, tr("Not Enough Gold"),
-            tr("Resting %1 hours costs %2 gold.").arg(hours).arg(cost));
+    auto& members = gsm->getPartyMembers();
+    if (members.isEmpty()) {
+        QMessageBox::information(this, tr("Rest"), tr("There are no party members to rest."));
         return;
     }
 
-    if (!gsm->spendGold(cost)) {
-        QMessageBox::warning(this, tr("Error"), tr("Failed to spend gold."));
+    const int active = gsm->getCurrentCharacterIndex();
+    if (active < 0 || active >= members.size()) {
+        QMessageBox::information(this, tr("Rest"), tr("There is no active party member."));
         return;
     }
 
-    // Restore HP, mana and hunger for all living members.
-    auto& mutableMembers = gsm->getPartyMembers();
-    for (auto& c : mutableMembers) {
-        if (c.hp <= 0) continue;
-        c.hp = c.maxHp;
-        c.mana = c.maxMana;
-        c.restoreHunger(hours * 25);
+    auto& target = members[active];
+    if (target.isAlive && !(target.statusFlags & StatusFlag::Dead) &&
+        target.hp == target.maxHp && target.mana == target.maxMana) {
+        QMessageBox::information(this, tr("Rest"),
+                                 tr("%1 is already fully rested.").arg(target.name));
+        return;
     }
 
-    m_log->append(tr("Rested %1 hours. Restored HP, mana and hunger for %2 members. (-%3 gold)")
-                      .arg(hours).arg(livingCount).arg(cost));
+    const bool wasDead = !target.isAlive || target.hp <= 0 ||
+                        (target.statusFlags & StatusFlag::Dead);
+    target.hp = target.maxHp;
+    target.mana = target.maxMana;
+    target.isAlive = true;
+    target.removeStatus(StatusFlag::Dead);
+    CharacterEcs::instance().setPartyMember(gsm->getParty(), active, target);
+
+    m_log->append(tr("Rested %1 for %2 hours%3.")
+                      .arg(target.name)
+                      .arg(hours)
+                      .arg(wasDead ? tr(" (revived)") : QString()));
     refreshStatus();
 }
 
 void TavernDialog::onCureClicked() {
     auto *gsm = gameStateManager::instance();
-    bool curePoison = m_curePoisonCheck->isChecked();
-    bool cureBlind = m_cureBlindCheck->isChecked();
 
-    if (!curePoison && !cureBlind) {
-        QMessageBox::information(this, tr("Cure"), tr("Select at least one status to cure."));
+    // The party status panel is the source of truth; cure every living
+    // party member carrying poison or blindness. No per-status selection.
+    auto& members = gsm->getPartyMembers();
+    bool hasPoison = false;
+    bool hasBlind = false;
+    for (const auto& member : members) {
+        if (!member.isAlive)
+            continue;
+        if (member.statusFlags & GameConstants::Poisoned)
+            hasPoison = true;
+        if (member.statusFlags & GameConstants::Blinded)
+            hasBlind = true;
+    }
+    if (!hasPoison && !hasBlind) {
+        QMessageBox::information(this, tr("Cure"),
+                                 tr("No poison or blindness to cure."));
         return;
     }
 
-    int cost = cureCost(curePoison, cureBlind);
+    int cost = cureCost(true, true);
 
     if (cost > gsm->getGold()) {
         QMessageBox::warning(this, tr("Not Enough Gold"),
@@ -191,23 +195,25 @@ void TavernDialog::onCureClicked() {
         return;
     }
 
-    // Apply cures to all affected members
-    auto& members = gsm->getPartyMembers();
     for (int i = 0; i < members.size(); ++i) {
-        if (!members[i].isAlive) continue;
-        if (curePoison && (members[i].statusFlags & GameConstants::Poisoned)) {
-            members[i].removeStatus(GameConstants::Poisoned);
+        auto& member = members[i];
+        if (!member.isAlive)
+            continue;
+        if (member.statusFlags & GameConstants::Poisoned) {
+            member.removeStatus(GameConstants::Poisoned);
             gsm->setCharacterStatus(i, GameConstants::Poisoned, false);
         }
-        if (cureBlind && (members[i].statusFlags & GameConstants::Blinded)) {
-            members[i].removeStatus(GameConstants::Blinded);
+        if (member.statusFlags & GameConstants::Blinded) {
+            member.removeStatus(GameConstants::Blinded);
             gsm->setCharacterStatus(i, GameConstants::Blinded, false);
         }
     }
 
+    CharacterEcs::instance().seedParty(gsm->getParty());
+
     QStringList cured;
-    if (curePoison) cured << tr("Poison");
-    if (cureBlind) cured << tr("Blindness");
+    if (hasPoison) cured << tr("Poison");
+    if (hasBlind) cured << tr("Blindness");
 
     m_log->append(tr("Cured %1. (-%2 gold)").arg(cured.join(", ")).arg(cost));
     refreshStatus();
@@ -276,11 +282,6 @@ void TavernDialog::onRecruitClicked()
     } else {
         QMessageBox::warning(this, tr("Recruit"), tr("Could not add %1.").arg(picked));
     }
-}
-
-int TavernDialog::restCost(int hours, int livingMembers) {
-    if (hours <= 0 || livingMembers <= 0) return 0;
-    return hours * GoldSinks::restCostPerHour() * livingMembers;
 }
 
 int TavernDialog::cureCost(bool poison, bool blindness) {

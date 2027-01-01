@@ -1,4 +1,5 @@
 #include "gameStateManager.h"
+#include "src/ecs/CharacterEcs.h"
 #include "ecs/EconomyEcs.h"
 #include "ecs/QuestEcs.h"
 #include "src/partymanager/PartyManager.h"
@@ -1023,6 +1024,7 @@ void gameStateManager::removeDeadFromParty()
         saveCharacterToFile(i);
         members.removeAt(i);
     }
+    CharacterEcs::instance().seedParty(m_partyManager->currentParty());
     if (!members.isEmpty()) {
         // Keep the active index valid if the active member was removed.
         if (m_currentCharacterIndex >= members.size())
@@ -1065,7 +1067,11 @@ bool gameStateManager::resurrectCharacterToParty(const QString& name)
 
     // Append to the party — living members are preserved (unlike loadCharacterFromFile).
     m_partyManager->currentParty().members.append(c);
-    setCurrentCharacterIndex(m_partyManager->currentParty().members.size() - 1);
+    auto& party = m_partyManager->currentParty();
+    const int newIndex = party.members.size() - 1;
+    CharacterEcs::instance().ensureParty(party.members.size());
+    CharacterEcs::instance().setPartyMember(party, newIndex, c);
+    setCurrentCharacterIndex(newIndex);
     syncEconomyFromParty();
     refreshUI();
     return true;
@@ -1167,6 +1173,10 @@ bool gameStateManager::addExistingCharacterToParty(const QString& name)
 
     // Append to the current party (in memory) and persist the current save.
     m_partyManager->currentParty().members.append(c);
+    auto& party = m_partyManager->currentParty();
+    const int newIndex = party.members.size() - 1;
+    CharacterEcs::instance().ensureParty(party.members.size());
+    CharacterEcs::instance().setPartyMember(party, newIndex, c);
     syncEconomyFromParty();
     packStateForSaving();
     saveFullGameState(m_currentSaveName);
@@ -1319,6 +1329,8 @@ void gameStateManager::processAgingConsequences() {
         // consequences (decay / death) without aging again.
         const QStringList events = AgingRules::applyYearOfAging(pc, 0);
         if (!events.isEmpty()) {
+            CharacterEcs::instance().setPartyMember(m_partyManager->currentParty(),
+                memberIdx, pc);
             changed = true;
             messages += events;
 
@@ -1630,6 +1642,7 @@ void gameStateManager::initializeParty() {
         c.loadFromMap(character); 
         m_partyManager->currentParty().members.append(c);
     }
+    CharacterEcs::instance().seedParty(m_partyManager->currentParty());
     m_gameStateData["Party"] = m_partyManager->getPartyAsMap();
     emit gameValueChanged("party_data", m_partyManager->getPartyAsMap());
     syncEconomyFromParty();
@@ -1997,7 +2010,11 @@ void gameStateManager::addCharacterToParty(const Character& character) {
         return;
     // 1. Add to the internal list
     m_partyManager->currentParty().members.append(character);
-    
+    auto& party = m_partyManager->currentParty();
+    const int newIndex = party.members.size() - 1;
+    CharacterEcs::instance().ensureParty(party.members.size());
+    CharacterEcs::instance().setPartyMember(party, newIndex, character);
+
     // 2. Notify the UI by sending the whole party map
     // This replaces the old way of updating the 'party' QVariantList
     emit gameValueChanged("party_data", m_partyManager->getPartyAsMap());
@@ -2172,7 +2189,7 @@ void gameStateManager::addExperienceToCharacter(int index, int amount) {
         members[index].level++;
         qDebug() << members[index].name << "leveled up to" << members[index].level;
     }
-
+    CharacterEcs::instance().setPartyMember(m_partyManager->currentParty(), index, members[index]);
     refreshUI();
 }
 
@@ -2254,6 +2271,8 @@ void gameStateManager::setCurrentMana(int value) {
     auto& members = m_partyManager->currentParty().members;
     if (m_currentCharacterIndex >= 0 && m_currentCharacterIndex < members.size()) {
         members[m_currentCharacterIndex].mana = value;
+        CharacterEcs::instance().setPartyMember(m_partyManager->currentParty(),
+            m_currentCharacterIndex, members[m_currentCharacterIndex]);
         refreshUI();
     }
 }
@@ -2600,6 +2619,10 @@ bool gameStateManager::loadFullGameState(const QString& saveName) {
 void gameStateManager::packStateForSaving() {
     if (!syncEconomyToParty())
         qWarning() << "Economy ECS projection was not refreshed before save";
+    auto& party = m_partyManager->currentParty();
+    if (party.members.size() != CharacterEcs::instance().partySize()
+        || !CharacterEcs::instance().applyToParty(party))
+        CharacterEcs::instance().seedParty(party);
     // 1. Convert the live Party object into a QVariantMap
     // Use the PartyManager's party (the live runtime source of truth) so that
     // gold and other runtime changes are captured on save.
@@ -2909,6 +2932,7 @@ void gameStateManager::startNewGamePlus() {
         c.mana = c.maxMana;
         c.isAlive = true;
     }
+    CharacterEcs::instance().seedParty(m_partyManager->currentParty());
 
     // 7. 6.3c: clear the Abyss run so New Game Plus begins in the main dungeon.
     setGameValue("AbyssActive", false);

@@ -62,7 +62,10 @@ public:
     int attackFor(int attackerIdx, int targetIndex, QString& result, bool hitResolved = false);
     // RNG-injected variant for deterministic engine runs. The public attackFor
     // keeps the existing global-RNG behavior for the game.
-    int attackForRng(int attackerIdx, int targetIndex, QString& result, bool hitResolved, QRandomGenerator& rng);
+    // singleSwing=true resolves exactly one melee swing (used by the 100 ms
+    // real-time engine); the default preserves the multi-swing tick behaviour.
+    int attackForRng(int attackerIdx, int targetIndex, QString& result, bool hitResolved,
+                    QRandomGenerator& rng, bool singleSwing = false);
     void defendFor(int actorIdx, QString& result);
     int castSpellFor(int casterIdx, int targetIndex, int spellPower, QString& result);
 

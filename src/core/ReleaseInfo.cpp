@@ -11,7 +11,7 @@ QString ReleaseInfo::versionString() {
 }
 
 QString ReleaseInfo::releaseDate() {
-    return "2026-12-31";
+    return "2027-01-02";
 }
 
 QStringList ReleaseInfo::releaseNotes() {

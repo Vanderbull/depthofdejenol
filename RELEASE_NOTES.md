@@ -1,6 +1,52 @@
 # Release Notes
 
-**Latest:** v7.27.37 — Monsters Spawn Only When the Party Leaves the Level
+**Latest:** v7.31.0 — Real-Time Combat, Character ECS, Tavern Rest/Cure, Dungeon Viewport
+
+## v7.31.0 — Real-Time Combat, Character ECS, Tavern Rest/Cure, Dungeon Viewport
+
+Adds a deterministic real-time combat core/engine (100 ms ticks, per-entity
+swing intervals 6–40 ticks, status ticks, terminal-state/determinism probes)
+while leaving the default 2 s combat path intact. Adds the additive Character
+ECS (one entity per party member, identity/health/status/progression
+components, stable IDs, seed/apply/DTO/probe) and wires central party/tavern/
+dungeon/spell/level/status/save bridges; `Party`/`Character` remains the
+persistence/projection snapshot for fields outside the ECS components. Fixes
+tavern rest to the active character only (free, full-rest popup), moves cure
+to party-wide poison/blindness with a party status panel and no per-status
+checkboxes, displays upper-left `Gold: %L1` from the long-long bank-backed
+gold, removes hunger/starvation while keeping old saves loadable, and renders
+the dungeon with a ray caster against the live map.
+
+Includes the v7.30.1 dungeon viewport work.
+
+### Verified
+- Clean debug build green.
+- `make check` PASS on three consecutive runs.
+- `tools/test_character_ecs` PASS (seed/isolation/write-back/size rejection/JSON/bridge).
+- `tools/test_real_time_combat` PASS (intervals, poison, determinism, terminal states, no HP < 0).
+- `tools/test_dungeon_viewport` PASS; headless probe renders the map.
+- `git diff --check` clean.
+
+## v7.30.1 — Dungeon Viewport Renders the Actual Map
+
+Replaced the fixed five-depth corridor projection in the dungeon viewport with a
+per-pixel ray caster that samples the live 30x30 tile map from the player's
+actual position and facing. Walls, open doors, closed doors, stairs, floor, and
+out-of-bounds cells are all resolved against the map, so the view no longer
+shows a hard-coded corridor or a flat projection. Wall slices now use a solid
+shaded stone base with a translucent vertical shade, mortar/brick lines, bevels,
+and a door overlay; the old invisible opaque gradient and the flat projection
+were removed. The viewport geometry and the hidden old wireframe remain intact
+for layout compatibility.
+
+### Verified
+- Clean debug build green.
+- `make check` PASS on three consecutive runs.
+- `tools/test_dungeon_viewport` PASS (default and custom maps, offscreen).
+- Headless `--probe-dungeon` renders the map: 649 distinct colors in the
+  viewport crop and 10.5% bright wall pixels, with the ray caster resolving all
+  446 horizontal samples at 892x591.
+- `git diff --check` clean.
 
 ## v7.27.37 — Monsters Spawn Only When the Party Leaves the Level
 

@@ -39,6 +39,9 @@
 #include "MiniMapDialog.h"
 #include <QObject>
 
+#include "ui/DungeonViewport.h"
+#include <vector>
+
 #include "engine/world/WorldFacade.h"
 
 // Forward declarations
@@ -332,21 +335,6 @@ public:
     // Current stylesheet of the combat group (for testing flash effects).
     QString combatGroupStyleSheet() const;
 
-    // --- v5.0.0 slice 5.1: hunger is visible ---
-    // One party-panel row's text: name, level, HP and hunger.
-    // Static and free of UI state so the self-tests can check it directly.
-    static QString partyMemberStatusText(const Character& c);
-    // The colour a party-panel row is drawn in: red for dead/starving, yellow
-    // for low HP or low hunger, green when healthy.
-    static QColor partyMemberColor(const Character& c);
-    // The message shown when a member crosses into the low-hunger band.
-    // Empty when the member is not low.
-    static QString hungerWarningMessage(const Character& c);
-    // Announce any member that has just crossed into the low-hunger band.
-    // Fires once per crossing (not every step) and returns how many were
-    // announced. Called after each move.
-    int announceHungerWarnings();
-
     // --- v5.0.0 slice 5.2: eating ---
     // Inventory index of the first food item a party member holds, or -1.
     // Static and UI-free so the self-tests can check it directly.
@@ -363,9 +351,6 @@ public:
     // Party status panel
     QListWidget* m_partyStatusList = nullptr;
     void updatePartyPanel();
-    // v5.0.0 slice 5.1: indices of members already warned about low hunger,
-    // so the crossing is announced once rather than every step.
-    QSet<int> m_hungerWarned;
     // Auto-backtrack
     void on_backtrackButton_clicked();
     // Diagonal movement
@@ -490,10 +475,13 @@ public:
     void keyPressEvent(QKeyEvent *event) override;
     // Main first-person wireframe view (fills the left panel).
     QGraphicsView* m_graphicsView;
+    DungeonViewport* m_dungeonViewport = nullptr;
     void fitViewport();
     bool isWallAt(int x, int y);
     bool isWallAtSide(int x, int y, const QString& side);
     void renderWireframeView();
+    std::vector<std::vector<DungeonViewport::CellType>> buildDungeonViewportMap() const;
+    void syncDungeonViewport();
     void drawBrickPattern(const QPolygon& wallPoly, int depth);
     void  drawChute(int d, int xL, int xR, int yB, int nxL, int nxR, int nyB);
     void drawMonster(int d, int xL, int xR, int yB, const QString& monsterName, int groupCount);

@@ -57,7 +57,7 @@ int CombatActions::attackFor(int attackerIdx, int targetIndex, QString& result, 
     return attackForRng(attackerIdx, targetIndex, result, hitResolved, *QRandomGenerator::global());
 }
 
-int CombatActions::attackForRng(int attackerIdx, int targetIndex, QString& result, bool hitResolved, QRandomGenerator& rng) {
+int CombatActions::attackForRng(int attackerIdx, int targetIndex, QString& result, bool hitResolved, QRandomGenerator& rng, bool singleSwing) {
     if (!m_state || !m_engine) { result = "No combat"; return -1; }
     if (attackerIdx < 0) { result = "No attacker"; return -1; }
     if (targetIndex < 0 || targetIndex >= m_state->participantCount()) { result = "Invalid target"; return -1; }
@@ -87,8 +87,8 @@ int CombatActions::attackForRng(int attackerIdx, int targetIndex, QString& resul
         }
     }
 
-    int swings = qMax(1, attacker.swings);
-    if (attacker.canDualWield) { attacker.canDualWield = false; swings += 1; }  // dual-wield adds a swing (was unreachable)
+    int swings = singleSwing ? 1 : qMax(1, attacker.swings);
+    if (!singleSwing && attacker.canDualWield) { attacker.canDualWield = false; swings += 1; }  // dual-wield adds a swing (was unreachable)
 
     int totalDamage = 0;
     bool anyHit = false;

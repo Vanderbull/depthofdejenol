@@ -33,6 +33,7 @@
 #include "src/core/Endgame.h"
 #include "src/core/AbyssThemes.h"
 #include "src/core/DeathRecovery.h"
+#include "src/ecs/CharacterEcs.h"
 #include "src/journal_dialog/JournalDialog.h"
 #include "src/victory_dialog/VictoryDialog.h"
 #include <cmath>
@@ -430,6 +431,8 @@ void DungeonDialog::updatePartyMemberHealth(int row, int damage)
                 emit exitedDungeonToCity();
             }
         }
+        if (row >= 0 && row < members.size())
+            CharacterEcs::instance().setPartyMember(gsm->getParty(), row, members[row]);
         updatePartyPanel();
     }
 }
@@ -560,40 +563,6 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
     gsm->setGameValue("DungeonX", newX);
     gsm->setGameValue("DungeonY", newY);
 
-    // Hunger: each step costs 1 hunger. At 0, starvation deals 1 damage per step.
-    // A starvation death is a real death: route it through DeathRecovery so the
-    // body location is recorded and a journal entry is written, exactly like a
-    // combat death. (Previously this called setDead(), which left the body at
-    // (0,0,0) and wrote no journal entry — the "starving did not kill" bug.)
-    auto& members = gsm->getPartyMembers();
-    const int level = gsm->getGameValue("DungeonLevel").toInt();
-    const int posX = gsm->getGameValue("DungeonX").toInt();
-    const int posY = gsm->getGameValue("DungeonY").toInt();
-    for (int i = 0; i < members.size(); ++i) {
-        if (members[i].hp <= 0) continue;  // HP is truth: feed/damage hp>0 members
-        members[i].consumeHunger(1);
-        if (members[i].isStarving()) {
-            members[i].hp = qMax(0, members[i].hp - 1);
-            if (members[i].hp == 0) {
-                DeathRecovery::killCharacter(members[i], level, posX, posY);
-                gsm->saveCharacterToFile(i);  // stash body in the morgue
-                logMessage(QString("<font color='red'>%1 has starved to death!</font>").arg(members[i].name));
-                JournalDialog::addEntry(QStringLiteral("Combat"),
-                    QStringLiteral("%1 starved to death on floor %2 (%3,%4).")
-                        .arg(members[i].name).arg(level).arg(posX).arg(posY));
-            } else {
-                logMessage(QString("<font color='orange'>%1 is starving!</font>").arg(members[i].name));
-            }
-        }
-    }
-    // If the whole party starved, the run is over — handle it like a combat wipe.
-    if (DeathRecovery::isPartyWiped(members)) {
-        gsm->removeDeadFromParty();
-        handlePartyWipe();
-        return;
-    }
-    // Announce the first step into the low-hunger band (once per crossing).
-    announceHungerWarnings();
     revealAroundPlayer(newX, newY);
     updateLocation(QString("Dungeon Level %1, (%2, %3)").arg(currentZ).arg(newX).arg(newY));
     m_visitedTiles.insert({newX, newY});
@@ -636,7 +605,7 @@ void DungeonDialog::movePlayer(int dx, int dy, int dz=0)
     moveMonsters();
 
     drawMinimap();
-    renderWireframeView();
+    syncDungeonViewport();
     updatePartyPanel();
 }
 
@@ -1304,7 +1273,14 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     m_graphicsView->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     m_graphicsView->setMinimumSize(320, 240);
     m_graphicsView->setObjectName("dungeonViewport");
-    leftPanelLayout->addWidget(m_graphicsView, 4);
+    m_graphicsView->hide();
+
+    // Main first-person viewport: the procedural QWidget renderer.
+    m_dungeonViewport = new DungeonViewport(this);
+    m_dungeonViewport->setFocusPolicy(Qt::NoFocus);
+    m_dungeonViewport->setMinimumSize(320, 240);
+    m_dungeonViewport->setObjectName("dungeonViewport3D");
+    leftPanelLayout->addWidget(m_dungeonViewport, 4);
 
     // The adventure log sits under the viewport.
     QGroupBox *logBox = new QGroupBox("Adventure Log");
@@ -1468,7 +1444,7 @@ DungeonDialog::DungeonDialog(QWidget *parent, bool startInAbyss)
     }
 
     drawMinimap();
-    renderWireframeView();
+    syncDungeonViewport();
     QTimer::singleShot(0, this, [this]() { fitViewport(); });
     // Keep focus on the dialog so movement keys work.
     this->setFocusPolicy(Qt::StrongFocus);
@@ -1843,7 +1819,7 @@ void DungeonDialog::on_dropButton_clicked()
         logMessage("<font color='gray'>You carefully lay the carried body onto the cold stone floor.</font>");
         
         // Refresh view to show the dropped object if applicable
-        renderWireframeView();
+        syncDungeonViewport();
     } else {
         logMessage("You aren't carrying anything to drop.");
     }
@@ -2146,7 +2122,7 @@ bool DungeonDialog::fleeCombat()
         // Remove the combat's floor entity so the player can step onto this
         // tile again without combat restarting immediately.
         despawnCombatMonster();
-        renderWireframeView();
+        syncDungeonViewport();
         drawMinimap();
 
         stopCombatTick();
@@ -2894,7 +2870,7 @@ void DungeonDialog::handleVictory()
         });
         dlg->exec();
         drawMinimap();
-        renderWireframeView();
+        syncDungeonViewport();
         return;
     }
 
@@ -2932,7 +2908,7 @@ void DungeonDialog::handleVictory()
     }
 
     drawMinimap();
-    renderWireframeView();
+    syncDungeonViewport();
 }
 
 void DungeonDialog::startAbyssRun()
@@ -2968,7 +2944,7 @@ void DungeonDialog::startAbyssRun()
 
     enterLevel(1, false);
     drawMinimap();
-    renderWireframeView();
+    syncDungeonViewport();
     logMessage("<font color='purple'>You descend into The Abyss, the dark beneath the dead.</font>");
 }
 
@@ -3241,6 +3217,7 @@ void DungeonDialog::syncCombatToGameState()
                     QStringLiteral("%1 fell in battle on floor %2 (%3,%4).")
                         .arg(members[memberIdx].name).arg(level).arg(x).arg(y));
             }
+            CharacterEcs::instance().setPartyMember(gsm->getParty(), memberIdx, members[memberIdx]);
             memberIdx++;
         }
     }
@@ -3299,8 +3276,6 @@ void DungeonDialog::updatePartyPanel()
                          int hp, int maxHp, const Character* member, bool showRow, CombatRow row) {
         const bool active = isPlayer && charIdx == activeChar;
         const QString hpText = (alive && hp > 0) ? QString("%1/%2").arg(hp).arg(maxHp) : QStringLiteral("DEAD");
-        const int hunger = member ? member->hunger : -1;
-        const int maxHunger = member ? member->maxHunger : -1;
 
         // Per-character XP: current XP / total XP needed for the next level.
         QString xpText;
@@ -3319,13 +3294,12 @@ void DungeonDialog::updatePartyPanel()
                            .arg(showRow ? QString(" [%1]").arg(rowText(row)) : QString());
         if (!xpText.isEmpty()) text += QString(": %1").arg(xpText);
         text += QString(" — %1").arg(hpText);
-        if (hunger >= 0) text += QString(" — Hunger %1/%2").arg(hunger).arg(maxHunger);
 
         QListWidgetItem* item = new QListWidgetItem(text);
         item->setData(Qt::UserRole, (isPlayer && charIdx >= 0) ? charIdx : -1);
         QColor color;
         if (!alive || hp <= 0) color = QColor(Qt::red);
-        else if (hp * 100 / qMax(1, maxHp) < 30 || (hunger >= 0 && hunger * 100 / qMax(1, maxHunger) <= 30)) color = QColor(Qt::yellow);
+        else if (hp * 100 / qMax(1, maxHp) < 30) color = QColor(Qt::yellow);
         else color = QColor(Qt::green);
         item->setForeground(color);
         m_partyStatusList->addItem(item);
@@ -3349,68 +3323,6 @@ void DungeonDialog::updatePartyPanel()
             addMember(c.name, true, i, c.hp > 0, c.hp, c.maxHp, &c, false, CombatRow::Front);
         }
     }
-}
-
-// --- v5.0.0 slice 5.1: hunger is visible ---
-
-QString DungeonDialog::partyMemberStatusText(const Character& c)
-{
-    QString status;
-    if (c.hp <= 0) {
-        status = "DEAD";
-    } else {
-        int pct = (c.maxHp > 0) ? (c.hp * 100 / c.maxHp) : 0;
-        status = QString("%1/%2 HP (%3%)").arg(c.hp).arg(c.maxHp).arg(pct);
-    }
-    // Hunger rides alongside HP so the drain is visible before it kills.
-    return QString("%1 (Lv %2) — %3 — Hunger %4/%5")
-        .arg(c.name).arg(c.level).arg(status).arg(c.hunger).arg(c.maxHunger);
-}
-
-QColor DungeonDialog::partyMemberColor(const Character& c)
-{
-    if (!c.isAlive || c.hp <= 0 || c.isStarving()) {
-        return QColor(Qt::red);
-    }
-    if (c.isHungerLow() || c.hp * 100 / qMax(1, c.maxHp) < 30) {
-        return QColor(Qt::yellow);
-    }
-    return QColor(Qt::green);
-}
-
-QString DungeonDialog::hungerWarningMessage(const Character& c)
-{
-    if (!c.isHungerLow()) return QString();
-    return QString("<font color='orange'>%1 is getting hungry.</font>").arg(c.name);
-}
-
-int DungeonDialog::announceHungerWarnings()
-{
-    gameStateManager* gsm = gameStateManager::instance();
-    auto& members = gsm->getPartyMembers();
-
-    // Drop warnings for members that no longer exist (party shrank).
-    for (auto it = m_hungerWarned.begin(); it != m_hungerWarned.end(); ) {
-        if (*it >= members.size()) it = m_hungerWarned.erase(it);
-        else ++it;
-    }
-
-    int announced = 0;
-    for (int i = 0; i < members.size(); ++i) {
-        const Character& c = members[i];
-        if (c.isHungerLow()) {
-            // Warn once per crossing: only when this member was not already low.
-            if (!m_hungerWarned.contains(i)) {
-                logMessage(hungerWarningMessage(c));
-                m_hungerWarned.insert(i);
-                ++announced;
-            }
-        } else {
-            // Back above the band: arm the warning for the next crossing.
-            m_hungerWarned.remove(i);
-        }
-    }
-    return announced;
 }
 
 // --- v5.0.0 slice 5.2: eating ---
@@ -3485,7 +3397,7 @@ void DungeonDialog::on_backtrackButton_clicked()
     DungeonHandlers::handleEncounters(this, prev.first, prev.second);
 
     drawMinimap();
-    renderWireframeView();
+    syncDungeonViewport();
     updatePartyPanel();
 }
 
@@ -3787,6 +3699,7 @@ void DungeonDialog::on_restButton_clicked()
     int oldHp = c.hp;
     int newHp = qMin(c.maxHp, oldHp + healAmount);
     c.hp = newHp;
+    CharacterEcs::instance().setPartyMember(gsm->getParty(), 0, c);
     logMessage(QString("You rest and recover %1 HP.").arg(newHp - oldHp));
     updatePartyPanel();
     // Resting also relights the torch.
@@ -3893,7 +3806,7 @@ void DungeonDialog::rotate(int step)
     updateCompass(dirs[nextIdx]);
     logMessage(QString("You turn to the %1.").arg(step > 0 ? "right" : "left"));
     drawMinimap();
-    renderWireframeView();
+    syncDungeonViewport();
 }
 
 void DungeonDialog::leaveFloorAndEnterLevel(int nextLevel, bool movingUp)
@@ -4313,6 +4226,60 @@ bool DungeonDialog::isWallAtSide(int x, int y, const QString& side) {
     }
 
     return isWallAt(targetX, targetY);
+}
+
+std::vector<std::vector<DungeonViewport::CellType>>
+DungeonDialog::buildDungeonViewportMap() const
+{
+    const int n = MAP_SIZE;
+    std::vector<std::vector<DungeonViewport::CellType>> map(
+        n, std::vector<DungeonViewport::CellType>(n, DungeonViewport::CellType::Wall));
+
+    for (int y = 0; y < n; ++y) {
+        for (int x = 0; x < n; ++x) {
+            const QPair<int, int> pos{x, y};
+            DungeonViewport::CellType cell =
+                m_obstaclePositions.contains(pos) ? DungeonViewport::CellType::Wall
+                                                 : DungeonViewport::CellType::Floor;
+
+            if (m_floorDoors.hasDoor(pos)) {
+                const DoorState door = m_floorDoors.doorAt(pos);
+                const bool open = !door.locked &&
+                    (!door.secret || m_visitedTiles.contains(pos));
+                cell = open ? DungeonViewport::CellType::DoorOpen
+                            : DungeonViewport::CellType::DoorClosed;
+            } else if (pos == m_stairsDownPosition) {
+                cell = DungeonViewport::CellType::StairsDown;
+            } else if (pos == m_stairsUpPosition) {
+                cell = DungeonViewport::CellType::Floor;
+            }
+
+            map[y][x] = cell;
+        }
+    }
+    return map;
+}
+
+void DungeonDialog::syncDungeonViewport()
+{
+    if (!m_dungeonViewport)
+        return;
+
+    m_dungeonViewport->setMap(buildDungeonViewportMap());
+
+    const int x = gameStateManager::instance()->getGameValue("DungeonX").toInt();
+    const int y = gameStateManager::instance()->getGameValue("DungeonY").toInt();
+    const QString facing = m_compassLabel ? m_compassLabel->text() : QStringLiteral("Facing North");
+    DungeonViewport::Dir dir = DungeonViewport::Dir::North;
+    if (facing.contains("South", Qt::CaseInsensitive))
+        dir = DungeonViewport::Dir::South;
+    else if (facing.contains("East", Qt::CaseInsensitive))
+        dir = DungeonViewport::Dir::East;
+    else if (facing.contains("West", Qt::CaseInsensitive))
+        dir = DungeonViewport::Dir::West;
+
+    m_dungeonViewport->setPlayer(x, y, dir);
+    m_dungeonViewport->update();
 }
 
 void DungeonDialog::renderWireframeView() {

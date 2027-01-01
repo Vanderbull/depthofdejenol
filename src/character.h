@@ -136,8 +136,6 @@ struct Character {
     // --- Resource Pools ---
     int mana = 50;
     int maxMana = 50;
-    int hunger = 100;       // 0 = starving, 100 = full
-    int maxHunger = 100;
 
     // --- Status Effects ---
     uint statusFlags = 0;
@@ -315,7 +313,7 @@ struct Character {
         return age >= 70;
     }
 
-    // --- Food / hunger ---
+    // --- Food ---
     // The item type that is real food. It is deliberately NOT 22 (which is
     // Amulets) — eating jewellery was the old bug. See ItemDef::typeName().
     static const int FOOD_TYPE = 35;
@@ -327,24 +325,6 @@ struct Character {
     // True when the inventory holds at least one food item.
     static bool hasFood(const QList<HeldItem>& inventory);
 
-    // Decrease hunger by `amount` (clamped to 0). Starvation damage is
-    // applied separately by the caller so it can route through combat state.
-    void consumeHunger(int amount);
-    // Restore hunger by `amount` (clamped to maxHunger).
-    void restoreHunger(int amount);
-    // True when hunger has hit zero and the character is taking starvation
-    // damage each turn.
-    bool isStarving() const { return hunger <= 0; }
-    // Hunger as a percentage of the maximum (0 when maxHunger is 0).
-    int hungerPercent() const {
-        return (maxHunger > 0) ? (hunger * 100 / maxHunger) : 0;
-    }
-    // True when hunger is running low but has not yet hit zero. This is the
-    // band the UI warns on, so the player sees the danger before starving.
-    static const int HUNGER_LOW_PERCENT = 20;
-    bool isHungerLow() const {
-        return !isStarving() && hungerPercent() <= HUNGER_LOW_PERCENT;
-    }
     // Eat a food item from the inventory. Returns true on success.
     bool eatFood(int inventoryIndex, QString& effectDescription);
 

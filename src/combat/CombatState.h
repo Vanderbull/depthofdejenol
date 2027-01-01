@@ -100,9 +100,17 @@ struct CombatParticipant {
     double critChance = 0.0;        // per-swing crit chance 0-1
     int bindStrength = -1;          // >=0: bound companion with this strength; -1: not bound
     int maxBindStrength = 0;
-};
 
-// Hostility attitude for a monster group (design: up to 4 groups per room,
+    // Real-time tick combat: 100 ms engine ticks. weaponSpeed is the swing
+    // speed stat (100 = neutral); hasteTicks shortens the cooldown; slow is
+    // carried by the Slow status/slowAmount and expanded in the interval.
+    int weaponSpeed = 100;
+    int hasteTicks = 0;
+    int nextSwingTick = 0;         // absolute engine tick; 0 = due on the first tick
+    int swingIntervalTicks = 20;   // derived/clamped to [6,40] by the engine
+    };
+
+    // Hostility attitude for a monster group (design: up to 4 per room, Z/X/C/V slots).
 // Z/X/C/V slots). Neutral/Friendly groups can flip to Hostile on a per-tick
 // aggression roll; a flip grants that group a free opening strike for the tick.
 enum class Attitude { Friendly, Neutral, Hostile };

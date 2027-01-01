@@ -108,9 +108,7 @@ behaviour. It bundles:
   (name→level), `addSkillPoints/learnSkill/skillLevel`; `schoolProficiency` and
   per-level `spellSlots` (slice 6.1d); companion skills `m_companionSkills[5]`
   (`commandCompanion`, `trainCompanion`, …).
-- **Resources**: `mana/maxMana`, `hunger/maxHunger` (0 = starving, `isStarving`,
-  `isHungerLow`, `HUNGER_LOW_PERCENT`, `consumeHunger`/`restoreHunger`, `eatFood`,
-  `isFood`/`foodIndices`/`hasFood`; `FOOD_TYPE = 35` deliberately not 22).
+- **Resources**: `mana/maxMana`; food via `FOOD_TYPE = 35`, `isFood`/`foodIndices`/`hasFood`, and `eatFood`.
 - **Lifecycle (v5.3.0, slice 5.2)**: `canRetire` (age ≥ 70), `setDead`,
   `resurrect`, `addStatus`/`removeStatus`.
 - **Guild progression**: `guildLevels` (name→level), `guildExperience`,

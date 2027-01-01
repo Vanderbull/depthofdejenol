@@ -61,7 +61,6 @@ void CharacterSheetDialog::setupUi() {
     m_xpLabel = new QLabel;
     m_hpLabel = new QLabel;
     m_manaLabel = new QLabel;
-    m_hungerLabel = new QLabel;
     m_goldLabel = new QLabel;
     m_playTimeLabel = new QLabel;
     // Compact 3x2 grid instead of nine stacked lines.
@@ -74,8 +73,7 @@ void CharacterSheetDialog::setupUi() {
     identityGrid->addWidget(m_xpLabel, 1, 0);
     identityGrid->addWidget(m_hpLabel, 1, 1);
     identityGrid->addWidget(m_manaLabel, 1, 2);
-    identityGrid->addWidget(m_hungerLabel, 2, 0);
-    identityGrid->addWidget(m_goldLabel, 2, 1);
+    identityGrid->addWidget(m_goldLabel, 2, 0);
     identityGrid->addWidget(m_playTimeLabel, 2, 2);
     mainLayout->addLayout(identityGrid);
     m_statPointsLabel = new QLabel;
@@ -198,12 +196,6 @@ void CharacterSheetDialog::refreshSheet() {
     m_xpLabel->setText(tr("Experience: %1").arg(c.experience));
     m_hpLabel->setText(tr("HP: %1 / %2").arg(c.hp).arg(c.maxHp));
     m_manaLabel->setText(tr("Spell Points: %1 / %2").arg(c.mana).arg(c.maxMana));
-    m_hungerLabel->setText(tr("Hunger: %1 / %2 (%3%)")
-                           .arg(c.hunger).arg(c.maxHunger).arg(c.hungerPercent()));
-    // Warn in colour when the member is running low, so the sheet agrees with
-    // the dungeon party panel.
-    m_hungerLabel->setStyleSheet(c.isHungerLow() ? "color: #b8860b; font-weight: bold;"
-                                                 : QString());
     m_goldLabel->setText(tr("Gold: %1   (banked: %2)").arg(c.gold).arg(c.M579B));
 
     // Play time — show elapsed time for this run (HH:MM:SS).

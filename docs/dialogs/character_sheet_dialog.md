@@ -22,8 +22,8 @@ the legacy `CharacterDialog` stub.
 
 ## Data sources
 - Party: `gsm->getPartyMembers()` (`Character`: name, race, level, experience, hp/maxHp, mana/maxMana,
-  hunger/maxHunger, gold, statPoints, baseStat/effectiveStat/raceCapForStat/spendStatPoint,
-  guildLevels, companionSkill(i), inventory, isAlive, isHungerLow, isStarving,
+  gold, statPoints, baseStat/effectiveStat/raceCapForStat/spendStatPoint,
+  guildLevels, companionSkill(i), inventory, isAlive,
   guildLevels, skillLevel/learnSkill/skillPoints).
 - Items: `ItemDatabase` (by id/slot, `att`/`def` for equipment bonus), `ItemSlot::name`.
 - Spells: `SpellBook::instance()` (`spellsFor(Character)`, `isLoaded`).
@@ -31,7 +31,7 @@ the legacy `CharacterDialog` stub.
 - Play time: `gsm->playTimeSeconds()`.
 
 ## UI layout
-Min 500×600. Member combo → name/race/class/level/xp/HP/mana/hunger/gold/playtime/stat points →
+Min 500×600. Member combo → name/race/class/level/xp/HP/mana/gold/playtime/stat points →
 Effective Stats table (6 rows, spend button per row) → Equipped Items → Guilds → Known Spells →
 Skill Allocation (+points label, Learn button) → Status → Companions (5 rows
 + points) → Inventory (≤15 shown + "N more") → Close.
@@ -41,7 +41,7 @@ Skill Allocation (+points label, Learn button) → Status → Companions (5 rows
 |---|---|
 | ctor | `setupUi`, `refreshSheet`, connect `party_data` → refresh. |
 | `setupUi` | Build the entire widget tree (all groups/tables/labels/buttons) and wire the few connections. |
-| `refreshSheet` | Rebuild member combo **under a `QSignalBlocker`** (prevents re-entrant `refreshSheet` stack overflow), restore the previous index; if empty show "No party members"; else fill identity, effective stats (with a `+`/disabled-Max spend button per stat gated on points & race cap), equipment (one row per slot via `ItemDatabase::byId` + `M5467==1`), guilds, spells (or "not loaded"), skill table + Learn enablement, status (alive/starving/starving; red if dead), companions (5 fixed skills), and inventory (≤15 rows + remainder note). |
+| `refreshSheet` | Rebuild member combo **under a `QSignalBlocker`** (prevents re-entrant `refreshSheet` stack overflow), restore the previous index; if empty show "No party members"; else fill identity, effective stats (with a `+`/disabled-Max spend button per stat gated on points & race cap), equipment (one row per slot via `ItemDatabase::byId` + `M5467==1`), guilds, spells (or "not loaded"), skill table + Learn enablement, status (alive/dead; red if dead), companions (5 fixed skills), and inventory (≤15 rows + remainder note). |
 | `onMemberChanged(int)` | `refreshSheet()`. |
 | `onSpendStatPoint(int statIndex)` | Resolve stat name; `c.spendStatPoint(name, cap)`; report new value + points left or a specific failure reason (no points / race cap / generic); refresh. |
 | `onLearnSkill` | Require a selected row; `c.learnSkill(name, newLevel, error)`; report success or the error; refresh. |

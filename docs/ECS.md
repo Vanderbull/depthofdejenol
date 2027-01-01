@@ -5,6 +5,12 @@
 > Monster-spawn implementation slice: see `MONSTER_SPAWN_ECS.md` (additive ECS
 > core + probe; wired through `DungeonDialog` in v7.27.36, `FloorMonsters` kept
 > as a projection/migration input).
+>
+> Additive Character ECS slice: `src/ecs/CharacterEcs` (components,
+> bridge functions, seed/apply/DTO/probe) is wired into central party/tavern/
+> dungeon/spell/level/status/save paths. `Party` remains the
+> persistence/projection snapshot; the default UI reads through Party and the
+> remaining direct-write audit is open. See `docs/CHARACTER_ECS.md`.
 
 ## 1. Verdict
 
@@ -184,12 +190,12 @@ outside the module being read.
 | 2 | `StatusEffects` component and status tick; derive the bitmask; migrate reads. | Keep bitmask writes until parity. | Expiry, stacking, unknown type, and unchanged-default behavior. |
 | 3 | Death/loot system and event queue; wire `CombatDeathHandler`, `VictoryReward`, and the quest driver. | Revert stage 3 callers; keep storage. | Death produces exactly one loot/corpse event; no duplicate loot; default combat unchanged. |
 | 4 | Floor entities, one feature at a time: chests/loot, then monsters, then traps/doors. Keep old maps as a fallback until parity. | Keep old map path per feature. | Parity tests for chest open, loot persistence, respawn counts, and trap firing. |
-| 5 | Party/`Character` references last, only if the rescue/corpse flow demands it. | Keep `Party` as-is. | Save/load and UI checks. |
+| 5 | Party/`Character` references last, only if the rescue/corpse flow demands. The additive `CharacterEcs` core/probe exists; full default-path rewiring remains a later slice. | Keep `Party` as-is. | Save/load and UI checks. |
 | 6 | Only then consider unifying combat and floor entities into one scope. | Revert to stage 5 model. | Same harness plus save/load and live playtest by the user. |
 
 ## 8. Non-goals and risks
 
-- Do not ECS-ify `Character`, progression, guilds, or inventory in the same pass.
+- Do not ECS-ify `Character`, progression, guilds, or inventory in the same pass. The explicit Character ECS request adds an additive core/probe (`src/ecs/CharacterEcs`) without rewiring the default path/save; full wiring remains a separate slice.
 - Do not add a heavy framework for four party members. A hand-rolled registry of
   roughly 200 lines, or reusing the existing flat-list pattern, is enough. Framework
   choice is secondary to ownership clarity.

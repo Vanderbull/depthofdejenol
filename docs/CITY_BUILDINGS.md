@@ -97,11 +97,11 @@ party-filtered deposit that button implies is not wired.
 Rest and cure for the party; costs via `GoldSinks`, gold via party gold.
 
 **What you can do / how it works**
-- **Rest** (always 8 h): cost = `restCost(8, livingMembers)`; restores HP,
-  Mana, and hunger (`restoreHunger(8*25)`) for all living members. Every living member pays.
+- **Rest** (always 8 h): cost = `restCost(8, livingMembers)`; restores HP and
+   Mana for all living members. Every living member pays.
 - **Cure** (Poison / Blindness checkboxes): cost = `curePoisonCost() + cureBlindnessCost()`;
   removes the status flags and persists via `setCharacterStatus`. Requires ≥1 checked.
-- Shows party gold / whole-party HP/Mana/hunger/status (Poisoned·Blinded·On fire·Snared). Exit.
+- Shows party gold / whole-party HP/Mana/status (Poisoned·Blinded·On fire·Snared). Exit.
 
 **Status**: fully implemented.
 

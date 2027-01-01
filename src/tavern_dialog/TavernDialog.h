@@ -8,7 +8,6 @@
 
 class QLabel;
 class QPushButton;
-class QCheckBox;
 class QTextEdit;
 
 // Tavern/Inn: rest to restore HP/mana, cure status effects.
@@ -19,9 +18,8 @@ public:
     explicit TavernDialog(QWidget *parent = nullptr);
     ~TavernDialog() override;
 
-    // GoldSinks-backed pricing, shared with the self-tests. restCost is
-    // hours * rate * living members; cureCost sums the selected cures.
-    static int restCost(int hours, int livingMembers);
+    // GoldSinks-backed cure pricing, shared with the self-tests. cureCost sums
+    // the poison/blindness cures; rest is free.
     static int cureCost(bool poison, bool blindness);
 
 public:
@@ -38,8 +36,6 @@ private:
 
     QLabel *m_goldLabel = nullptr;
     QLabel *m_partyLabel = nullptr;
-    QCheckBox *m_curePoisonCheck = nullptr;
-    QCheckBox *m_cureBlindCheck = nullptr;
     QPushButton *m_restBtn = nullptr;
     QPushButton *m_cureBtn = nullptr;
     QPushButton *m_exitBtn = nullptr;

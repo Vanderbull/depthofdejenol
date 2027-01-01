@@ -119,3 +119,5 @@ Caveats / open questions from the disengage slice (v7.22.0):
 - [ ] "Disengage… focus on moving out of the room" — stop-attacking works, but
       movement is still blocked in combat; the actual room-exit needs the
       running-away slice above.
+## ECS slices
+- [ ] Character ECS wiring: core/probe + central bridges wired (`src/ecs/CharacterEcs`, PartyManager/GSM/Dungeon/Tavern/Spell, pack/load sync); Party remains persistence/projection. Next: audit remaining direct writes (`setCharacterStatus`, `updatePartyMemberHP`, Character addStatus/removeStatus), combat/companion bridges, parity/save-load tests, docs/TODO.

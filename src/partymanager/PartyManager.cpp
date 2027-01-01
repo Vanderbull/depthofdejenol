@@ -3,6 +3,7 @@
 #include "src/core/LevelTable.h"
 #include "src/spell_casting/SpellBook.h"
 #include "src/journal_dialog/JournalDialog.h"
+#include "src/ecs/CharacterEcs.h"
 #include <QRandomGenerator>
 
 // The constructor must match the header's signature
@@ -61,6 +62,7 @@ void PartyManager::addExperienceToCharacter(int index, int amount) {
     if (newLevel > c.level) {
         c.level = newLevel;
         applyLevelUpGains(c);
+        CharacterEcs::instance().setPartyMember(m_party, index, c);
         emit leveledUp(index, c.level);
     }
 
@@ -144,6 +146,7 @@ void PartyManager::updateMemberStatus(int index, bool isAlive) {
         } else {
             m_party.members[index].addStatus(StatusFlag::Dead);
         }
+        CharacterEcs::instance().setPartyMember(m_party, index, m_party.members[index]);
         emit partyUpdated();
         rebuildPartyLinks();
     }
