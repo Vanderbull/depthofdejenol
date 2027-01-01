@@ -28,16 +28,16 @@ public:
                              int dungeonLevel = 0,
                              int ngPlusLevel = 0);
 
-    // Calculate loot drops for a defeated monster.
-    // Rolls on Item0-Item9, each has a chance to drop. Filters by item's floor
-    // vs current dungeon depth, and by ItemProgression tier availability.
-    // The explicit difficulty multiplier (6.4d) scales drop chance — deeper or
-    // harder floors drop loot more, raising the effective loot tier/rarity.
+    // Calculate loot drops for a defeated monster using the per-monster
+    // LootTable (Item0-Item9, -1 random tier, weights). -1 is resolved to a
+    // random item in the table tier band; floor/tier and drop chance filters
+    // still apply. inLair adds guaranteed_lair entries and lair bonus rolls.
     // Returns a list of item names.
     static QStringList calculateLoot(const QString& monsterName,
                                      const QList<QVariantMap>& monsterData,
                                      int currentDungeonDepth,
-                                     int ngPlusLevel = 0);
+                                     int ngPlusLevel = 0,
+                                     bool inLair = false);
 
     // 6.4d: explicit encounter-difficulty multiplier = NG+ reward multiplier
     // scaled by floor depth (grows +5%/floor beyond the first). Applied to gold

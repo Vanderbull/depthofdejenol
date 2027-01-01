@@ -1,4 +1,5 @@
 #include "VictoryReward.h"
+#include "LootTables.h"
 #include "src/items/ItemDatabase.h"
 #include "src/items/ItemProgression.h"
 #include "src/core/SoundEffects.h"
@@ -27,6 +28,59 @@ const QVariantMap* findMonster(const QString& monsterName,
 }
 
 } // namespace
+
+int tierIndexOfItem(const QString& itemName)
+{
+    const QList<ItemProgression::Tier> tiers = ItemProgression::allTiers();
+    for (int i = 0; i < tiers.size(); ++i)
+        if (itemName.startsWith(ItemProgression::tierName(tiers.at(i)), Qt::CaseInsensitive))
+            return i;
+    return -1; // unprefixed item has no tier
+}
+
+int randomItemIdForTier(const LootTable& table, int currentDungeonDepth,
+                       QRandomGenerator& rng)
+{
+    const int minTier = qBound(0, table.item_tier_min, 4);
+    const int maxTier = qBound(minTier, table.item_tier_max, 4);
+    QList<int> candidates;
+    for (const ItemDef& item : ItemDatabase::instance().all()) {
+        if (item.floor > currentDungeonDepth)
+            continue;
+        const int tier = tierIndexOfItem(item.name);
+        if (tier >= minTier && tier <= maxTier)
+            candidates.append(item.id);
+    }
+    if (candidates.isEmpty())
+        return -1;
+    return candidates.at(rng.bounded(candidates.size()));
+}
+
+const ItemDef* resolveLootEntry(int itemId, const LootTable& table,
+                               int currentDungeonDepth, QRandomGenerator& rng)
+{
+    if (itemId == -1)
+        itemId = randomItemIdForTier(table, currentDungeonDepth, rng);
+    if (itemId <= 0)
+        return nullptr;
+
+    const ItemDef* item = ItemDatabase::instance().byId(itemId);
+    if (!item)
+        return nullptr;
+    if (item->floor > currentDungeonDepth)
+        return nullptr;
+
+    // Tier-gated items must be available at this depth. Unprefixed items are
+    // legacy items and only need the depth filter above; do not reject them.
+    for (ItemProgression::Tier t : ItemProgression::allTiers()) {
+        if (item->name.startsWith(ItemProgression::tierName(t), Qt::CaseInsensitive)) {
+            if (!ItemProgression::isAvailable(t, currentDungeonDepth))
+                return nullptr;
+            break;
+        }
+    }
+    return item;
+}
 
 int VictoryReward::calculateXp(const QString& monsterName,
                                const QList<QVariantMap>& monsterData,
@@ -60,6 +114,16 @@ int VictoryReward::calculateGold(const QString& monsterName,
                                  int dungeonLevel,
                                  int ngPlusLevel)
 {
+    const LootTable table = LootTables::tableForMonster(monsterName, monsterData);
+    if (!table.entries.empty()) {
+        if (table.gold_max > table.gold_min)
+            return qRound(QRandomGenerator::global()->bounded(table.gold_min, table.gold_max + 1)
+                          * difficultyMultiplier(dungeonLevel, ngPlusLevel));
+        if (table.gold_min > 0)
+            return qRound(table.gold_min * difficultyMultiplier(dungeonLevel, ngPlusLevel));
+        return 0;
+    }
+
     int goldFactor = getGoldFactor(monsterName, monsterData);
     if (goldFactor <= 0) return 0;
     return qRound(goldFactor * (1 + QRandomGenerator::global()->bounded(10))
@@ -69,47 +133,82 @@ int VictoryReward::calculateGold(const QString& monsterName,
 QStringList VictoryReward::calculateLoot(const QString& monsterName,
                                          const QList<QVariantMap>& monsterData,
                                          int currentDungeonDepth,
-                                         int ngPlusLevel)
+                                         int ngPlusLevel,
+                                         bool inLair)
 {
     QStringList loot;
-    QList<int> dropTable = getDropTable(monsterName, monsterData);
+    const LootTable table = LootTables::tableForMonster(monsterName, monsterData);
+    if (!table.entries.empty()) {
+        const QList<int> indices = LootTables::rollIndices(
+            table, inLair, *QRandomGenerator::global());
+        for (int index : indices) {
+            if (const ItemDef* item = resolveLootEntry(
+                    table.entries.at(index).item_id, table, currentDungeonDepth,
+                    *QRandomGenerator::global()))
+                loot.append(item->name);
+        }
+
+        // The table weight is the drop probability: a rolled entry is awarded
+        // (subject to floor/tier validity), not rolled a second time. If every
+        // rolled entry was invalid for this depth, fall back to the first valid
+        // table entry so a monster still drops something.
+        if (loot.isEmpty()) {
+            for (const DropEntry& entry : table.entries) {
+                if (const ItemDef* item = resolveLootEntry(
+                        entry.item_id, table, currentDungeonDepth,
+                        *QRandomGenerator::global())) {
+                    loot.append(item->name);
+                    break;
+                }
+            }
+        }
+        if (loot.isEmpty()) {
+            // Safety net for table rows whose fixed IDs are out of scope for
+            // this depth: still award a valid, depth-available item rather than
+            // silently giving nothing.
+            for (const ItemDef& item : ItemDatabase::instance().all()) {
+                if (resolveLootEntry(item.id, table, currentDungeonDepth,
+                                     *QRandomGenerator::global())) {
+                    loot.append(item.name);
+                    break;
+                }
+            }
+        }
+        return loot;
+    }
+
+    // Legacy fallback for data without a MDATA5 row.
     const double diff = difficultyMultiplier(currentDungeonDepth, ngPlusLevel);
+    QList<int> dropTable = getDropTable(monsterName, monsterData);
 
     for (int itemId : dropTable) {
-        if (itemId <= 0) continue;
+        if (itemId <= 0)
+            continue;
 
-        // Look up item in item data
         const ItemDef* item = ItemDatabase::instance().byId(itemId);
-        if (!item) continue;
+        if (!item)
+            continue;
 
-        // Filter by dungeon depth
-        if (item->floor > currentDungeonDepth) continue;
+        if (item->floor > currentDungeonDepth)
+            continue;
 
-        // Filter by ItemProgression tier: items from a tier that has not
-        // unlocked yet (e.g. Mithril on floor 1) do not drop.
-        // Only apply tier-gating when the item name actually carries a tier
-        // prefix; unprefixed items keep the depth filter above.
         bool hasTierPrefix = false;
         for (ItemProgression::Tier t : ItemProgression::allTiers()) {
             if (item->name.startsWith(ItemProgression::tierName(t), Qt::CaseInsensitive)) {
                 hasTierPrefix = true;
-                if (!ItemProgression::isAvailable(t, currentDungeonDepth)) hasTierPrefix = false;
+                if (!ItemProgression::isAvailable(t, currentDungeonDepth))
+                    hasTierPrefix = false;
                 break;
             }
         }
-        if (!hasTierPrefix && item->name.startsWith("Bronze", Qt::CaseInsensitive)) {
-            // Bronze items are always available from floor 1.
+        if (!hasTierPrefix && item->name.startsWith("Bronze", Qt::CaseInsensitive))
             hasTierPrefix = true;
-        }
-        if (!hasTierPrefix) continue;
+        if (!hasTierPrefix)
+            continue;
 
-        // Roll for drop chance: base 10% + rarity bonus, scaled by the explicit
-        // difficulty multiplier (6.4d) — deeper/harder floors drop loot more,
-        // raising the effective loot tier/rarity on higher floors.
         int dropChance = qMin(100, static_cast<int>((10 + (5 - qMin(item->rarity, 5)) * 2) * diff));
-        if (QRandomGenerator::global()->bounded(100) < dropChance) {
+        if (QRandomGenerator::global()->bounded(100) < dropChance)
             loot.append(item->name);
-        }
     }
 
     return loot;

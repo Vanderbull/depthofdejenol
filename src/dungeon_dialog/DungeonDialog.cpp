@@ -2840,10 +2840,11 @@ void DungeonDialog::handleVictory()
                 .arg(m_combatMonsterName).arg(level));
     }
 
-    // Loot is handed out via a post-combat treasure chest on the defeat tile
-    // (6.4a) instead of being dumped directly into inventory. Gold was already
-    // paid out above (addGold). The chest is opened later via the existing
-    // Chest/Open flow and awards its contents unidentified.
+    // Loot is rolled from the monster's LootTable and handed out via a
+    // post-combat treasure chest on the defeat tile (6.4a) instead of being
+    // dumped directly into inventory. Gold was already paid out above (addGold).
+    // The chest is opened later via the existing Chest/Open flow and awards its
+    // contents unidentified.
     const QPair<int, int> lootPos = { gsm->getGameValue("DungeonX").toInt(),
                                      gsm->getGameValue("DungeonY").toInt() };
     if (!loot.isEmpty()) {
@@ -4923,29 +4924,6 @@ void DungeonDialog::on_spellBuffersButton_clicked()
     dlg->setAttribute(Qt::WA_DeleteOnClose);
     dlg->exec();
     refreshSpellSlotButtons(); // refresh after editing (assign/clear)
-}
-
-void DungeonDialog::awardBattleLoot() {
-    gameStateManager* gsm = gameStateManager::instance();
-    // Retrieve the full item list loaded into gameStateManager
-    const QList<QVariantMap>& allItems = gsm->itemData();
-    if (allItems.isEmpty()) return;
-
-    // Select a random item from the database
-    int itemIdx = QRandomGenerator::global()->bounded(allItems.size());
-    QString itemName = allItems.at(itemIdx).value("name").toString();
-
-    // Store the item in the character's inventory
-    HeldItem lootItem;
-    lootItem.name = itemName;
-    lootItem.identified = false;  // dungeon loot starts unidentified
-    if (const ItemDef* def = ItemDatabase::instance().byName(itemName)) {
-        lootItem.M4E97 = static_cast<int16_t>(def->id);
-    }
-    gsm->addItemToInventory(lootItem);
-
-    // Show the item to the player in the message log
-    logMessage(QString("<font color='gold'>The monster dropped a %1!</font>").arg(itemName));
 }
 
 QStringList DungeonDialog::getThematicMonsters(int level) const

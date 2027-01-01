@@ -175,7 +175,6 @@ public:
     void updateCombatActiveUI();
 
 private:
-    void awardBattleLoot();
     void setupControls();
     // --- Spell hotkey buffers ---
     void castSpellBuffer(int slot);

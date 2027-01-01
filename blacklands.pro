@@ -156,7 +156,9 @@ SOURCES += src/combat/MonsterAI.cpp
 HEADERS += src/combat/EncounterBuilder.h
 SOURCES += src/combat/EncounterBuilder.cpp
 HEADERS += src/combat/VictoryReward.h
+HEADERS += src/combat/LootTables.h
 SOURCES += src/combat/VictoryReward.cpp
+SOURCES += src/combat/LootTables.cpp
 HEADERS += src/combat/CombatDeathHandler.h
 SOURCES += src/combat/CombatDeathHandler.cpp
 HEADERS += src/combat/DeathLoot.h
@@ -391,7 +393,7 @@ lessThan(VERSION_INT, 0): VERSION_INT = 0
 # Bump MAJOR for the first finishable release or a fundamental rework.
 # Bump MINOR for new features/mechanics. Bump PATCH for fixes/balance/polish.
 SEMVER_MAJOR = "7"
-SEMVER_MINOR = "29"
+SEMVER_MINOR = "30"
 SEMVER_PATCH = 0
 SEMVER = \"$${SEMVER_MAJOR}.$${SEMVER_MINOR}.$${SEMVER_PATCH}\"
 
