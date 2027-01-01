@@ -50,8 +50,8 @@ struct CharacterSheetData {
         QString alignment;          // Good / Neutral / Evil
         int age = 0;
         int maxAge = 0;             // from race (Human 80 / Elf 500 / Dwarf 200 / Gnome 150)
-        int goldOnHand = 0;
-        int goldInBank = 0;
+        qint64 goldOnHand = 0;
+        qint64 goldInBank = 0;
         int floor = 0;
         int x = 0;
         int y = 0;

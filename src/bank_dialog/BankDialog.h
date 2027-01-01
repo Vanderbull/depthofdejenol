@@ -11,6 +11,8 @@
 #include "gameStateManager.h"
 #include <QObject>
 
+class QComboBox;
+
 class BankDialog : public QDialog
 {
     Q_OBJECT
@@ -72,7 +74,13 @@ private:
     int getFreeSlots();
     void populatePlayerInventory();
     void populateBankInventory();
-    void persistInventory();
+    void populateCharacterCombo();
+    int selectedCharacterIndex() const;
+
+    QComboBox *m_characterCombo = nullptr;
+
+private slots:
+    void onCharacterSelected(int index);
 };
 
 #endif // BANKDIALOG_H

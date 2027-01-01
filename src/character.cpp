@@ -83,7 +83,7 @@ QVariantMap Character::toMap() const {
     map["Experience"]   = experience;
     map["HP"]           = hp;
     map["MaxHP"]        = maxHp;
-    map["Gold"]         = gold;
+    map["Gold"]         = QVariant::fromValue(static_cast<qlonglong>(gold));
     map["BankGold"]     = QVariant::fromValue(M579B);
     map["Strength"]     = strength;
     map["Intelligence"] = intelligence;
@@ -191,7 +191,7 @@ void Character::loadFromMap(const QVariantMap &map) {
     experience   = map.value("Experience", 0).toInt();
     hp           = map.value("HP").toInt();
     maxHp        = map.value("MaxHP").toInt();
-    gold         = map.value("Gold").toInt();
+    gold         = map.value("Gold").toLongLong();
     M579B        = map.value("BankGold").toLongLong();
     
     strength     = map.value("Strength").toInt();

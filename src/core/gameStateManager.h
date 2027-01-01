@@ -110,11 +110,11 @@ public:
 
     // --- Global Gold Accessors ---
     // Get gold for the active character or a specific party member
-    int getGold(int characterIndex = -1) const;
+    int64_t getGold(int characterIndex = -1) const;
     // Set exact gold for the active character or a specific party member
-    void setGold(int amount, int characterIndex = -1);
+    void setGold(int64_t amount, int characterIndex = -1);
     // Add/remove gold for a specific character (supports negative numbers)
-    void addGold(int amount, int characterIndex = -1);
+    void addGold(int64_t amount, int characterIndex = -1);
     // Per-character bank gold (Character::M579B). Default falls back to shared BankedGold.
     int64_t getBankGold(int characterIndex = -1) const;
     void setBankGold(int64_t amount, int characterIndex = -1);
@@ -122,7 +122,14 @@ public:
     // Active character index (falls back to the party's first member).
     int getActiveCharacterIndex() const;
     // Per-character spend with insufficient-funds check.
-    bool spendGold(int amount, int characterIndex = -1);
+    bool spendGold(int64_t amount, int characterIndex = -1);
+
+    // Economy ECS surface used by the bank/shop UI and save/load projection.
+    QList<HeldItem> getInventory(int characterIndex) const;
+    bool depositItem(int characterIndex, int inventoryIndex, QString& reason);
+    bool withdrawItem(int characterIndex, int vaultIndex, QString& reason);
+    bool partyDepositItems(int activeMember, int& deposited);
+    bool partyPoolDeposit(int activeMember, qint64& deposited);
 
     bool saveFullGameState(const QString& saveName);
     bool loadFullGameState(const QString& saveName);
@@ -346,8 +353,9 @@ public:
     void clearSpellBuffers();
     void setBankInventory(const QList<HeldItem>& items);
     QList<HeldItem> getBankInventory() const;
+    QList<HeldItem> getBankInventory(int characterIndex) const;
     void setCharacterInventory(int characterIndex, const QList<HeldItem>& items);
-    void addItemToCharacter(int characterIndex, const HeldItem& item);
+    bool addItemToCharacter(int characterIndex, const HeldItem& item);
     bool addItemToCharacterByName(int characterIndex, const QString& itemName, QString& reason);
     // --- Persistence ---
     bool loadCharacterFromFile(const QString& characterName);
@@ -429,7 +437,13 @@ private slots:
     void onServerDataReceived();
 
 private:
+    bool ensureEconomy() const;
+    bool syncEconomyFromParty();
+    bool syncEconomyToParty();
+    int economyIndex(int characterIndex) const;
+
     int m_currentCharacterIndex = 0;
+    mutable bool m_economySynced = false;
     QList<PlacedItem> m_placedItems;
     QString m_currentSaveName = "autosave";
     QVariantMap m_gameStateData;

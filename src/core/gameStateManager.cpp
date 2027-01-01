@@ -1,4 +1,5 @@
 #include "gameStateManager.h"
+#include "ecs/EconomyEcs.h"
 #include "ecs/QuestEcs.h"
 #include "src/partymanager/PartyManager.h"
 #include "src/core/savegameVersion.h"
@@ -481,14 +482,14 @@ gameStateManager::gameStateManager(QObject *parent)
 
     // Register C++ functions to Lua
     lua_register(m_L, "GetGold", [](lua_State* L) -> int {
-        int gold = gameStateManager::instance()->getGold();
-        lua_pushinteger(L, gold);
+        int64_t gold = gameStateManager::instance()->getGold();
+        lua_pushinteger(L, static_cast<lua_Integer>(gold));
         return 1;
     });
 
     lua_register(m_L, "AddGold", [](lua_State* L) -> int {
         if (lua_isnumber(L, 1)) {
-            int amount = lua_tointeger(L, 1);
+            int64_t amount = static_cast<int64_t>(lua_tointeger(L, 1));
             gameStateManager::instance()->addGold(amount);
         }
         return 0;
@@ -763,31 +764,50 @@ void gameStateManager::performSanityCheck()
     }
 }
 
-void gameStateManager::setBankInventory(const QList<HeldItem>& items) 
+void gameStateManager::setBankInventory(const QList<HeldItem>& items)
 {
-    auto& members = m_partyManager->currentParty().members;
-    if (m_currentCharacterIndex >= 0 && m_currentCharacterIndex < members.size()) {
-        members[m_currentCharacterIndex].bankInventory = items;
-        refreshUI();
-    }
+    if (!ensureEconomy())
+        return;
+    const auto& members = m_partyManager->currentParty().members;
+    const int idx = (m_currentCharacterIndex >= 0 && m_currentCharacterIndex < members.size())
+                    ? m_currentCharacterIndex : getActiveCharacterIndex();
+    if (idx < 0 || idx >= members.size())
+        return;
+    if (!EconomyEcs::instance().setMemberVaultInventory(idx, items))
+        return;
+    syncEconomyToParty();
+    refreshUI();
 }
 
 
-QList<HeldItem> gameStateManager::getBankInventory() const 
+QList<HeldItem> gameStateManager::getBankInventory(int characterIndex) const
 {
-    auto& members = m_partyManager->currentParty().members;
-    if (m_currentCharacterIndex >= 0 && m_currentCharacterIndex < members.size()) {
-        return members[m_currentCharacterIndex].bankInventory;
-    }
-    return {};
+    if (!ensureEconomy())
+        return {};
+    const auto& members = m_partyManager->currentParty().members;
+    if (characterIndex < 0 || characterIndex >= members.size())
+        return {};
+    return EconomyEcs::instance().bankInventory(characterIndex);
+}
+
+QList<HeldItem> gameStateManager::getBankInventory() const
+{
+    const auto& members = m_partyManager->currentParty().members;
+    const int idx = (m_currentCharacterIndex >= 0 && m_currentCharacterIndex < members.size())
+                    ? m_currentCharacterIndex : getActiveCharacterIndex();
+    return getBankInventory(idx);
 }
 
 void gameStateManager::setCharacterInventory(int characterIndex, const QList<HeldItem>& items) {
-    auto& members = m_partyManager->currentParty().members;
-    if (characterIndex >= 0 && characterIndex < members.size()) {
-        members[characterIndex].inventory = items;
-        refreshUI(); 
-    }
+    if (!ensureEconomy())
+        return;
+    const auto& members = m_partyManager->currentParty().members;
+    if (characterIndex < 0 || characterIndex >= members.size())
+        return;
+    if (!EconomyEcs::instance().setMemberInventory(characterIndex, items))
+        return;
+    syncEconomyToParty();
+    refreshUI();
 }
 /*
 void gameStateManager::setCharacterInventory(int characterIndex, const QStringList& items) 
@@ -826,12 +846,17 @@ void gameStateManager::setCharacterInventory(int characterIndex, const QStringLi
 }
 */
 
-void gameStateManager::addItemToCharacter(int index, const HeldItem& item) {
-    auto& members = m_partyManager->currentParty().members;
-    if (index >= 0 && index < members.size()) {
-        members[index].inventory.append(item);
-        refreshUI();
-    }
+bool gameStateManager::addItemToCharacter(int index, const HeldItem& item) {
+    if (!ensureEconomy())
+        return false;
+    const auto& members = m_partyManager->currentParty().members;
+    if (index < 0 || index >= members.size())
+        return false;
+    if (!EconomyEcs::instance().addItemToMember(index, item))
+        return false;
+    syncEconomyToParty();
+    refreshUI();
+    return true;
 }
 
 bool gameStateManager::addItemToCharacterByName(int characterIndex, const QString& itemName, QString& reason) {
@@ -1003,6 +1028,7 @@ void gameStateManager::removeDeadFromParty()
         if (m_currentCharacterIndex >= members.size())
             setCurrentCharacterIndex(members.size() - 1);
     }
+    syncEconomyFromParty();
     refreshUI();
 }
 
@@ -1040,6 +1066,7 @@ bool gameStateManager::resurrectCharacterToParty(const QString& name)
     // Append to the party — living members are preserved (unlike loadCharacterFromFile).
     m_partyManager->currentParty().members.append(c);
     setCurrentCharacterIndex(m_partyManager->currentParty().members.size() - 1);
+    syncEconomyFromParty();
     refreshUI();
     return true;
 }
@@ -1140,6 +1167,7 @@ bool gameStateManager::addExistingCharacterToParty(const QString& name)
 
     // Append to the current party (in memory) and persist the current save.
     m_partyManager->currentParty().members.append(c);
+    syncEconomyFromParty();
     packStateForSaving();
     saveFullGameState(m_currentSaveName);
     return true;
@@ -1604,6 +1632,7 @@ void gameStateManager::initializeParty() {
     }
     m_gameStateData["Party"] = m_partyManager->getPartyAsMap();
     emit gameValueChanged("party_data", m_partyManager->getPartyAsMap());
+    syncEconomyFromParty();
 }
 
 void gameStateManager::loadCSVData(const QString& filePath, QList<QVariantMap>& targetList)
@@ -2019,10 +2048,11 @@ bool gameStateManager::loadPartyFromFile(const QString& filePath) {
 
     // Use the Party struct's built-in loadFromMap()
     //m_currentParty.loadFromMap(doc.toVariant().toMap());
-    m_partyManager->loadPartyFromMap(doc.toVariant().toMap()); // Changed from m_currentParty    
+    m_partyManager->loadPartyFromMap(doc.toVariant().toMap()); // Changed from m_currentParty
 
     // Refresh the UI/QML layer
     emit gameValueChanged("party_data", m_partyManager->getPartyAsMap());
+    syncEconomyFromParty();
     return true;
 }
 
@@ -2060,6 +2090,7 @@ bool gameStateManager::addCharacterFromFile(const QString& filePath) {
     members.append(newChar);
 
     emit gameValueChanged("party_data", m_partyManager->getPartyAsMap());
+    syncEconomyFromParty();
     return true;
 }
 
@@ -2270,40 +2301,39 @@ void gameStateManager::enterLocation(GameConstants::CityLocation location) {
 }
 
 void gameStateManager::addItemToInventory(const HeldItem& item) {
-    auto& members = m_partyManager->currentParty().members;
-    if (members.isEmpty()) return;
-
-    // Guard the index: m_currentCharacterIndex is not guaranteed to be in range
-    // (e.g. after loading a smaller party), and indexing past the end is UB.
+    if (!ensureEconomy())
+        return;
+    const auto& members = m_partyManager->currentParty().members;
     const int idx = (m_currentCharacterIndex >= 0 && m_currentCharacterIndex < members.size())
-                    ? m_currentCharacterIndex
-                    : 0;
-
-    // 1. Add item to the current character's list
-    members[idx].inventory.append(item);
-
-    // 2. Refresh UI/Signals so other windows know data changed
+                    ? m_currentCharacterIndex : getActiveCharacterIndex();
+    if (idx < 0 || idx >= members.size())
+        return;
+    if (!EconomyEcs::instance().addItemToMember(idx, item))
+        return;
+    syncEconomyToParty();
     refreshUI();
-
     qDebug() << "Added" << item.name << "to inventory. New count:"
-             << members[idx].inventory.size();
+             << EconomyEcs::instance().inventory(idx).size();
 }
 
 bool gameStateManager::removeItemFromInventory(int characterIndex, int inventoryIndex, QString& reason) {
-    auto& members = m_partyManager->currentParty().members;
+    if (!ensureEconomy()) {
+        reason = "Economy unavailable.";
+        return false;
+    }
+    const auto& members = m_partyManager->currentParty().members;
     if (characterIndex < 0 || characterIndex >= members.size()) {
         reason = "Invalid character.";
         return false;
     }
 
-    Character& c = members[characterIndex];
-    if (inventoryIndex < 0 || inventoryIndex >= c.inventory.size()) {
+    const auto& inventory = EconomyEcs::instance().inventory(characterIndex);
+    if (inventoryIndex < 0 || inventoryIndex >= inventory.size()) {
         reason = "Invalid inventory slot.";
         return false;
     }
 
-    // Cursed items cling to their owner and cannot be dropped.
-    const QString itemName = c.inventory[inventoryIndex].name;
+    const QString itemName = inventory[inventoryIndex].name;
     if (const ItemDef* def = ItemDatabase::instance().byName(itemName)) {
         if (def->cursed) {
             reason = QString("%1 is cursed and cannot be dropped.").arg(itemName);
@@ -2311,9 +2341,13 @@ bool gameStateManager::removeItemFromInventory(int characterIndex, int inventory
         }
     }
 
-    c.inventory.removeAt(inventoryIndex);
+    if (!EconomyEcs::instance().removeItemFromMember(characterIndex, inventoryIndex, reason)) {
+        if (reason.isEmpty())
+            reason = "Failed to remove item.";
+        return false;
+    }
+    syncEconomyToParty();
     refreshUI();
-    reason = QString("Dropped %1.").arg(itemName);
     return true;
 }
 
@@ -2324,7 +2358,10 @@ bool gameStateManager::equipItem(int characterIndex, int inventoryIndex, QString
         return false;
     }
     bool ok = members[characterIndex].equipItem(inventoryIndex, reason);
-    if (ok) refreshUI();
+    if (ok) {
+        syncEconomyFromParty();
+        refreshUI();
+    }
     return ok;
 }
 
@@ -2335,7 +2372,10 @@ bool gameStateManager::unequipItem(int characterIndex, int slotIndex, QString& r
         return false;
     }
     bool ok = members[characterIndex].unequipItem(slotIndex, reason);
-    if (ok) refreshUI();
+    if (ok) {
+        syncEconomyFromParty();
+        refreshUI();
+    }
     return ok;
 }
 
@@ -2346,7 +2386,10 @@ bool gameStateManager::useConsumable(int characterIndex, int inventoryIndex, QSt
         return false;
     }
     bool ok = members[characterIndex].useConsumable(inventoryIndex, effectDescription);
-    if (ok) refreshUI();
+    if (ok) {
+        syncEconomyFromParty();
+        refreshUI();
+    }
     return ok;
 }
 
@@ -2368,6 +2411,7 @@ bool gameStateManager::identifyItem(int characterIndex, int inventoryIndex, QStr
     inv[inventoryIndex].identified = true;
     Library::recordItemIdentified(inv[inventoryIndex].name, inv[inventoryIndex].M4E97);
     result = QString("Identified: %1").arg(inv[inventoryIndex].name);
+    syncEconomyFromParty();
     refreshUI();
     return true;
 }
@@ -2399,6 +2443,7 @@ bool gameStateManager::uncurseItem(int characterIndex, int inventoryIndex, QStri
         inv[inventoryIndex].M4E97 = static_cast<int16_t>(cleanDef->id);
     }
     result = QString("Uncursed: %1").arg(cleanName);
+    syncEconomyFromParty();
     refreshUI();
     return true;
 }
@@ -2547,11 +2592,14 @@ bool gameStateManager::loadFullGameState(const QString& saveName) {
                     << "to active character" << active << "per-char vault";
         }
     }
+    syncEconomyFromParty();
     return true;
 }
 
 // Merges all live objects (Party, current location, etc.) into the master map
 void gameStateManager::packStateForSaving() {
+    if (!syncEconomyToParty())
+        qWarning() << "Economy ECS projection was not refreshed before save";
     // 1. Convert the live Party object into a QVariantMap
     // Use the PartyManager's party (the live runtime source of truth) so that
     // gold and other runtime changes are captured on save.
@@ -2597,6 +2645,7 @@ void gameStateManager::unpackStateAfterLoading() {
     if (m_gameStateData.contains("Party")) {
         QVariantMap partyMap = m_gameStateData["Party"].toMap();
         m_partyManager->loadPartyFromMap(partyMap);
+        syncEconomyFromParty();
     }
 
     // 2. Restore Global States
@@ -2641,61 +2690,97 @@ QString gameStateManager::getCraftingRecipeResult(const QString& item1, const QS
     return QString();
 }
 
-// --- Global Gold Implementation ---
+// --- Economy ECS facade ---
+// The ECS is authoritative for gold/items. Party is a projection for legacy
+// APIs/saves; syncEconomyToParty() refreshes it after every economy write.
 
-int gameStateManager::getGold(int characterIndex) const {
+bool gameStateManager::ensureEconomy() const {
+    if (m_economySynced)
+        return true;
+    m_economySynced = EconomyEcs::instance().loadFromParty(m_partyManager->currentParty());
+    if (!m_economySynced)
+        qWarning() << "Economy ECS failed to load from Party";
+    return m_economySynced;
+}
+
+bool gameStateManager::syncEconomyFromParty() {
+    m_economySynced = EconomyEcs::instance().loadFromParty(m_partyManager->currentParty());
+    if (!m_economySynced)
+        qWarning() << "Economy ECS failed to load from Party";
+    return m_economySynced;
+}
+
+bool gameStateManager::syncEconomyToParty() {
+    if (!m_economySynced)
+        return syncEconomyFromParty();
+    const bool ok = EconomyEcs::instance().writeToParty(m_partyManager->currentParty());
+    if (!ok)
+        qWarning() << "Economy ECS failed to write to Party";
+    return ok;
+}
+
+int gameStateManager::economyIndex(int characterIndex) const {
     auto& members = m_partyManager->currentParty().members;
     if (characterIndex >= 0 && characterIndex < members.size())
-        return members[characterIndex].gold;            // per-character on-hand gold
-    return members[getActiveCharacterIndex()].gold;   // default/active fallback (per-character)
+        return characterIndex;
+    const int active = getActiveCharacterIndex();
+    return (active >= 0 && active < members.size()) ? active : 0;
 }
-void gameStateManager::setGold(int amount, int characterIndex) {
-    auto& members = m_partyManager->currentParty().members;
-    if (characterIndex >= 0 && characterIndex < members.size()) {
-        members[characterIndex].gold = qMax(0, amount);  // per-character on-hand gold
-        refreshUI();
+
+int64_t gameStateManager::getGold(int characterIndex) const {
+    const int idx = economyIndex(characterIndex);
+    if (!ensureEconomy())
+        return 0;
+    return EconomyEcs::instance().gold(idx);
+}
+
+void gameStateManager::setGold(int64_t amount, int characterIndex) {
+    if (!ensureEconomy())
         return;
-    }
-    members[getActiveCharacterIndex()].gold = qMax(0, amount);  // fallback (per-character)
+    const int idx = economyIndex(characterIndex);
+    if (!EconomyEcs::instance().setMemberGold(idx, amount))
+        return;
+    syncEconomyToParty();
     refreshUI();
 }
-void gameStateManager::addGold(int amount, int characterIndex) {
-    auto& members = m_partyManager->currentParty().members;
-    if (characterIndex >= 0 && characterIndex < members.size()) {
-        members[characterIndex].gold = qMax(0, members[characterIndex].gold + amount);  // per-character on-hand
-        refreshUI();
+
+void gameStateManager::addGold(int64_t amount, int characterIndex) {
+    if (!ensureEconomy())
         return;
-    }
-    int active = getActiveCharacterIndex();
-    members[active].gold = qMax(0, members[active].gold + amount);  // fallback (per-character)
+    const int idx = economyIndex(characterIndex);
+    const bool ok = amount >= 0
+        ? EconomyEcs::instance().earnGold(idx, amount)
+        : EconomyEcs::instance().spendGold(idx, -amount);
+    if (!ok)
+        return;
+    syncEconomyToParty();
     refreshUI();
 }
 
 int64_t gameStateManager::getBankGold(int characterIndex) const {
-    auto& members = m_partyManager->currentParty().members;
-    if (characterIndex >= 0 && characterIndex < members.size())
-        return members[characterIndex].M579B;            // per-character bank gold
-    return members[getActiveCharacterIndex()].M579B;  // shared fallback (per-character bank gold)
+    const int idx = economyIndex(characterIndex);
+    if (!ensureEconomy())
+        return 0;
+    return EconomyEcs::instance().bankGold(idx);
 }
+
 void gameStateManager::setBankGold(int64_t amount, int characterIndex) {
-    auto& members = m_partyManager->currentParty().members;
-    if (characterIndex >= 0 && characterIndex < members.size()) {
-        members[characterIndex].M579B = qMax<int64_t>(0, amount);  // per-character bank gold
-        refreshUI();
+    if (!ensureEconomy())
         return;
-    }
-    m_gameStateData["BankedGold"] = QVariant::fromValue(qMax<int64_t>(0, amount));  // fallback (unchanged)
+    const int idx = economyIndex(characterIndex);
+    if (!EconomyEcs::instance().setMemberBankGold(idx, amount))
+        return;
+    syncEconomyToParty();
     refreshUI();
 }
+
 void gameStateManager::addBankGold(int64_t amount, int characterIndex) {
-    auto& members = m_partyManager->currentParty().members;
-    if (characterIndex >= 0 && characterIndex < members.size()) {
-        members[characterIndex].M579B = qMax<int64_t>(0, members[characterIndex].M579B + amount);
-        refreshUI();
+    if (!ensureEconomy())
         return;
-    }
-    int64_t banked = m_gameStateData.value("BankedGold").toLongLong();
-    m_gameStateData["BankedGold"] = QVariant::fromValue(qMax<int64_t>(0, banked + amount));
+    const int idx = economyIndex(characterIndex);
+    if (!EconomyEcs::instance().changeBankGold(idx, amount))
+        return;
+    syncEconomyToParty();
     refreshUI();
 }
 
@@ -2707,16 +2792,84 @@ int gameStateManager::getActiveCharacterIndex() const {
     if (idx < 0 || idx >= members.size()) idx = 0;
     return idx;
 }
-bool gameStateManager::spendGold(int amount, int characterIndex) {
-    auto& members = m_partyManager->currentParty().members;
-    int idx = (characterIndex >= 0 && characterIndex < members.size()) ? characterIndex : getActiveCharacterIndex();
-    if (amount <= 0) return true;
-    if (members[idx].gold >= amount) {
-        members[idx].gold -= amount;
-        refreshUI();
-        return true;
+bool gameStateManager::spendGold(int64_t amount, int characterIndex) {
+    if (!ensureEconomy())
+        return false;
+    const int idx = economyIndex(characterIndex);
+    if (!EconomyEcs::instance().spendGold(idx, amount))
+        return false;
+    syncEconomyToParty();
+    refreshUI();
+    return true;
+}
+
+QList<HeldItem> gameStateManager::getInventory(int characterIndex) const
+{
+    if (!ensureEconomy())
+        return {};
+    return EconomyEcs::instance().inventory(economyIndex(characterIndex));
+}
+
+bool gameStateManager::depositItem(int characterIndex, int inventoryIndex, QString& reason)
+{
+    if (!ensureEconomy()) {
+        reason = "Economy unavailable.";
+        return false;
     }
-    return false;  // not enough gold
+    const int idx = economyIndex(characterIndex);
+    if (!EconomyEcs::instance().depositItem(idx, inventoryIndex)) {
+        reason = "Invalid inventory slot.";
+        return false;
+    }
+    if (!syncEconomyToParty()) {
+        reason = "Economy sync failed.";
+        return false;
+    }
+    refreshUI();
+    return true;
+}
+
+bool gameStateManager::withdrawItem(int characterIndex, int vaultIndex, QString& reason)
+{
+    if (!ensureEconomy()) {
+        reason = "Economy unavailable.";
+        return false;
+    }
+    const int idx = economyIndex(characterIndex);
+    if (!EconomyEcs::instance().withdrawItem(idx, vaultIndex)) {
+        reason = "Invalid vault slot.";
+        return false;
+    }
+    if (!syncEconomyToParty()) {
+        reason = "Economy sync failed.";
+        return false;
+    }
+    refreshUI();
+    return true;
+}
+
+bool gameStateManager::partyDepositItems(int activeMember, int& deposited)
+{
+    deposited = 0;
+    if (!ensureEconomy())
+        return false;
+    if (!EconomyEcs::instance().partyDepositItems(activeMember, deposited))
+        return false;
+    syncEconomyToParty();
+    refreshUI();
+    return true;
+}
+
+bool gameStateManager::partyPoolDeposit(int activeMember, qint64& deposited)
+{
+    deposited = 0;
+    if (!ensureEconomy())
+        return false;
+    if (!EconomyEcs::instance().partyPoolDeposit(activeMember, deposited))
+        return false;
+    syncEconomyToParty();
+    refreshUI();
+    return true;
 }
 
 // v4.0.0 slice 4.1: New Game Plus — keep the party, reset the world.

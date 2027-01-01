@@ -89,7 +89,7 @@ struct Character {
     int experience = 0;    // runtime: XP
     int hp = 10;           // runtime: current HP
     int maxHp = 10;        // runtime: max HP
-    int gold = 0;          // runtime: gold on hand
+    int64_t gold = 0;      // runtime: gold on hand (64-bit so large bank withdrawals cannot truncate)
 
     // --- Stats ---
     int strength = 8;

@@ -1,47 +1,38 @@
 #include "BankDialog.h"
 #include "core/CityDialogSize.h"
-#include "src/items/ItemDatabase.h"
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 #include <QMessageBox>
 #include <QDebug>
 #include <QStandardItem>
+#include <QComboBox>
 
-// --- Helper Methods to Read Gold from GSM (per-character, active character) ---
-static int bankActiveCharIndex()
+// --- Helper Methods to Read Gold from GSM (per-character, selected character) ---
+static int fallbackActiveCharIndex()
 {
     int idx = gameStateManager::instance()->getGameValue("ActiveCharacterIndex").toInt();
     return idx < 0 ? 0 : idx;
 }
 
-// Pool every party member's on-hand gold into the active character's bank vault
-// (spec pool_and_deposit). Each member's on-hand drains to zero; the sum lands
-// in the active character's per-character bank balance.
-static void poolPartyGoldToActiveBank(int active)
+int BankDialog::selectedCharacterIndex() const
 {
-    gameStateManager* gsm = gameStateManager::instance();
-    QVariantList party = gsm->getGameValue("Party").toList();
-    int64_t total = 0;
-    for (int idx = 0; idx < party.size(); ++idx) {
-        int64_t g = gsm->getGold(idx);
-        if (g > 0) {
-            gsm->addGold(-static_cast<int>(g), idx);   // drain this member's on-hand
-            total += g;
-        }
+    if (m_characterCombo) {
+        const int idx = m_characterCombo->currentData().toInt();
+        if (idx >= 0)
+            return idx;
     }
-    if (total > 0)
-        gsm->addBankGold(total, active);                // into the active character's vault
+    return fallbackActiveCharIndex();
 }
 
 long long BankDialog::getPlayerGold()
 {
-    return gameStateManager::instance()->getGold(bankActiveCharIndex());
+    return gameStateManager::instance()->getGold(selectedCharacterIndex());
 }
 
 long long BankDialog::getBankedGold()
 {
-    return static_cast<long long>(gameStateManager::instance()->getBankGold(bankActiveCharIndex()));
+    return static_cast<long long>(gameStateManager::instance()->getBankGold(selectedCharacterIndex()));
 }
 
 int BankDialog::getFreeSlots()
@@ -63,12 +54,21 @@ BankDialog::BankDialog(QWidget *parent) :
 
     setupUi();
     createConnections();
+    populateCharacterCombo();
+    connect(m_characterCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &BankDialog::onCharacterSelected);
     // Keep the account status in sync whenever gold values change in the GSM
     connect(gameStateManager::instance(), &gameStateManager::gameValueChanged,
             this, [this](const QString& key, const QVariant&) {
-                if (key == "BankedGold" || key == "CurrentCharacterGold" || key == "PlayerGold") {
+                if (key == "party_data") {
+                    populateCharacterCombo();
+                    populatePlayerInventory();
+                    populateBankInventory();
                     updateAccountStatus(getPlayerGold(), getBankedGold(), getFreeSlots());
+                    return;
                 }
+                if (key == "BankedGold" || key == "CurrentCharacterGold" || key == "PlayerGold")
+                    updateAccountStatus(getPlayerGold(), getBankedGold(), getFreeSlots());
             });
     populatePlayerInventory();
     populateBankInventory();
@@ -86,12 +86,19 @@ void BankDialog::setupUi()
     QLabel *titleLabel = new QLabel("Welcome to the Bank!", this);
     titleLabel->setAlignment(Qt::AlignCenter);
     titleLabel->setStyleSheet("font-size: 16pt; font-weight: bold; color: #d4af37;");
-    mainLayout->addWidget(titleLabel, 0, 0, 1, 5);
+    mainLayout->addWidget(titleLabel, 0, 0, 1, 6);
 
-    // Row 1: Status
+    // Row 1: Status + party member selector
     statusLabel = new QLabel(this);
     statusLabel->setStyleSheet("font-weight: bold;");
-    mainLayout->addWidget(statusLabel, 1, 0, 1, 5);
+    mainLayout->addWidget(statusLabel, 1, 0, 1, 4);
+
+    QLabel *characterLabel = new QLabel("Character:", this);
+    mainLayout->addWidget(characterLabel, 1, 4, Qt::AlignRight | Qt::AlignVCenter);
+
+    m_characterCombo = new QComboBox(this);
+    m_characterCombo->setMinimumWidth(220);
+    mainLayout->addWidget(m_characterCombo, 1, 5);
 
     // Row 2-4: Deposit/Withdraw Gold (left)
     QLabel *depositLabel = new QLabel("Deposit Gold:", this);
@@ -218,21 +225,72 @@ void BankDialog::populatePlayerInventory()
 {
     playerItemModel->clear();
     gameStateManager* gsm = gameStateManager::instance();
-    const int activeIdx = gsm->getGameValue("ActiveCharacterIndex").toInt();
-    if (activeIdx < 0 || activeIdx >= gsm->getPartyMembers().size())
+    const int selected = selectedCharacterIndex();
+    for (const HeldItem& item : gsm->getInventory(selected))
+        playerItemModel->appendRow(new QStandardItem(item.name));
+}
+
+void BankDialog::populateCharacterCombo()
+{
+    if (!m_characterCombo)
         return;
 
-    // The live party member is the source of truth. Its inventory is QList<HeldItem>;
-    // the legacy "Party" map stores a QVariantList of maps, not a QStringList.
-    for (const HeldItem& item : gsm->getPartyMember(activeIdx).inventory) {
-        playerItemModel->appendRow(new QStandardItem(item.name));
+    m_characterCombo->blockSignals(true);
+    m_characterCombo->clear();
+
+    gameStateManager* gsm = gameStateManager::instance();
+    const auto& members = gsm->getPartyMembers();
+    const int active = gsm->getActiveCharacterIndex();
+    int selectedRow = -1;
+
+    for (int i = 0; i < members.size(); ++i) {
+        const Character& member = members.at(i);
+        if (member.name.isEmpty() || member.name == "Empty Slot" || !member.isAlive)
+            continue;
+
+        QString label = QString("%1. %2").arg(i + 1).arg(member.name);
+        m_characterCombo->addItem(label, i);
+        if (i == active)
+            selectedRow = m_characterCombo->count() - 1;
     }
+
+    if (selectedRow < 0 && m_characterCombo->count() > 0)
+        selectedRow = 0;
+    m_characterCombo->setCurrentIndex(selectedRow);
+
+    const int selected = m_characterCombo->currentData().toInt();
+    if (selected >= 0 && selected != gsm->getActiveCharacterIndex()) {
+        gsm->setCurrentCharacterIndex(selected);
+        gsm->setGameValue("ActiveCharacterIndex", selected);
+    }
+
+    m_characterCombo->blockSignals(false);
+}
+
+void BankDialog::onCharacterSelected(int index)
+{
+    Q_UNUSED(index)
+    if (!m_characterCombo)
+        return;
+
+    const int selected = m_characterCombo->currentData().toInt();
+    if (selected < 0)
+        return;
+
+    gameStateManager* gsm = gameStateManager::instance();
+    gsm->setCurrentCharacterIndex(selected);
+    gsm->setGameValue("ActiveCharacterIndex", selected);
+
+    populatePlayerInventory();
+    populateBankInventory();
+    updateAccountStatus(getPlayerGold(), getBankedGold(), getFreeSlots());
 }
 
 void BankDialog::populateBankInventory()
 {
     itemModel->clear();
-    QList<HeldItem> bankItems = gameStateManager::instance()->getBankInventory();
+    QList<HeldItem> bankItems =
+        gameStateManager::instance()->getBankInventory(selectedCharacterIndex());
     for (const HeldItem& item : bankItems) {
         itemModel->appendRow(new QStandardItem(item.name));
     }
@@ -240,11 +298,11 @@ void BankDialog::populateBankInventory()
 
 void BankDialog::on_depositAllButton_clicked()
 {
-    int active = bankActiveCharIndex();
+    int active = selectedCharacterIndex();
     long long onHand = getPlayerGold();
     long long amount = onHand;
     if (amount > 0) {
-        gameStateManager::instance()->addGold(-static_cast<int>(amount), active);   // drain active on-hand
+        gameStateManager::instance()->addGold(-amount, active);   // drain active on-hand
         gameStateManager::instance()->addBankGold(amount, active);                  // into active vault
         depositLineEdit->clear();
         QMessageBox::information(this, "Deposit All", QString("Deposited %L1 gold.").arg(amount));
@@ -257,12 +315,12 @@ void BankDialog::on_depositAllButton_clicked()
 
 void BankDialog::on_withdrawAllButton_clicked()
 {
-    int active = bankActiveCharIndex();
+    int active = selectedCharacterIndex();
     long long banked = getBankedGold();
     long long amount = banked;
     if (amount > 0) {
-        gameStateManager::instance()->addBankGold(-static_cast<int>(amount), active);   // drain active vault
-        gameStateManager::instance()->addGold(static_cast<int>(amount), active);          // into active on-hand
+        gameStateManager::instance()->addBankGold(-amount, active);   // drain active vault
+        gameStateManager::instance()->addGold(amount, active);          // into active on-hand
         withdrawLineEdit->clear();
         QMessageBox::information(this, "Withdraw All", QString("Withdrew %L1 gold.").arg(amount));
         emit withdrawGold(amount);
@@ -274,13 +332,10 @@ void BankDialog::on_withdrawAllButton_clicked()
 
 void BankDialog::on_poolAndDepositButton_clicked()
 {
-    int active = bankActiveCharIndex();
-    long long before = getBankedGold();
-    poolPartyGoldToActiveBank(active);
-    long long banked = getBankedGold();
-    long long deposited = banked - before;
-    if (deposited > 0) {
-        updateAccountStatus(getPlayerGold(), banked, getFreeSlots());
+    int active = selectedCharacterIndex();
+    qint64 deposited = 0;
+    if (gameStateManager::instance()->partyPoolDeposit(active, deposited) && deposited > 0) {
+        updateAccountStatus(getPlayerGold(), getBankedGold(), getFreeSlots());
         QMessageBox::information(this, "Deposit Successful",
             QString("Pooled all party gold. Successfully deposited %L1 gold.").arg(deposited));
         emit depositGold(deposited);
@@ -291,37 +346,26 @@ void BankDialog::on_poolAndDepositButton_clicked()
 
 void BankDialog::on_partyDepositButton_clicked()
 {
-    gameStateManager* gsm = gameStateManager::instance();
-    // Deposit every party member's carried items into the selected (active)
-    // character's bank vault. The live party member is the source of truth;
-    // the legacy "Party" map stores inventory as QVariantList of maps, not names.
-    const int memberCount = gsm->getPartyMembers().size();
-    QList<HeldItem> bankItems = gsm->getBankInventory();
+    const int active = selectedCharacterIndex();
     int deposited = 0;
-    for (int idx = 0; idx < memberCount; ++idx) {
-        Character& member = gsm->getPartyMember(idx);
-        bankItems += member.inventory;
-        deposited += member.inventory.size();
-        gsm->setCharacterInventory(idx, QList<HeldItem>());  // drain this member's inventory
+    if (gameStateManager::instance()->partyDepositItems(active, deposited)) {
+        populatePlayerInventory();
+        populateBankInventory();
+        updateAccountStatus(getPlayerGold(), getBankedGold(), getFreeSlots());
+        QMessageBox::information(this, "Party Deposit",
+            QString("Deposited %1 item(s) from the entire party into the selected character's bank vault.")
+                .arg(deposited));
+    } else {
+        QMessageBox::warning(this, "Party Deposit", "The party has no items to deposit.");
     }
-    gsm->setBankInventory(bankItems);
-    populatePlayerInventory();
-    populateBankInventory();
-    updateAccountStatus(getPlayerGold(), getBankedGold(), getFreeSlots());
-    QMessageBox::information(this, "Party Deposit",
-        QString("Deposited %1 item(s) from the entire party into the selected character's bank vault.")
-            .arg(deposited));
 }
 
 void BankDialog::on_partyPoolAndDepositButton_clicked()
 {
-    int active = bankActiveCharIndex();
-    long long before = getBankedGold();
-    poolPartyGoldToActiveBank(active);
-    long long banked = getBankedGold();
-    long long deposited = banked - before;
-    if (deposited > 0) {
-        updateAccountStatus(getPlayerGold(), banked, getFreeSlots());
+    int active = selectedCharacterIndex();
+    qint64 deposited = 0;
+    if (gameStateManager::instance()->partyPoolDeposit(active, deposited) && deposited > 0) {
+        updateAccountStatus(getPlayerGold(), getBankedGold(), getFreeSlots());
         QMessageBox::information(this, "Party Deposit",
             QString("Pooled and deposited %L1 gold.").arg(deposited));
     } else {
@@ -341,10 +385,10 @@ void BankDialog::updateDepositValue(const QString &text)
     int freeSlots = getFreeSlots();
     depositLineEdit->clear();
     if (ok && amount > 0) {
-        int active = bankActiveCharIndex();
+        int active = selectedCharacterIndex();
         long long onHand = getPlayerGold();
         if (amount <= onHand) {
-            gameStateManager::instance()->addGold(-static_cast<int>(amount), active);
+            gameStateManager::instance()->addGold(-amount, active);
             gameStateManager::instance()->addBankGold(amount, active);
             QMessageBox::information(this, "Deposit Complete", QString("Successfully deposited %L1 gold.").arg(amount));
             emit depositGold(amount);
@@ -364,11 +408,11 @@ void BankDialog::updateWithdrawValue(const QString &text)
     int freeSlots = getFreeSlots();
     withdrawLineEdit->clear();
     if (ok && amount > 0) {
-        int active = bankActiveCharIndex();
+        int active = selectedCharacterIndex();
         long long banked = getBankedGold();
         if (amount <= banked) {
-            gameStateManager::instance()->addBankGold(-static_cast<int>(amount), active);
-            gameStateManager::instance()->addGold(static_cast<int>(amount), active);
+            gameStateManager::instance()->addBankGold(-amount, active);
+            gameStateManager::instance()->addGold(amount, active);
             QMessageBox::information(this, "Withdrawal Complete", QString("Successfully withdrew %L1 gold.").arg(amount));
             emit withdrawGold(amount);
         } else {
@@ -388,39 +432,6 @@ void BankDialog::handleItemSelectionChanged()
     }
 }
 
-// Write both live inventory lists from the visible models. The party map is
-// legacy; the typed party member inventory/bankInventory are authoritative.
-void BankDialog::persistInventory()
-{
-    gameStateManager* gsm = gameStateManager::instance();
-    const int activeIdx = gsm->getGameValue("ActiveCharacterIndex").toInt();
-
-    QList<HeldItem> bankItems;
-    for (int i = 0; i < itemModel->rowCount(); ++i) {
-        QStandardItem *bi = itemModel->item(i);
-        if (!bi) continue;
-        HeldItem hi;
-        hi.name = bi->text();
-        if (const ItemDef* def = ItemDatabase::instance().byName(hi.name))
-            hi.M4E97 = static_cast<int16_t>(def->id);
-        bankItems.append(hi);
-    }
-
-    QList<HeldItem> playerItems;
-    for (int i = 0; i < playerItemModel->rowCount(); ++i) {
-        QStandardItem *pi = playerItemModel->item(i);
-        if (!pi) continue;
-        HeldItem hi;
-        hi.name = pi->text();
-        if (const ItemDef* def = ItemDatabase::instance().byName(hi.name))
-            hi.M4E97 = static_cast<int16_t>(def->id);
-        playerItems.append(hi);
-    }
-
-    gsm->setBankInventory(bankItems);
-    gsm->setCharacterInventory(activeIdx, playerItems);
-}
-
 // --- NEW: Item deposit ---
 void BankDialog::on_depositItemButton_clicked()
 {
@@ -430,12 +441,13 @@ void BankDialog::on_depositItemButton_clicked()
         QMessageBox::warning(this, "Deposit Item", "Please select an item in your inventory to deposit.");
         return;
     }
-    QStandardItem *item = playerItemModel->takeItem(index.row());
-    if (!item) return;
-    itemModel->appendRow(item);
-    const QString name = item->text();
+    const QString name = playerItemModel->item(index.row())->text();
+    QString reason;
+    if (!gameStateManager::instance()->depositItem(selectedCharacterIndex(), index.row(), reason)) {
+        QMessageBox::warning(this, "Deposit Item", reason);
+        return;
+    }
 
-    persistInventory();
     populatePlayerInventory();
     populateBankInventory();
     updateAccountStatus(getPlayerGold(), getBankedGold(), getFreeSlots());
@@ -453,12 +465,13 @@ void BankDialog::on_withdrawItemButton_clicked()
         QMessageBox::warning(this, "Withdraw Item", "Please select an item in the bank to withdraw.");
         return;
     }
-    QStandardItem *item = itemModel->takeItem(index.row());
-    if (!item) return;
-    playerItemModel->appendRow(item);
-    const QString name = item->text();
+    const QString name = itemModel->item(index.row())->text();
+    QString reason;
+    if (!gameStateManager::instance()->withdrawItem(selectedCharacterIndex(), index.row(), reason)) {
+        QMessageBox::warning(this, "Withdraw Item", reason);
+        return;
+    }
 
-    persistInventory();
     populatePlayerInventory();
     populateBankInventory();
     updateAccountStatus(getPlayerGold(), getBankedGold(), getFreeSlots());

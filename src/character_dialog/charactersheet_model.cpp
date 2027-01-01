@@ -59,7 +59,7 @@ CharacterSheetData buildCharacterSheetData(const Character& c) {
         d.identity.maxAge = (it != limits.end()) ? it.value() : 0;
     }
     d.identity.goldOnHand = c.gold;
-    d.identity.goldInBank = static_cast<int>(c.M579B);
+    d.identity.goldInBank = c.M579B;
     d.identity.floor = c.dungeonLevel;
     d.identity.x = c.dungeonX;
     d.identity.y = c.dungeonY;
