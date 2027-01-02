@@ -12,6 +12,7 @@
 #include <QTextStream>  // Added for reading text streams
 #include <QStringList>  // Added for string splitting
 #include <QRegularExpression> // Added for robust CSV splitting
+#include <QPixmap>
 #include "core/CityHeader.h"
 // Constructor
 LibraryDialog::LibraryDialog(QWidget *parent) : QDialog(parent) 
@@ -74,11 +75,22 @@ void LibraryDialog::setupUI()
     //bookList->setStyleSheet("background-color: #3e2723; color: #FFFFFF; border: 2px solid #5D4037; selection-background-color: #5D4037; font-size: 14px;");
     bookList->setMaximumWidth(250);
     contentLayout->addWidget(bookList);
-    // 2. Description Text (Right side)
+    // 2. Monster portrait above the description text.
+    artImageLabel = new QLabel(this);
+    artImageLabel->setObjectName("artImage");
+    artImageLabel->setAlignment(Qt::AlignCenter);
+    artImageLabel->setMinimumHeight(220);
+    artImageLabel->setMaximumHeight(360);
+    artImageLabel->setFrameShape(QFrame::StyledPanel);
+
+    // 3. Description Text (Right side)
     descriptionText = new QTextEdit(this);
     descriptionText->setReadOnly(true);
     //descriptionText->setStyleSheet("background-color: #121212; color: #AFAFAF; font-family: 'Consolas', monospace; border: 2px solid #5D4037; padding: 10px;");
-    contentLayout->addWidget(descriptionText);
+    auto *detailLayout = new QVBoxLayout;
+    detailLayout->addWidget(artImageLabel);
+    detailLayout->addWidget(descriptionText, 1);
+    contentLayout->addLayout(detailLayout, 1);
     mainLayout->addLayout(contentLayout);
     // --- Bottom Control Layout (Buttons and Count) ---
     QVBoxLayout *bottomLayout = new QVBoxLayout();
@@ -182,7 +194,10 @@ void LibraryDialog::loadKnowledge()
     };
 
     // 1. Load Monsters (MDATA5.csv)
-    loadCSV("tools/monsterconverter/data/MDATA5.csv", GameConstants::CATEGORY_MONSTERS, [](const QStringList& p, const QMap<QString, int>& m) {
+    loadCSV("tools/monsterconverter/data/MDATA5.csv", GameConstants::CATEGORY_MONSTERS, [this](const QStringList& p, const QMap<QString, int>& m) {
+        const QString name = p.value(m["name"]).trimmed();
+        if (!name.isEmpty())
+            monsterPicIds.insert(name, p.value(m["picID"]).toInt());
         return QString( "<br>att:</b> %1 | <b>def:</b> %2 | <b>id:</b> %3<br>"
                         "<b>hits:</b> %4 | <b>numGroups:</b> %5 | <b>picID:</b> %6<br>"
                         "<b>lockedChance:</b> %7 | <b>levelFound:</b> %8<br>"
@@ -218,7 +233,10 @@ void LibraryDialog::loadKnowledge()
     });
 
     // 3. Load Items (MDATA3.csv)
-    loadCSV("tools/itemconverter/data/MDATA3.csv", GameConstants::CATEGORY_ITEMS, [](const QStringList& p, const QMap<QString, int>& m) {
+    loadCSV("tools/itemconverter/data/MDATA3.csv", GameConstants::CATEGORY_ITEMS, [this](const QStringList& p, const QMap<QString, int>& m) {
+        const QString name = p.value(m["name"]).trimmed();
+        if (!name.isEmpty())
+            itemPicIds.insert(name, p.value(m["ID"]).toInt());
         QString cursed = p.value(m["cursed"]) == "1" ? "<span style='color:red;'>CURSED</span>" : "Normal";
         return QString("<b>Price:</b> %1 gold | <b>Status:</b> %2<br>"
                        "<b>Stats:</b> Att:%3, Def:%4, Swings:%5<br>"
@@ -234,7 +252,11 @@ void LibraryDialog::loadKnowledge()
 void LibraryDialog::updateList(const QString &category) 
 {
     bookList->clear();
-    descriptionText->clear();    
+    descriptionText->clear();
+    if (artImageLabel) {
+        artImageLabel->clear();
+        artImageLabel->setPixmap(QPixmap());
+    }
     // Store the full list of names for the current category before filtering
     if (knowledgeBase.contains(category)) {
         const QMap<QString, QString>& currentMap = knowledgeBase.value(category);
@@ -286,6 +308,54 @@ void LibraryDialog::onItemSelected(QListWidgetItem *item)
     if (knowledgeBase.contains(currentCategory)) {
         description = knowledgeBase.value(currentCategory).value(itemName, "The details of this item are lost to time.");
     }
+    // Show the MON*.jpg portrait for creature entries.
+    if (currentCategory == GameConstants::CATEGORY_MONSTERS) {
+        const int picID = monsterPicIds.value(itemName, -1);
+        if (picID >= 0) {
+            const QString simplePath = QString("resources/images/monsters_simple/MON%1.jpg").arg(picID);
+            const QString originalPath = QString("resources/images/MON%1.jpg").arg(picID);
+            QPixmap pix(simplePath);
+            if (pix.isNull())
+                pix = QPixmap(originalPath);
+            if (pix.isNull()) {
+                artImageLabel->setText(tr("No image\n(MON%1)").arg(picID));
+                artImageLabel->setPixmap(QPixmap());
+            } else {
+                artImageLabel->setText(QString());
+                const QSize target = artImageLabel->size().width() > 0
+                                         ? artImageLabel->size()
+                                         : QSize(320, 240);
+                artImageLabel->setPixmap(pix.scaled(target, Qt::KeepAspectRatio,
+                                                       Qt::SmoothTransformation));
+            }
+        } else {
+            artImageLabel->clear();
+            artImageLabel->setPixmap(QPixmap());
+        }
+    } else if (currentCategory == GameConstants::CATEGORY_ITEMS) {
+        const int itemID = itemPicIds.value(itemName, -1);
+        if (itemID >= 0) {
+            const QPixmap pix(QString("resources/images/ITEM%1.jpg").arg(itemID));
+            if (pix.isNull()) {
+                artImageLabel->setText(tr("No image\n(ITEM%1)").arg(itemID));
+                artImageLabel->setPixmap(QPixmap());
+            } else {
+                artImageLabel->setText(QString());
+                const QSize target = artImageLabel->size().width() > 0
+                                         ? artImageLabel->size()
+                                         : QSize(320, 240);
+                artImageLabel->setPixmap(pix.scaled(target, Qt::KeepAspectRatio,
+                                                       Qt::SmoothTransformation));
+            }
+        } else {
+            artImageLabel->clear();
+            artImageLabel->setPixmap(QPixmap());
+        }
+    } else {
+        artImageLabel->clear();
+        artImageLabel->setPixmap(QPixmap());
+    }
+
     // Format the text for the QTextEdit
     QString formattedText = QString("<h2>%1</h2><p>%2</p>")
                                 .arg(itemName)

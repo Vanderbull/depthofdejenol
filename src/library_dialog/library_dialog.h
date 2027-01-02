@@ -43,7 +43,10 @@ private:
     QListWidget *bookList;
     QTextEdit *descriptionText;
     QComboBox *categoryComboBox;
-    QLabel *headerLabel;
+    QLabel *headerLabel = nullptr;
+        QLabel *artImageLabel = nullptr;
+        QMap<QString, int> monsterPicIds;
+        QMap<QString, int> itemPicIds;
     // Missing member variables added here
     QPushButton *addItemButton; 
     QPushButton *closeButton;

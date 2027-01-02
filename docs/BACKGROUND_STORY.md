@@ -1,0 +1,16 @@
+# Background Story — Rohin to Dejenol
+
+This is the canonical background text shown by the intro `storyDialog` in
+`src/storyDialog.h`.
+
+Long before the city of Marlith rose above the ash, Rohin was the jewel of the realm—a sprawling citadel of brass, carved basalt, and ever-burning lantern spires. Built over a vast subterranean rift, the city's wealth came from the seemingly endless seams of rare ore and luminous crystal buried beneath its foundations. For centuries, Rohin's guilds of smiths, miners, and scholars worked in harmony, pushing their shafts deeper into the earth with every generation. At the height of this prosperity, Rohin was a beacon of trade and learning, unaware that the very riches that built its towers were the seal keeping something far older asleep.
+
+That prosperity began to fracture when the deepest excavation teams broke through into the Black Lands—a lightless, subterranean expanse older than the city itself. The tunnels there were not carved by Rohin's picks, and the stone drank in torchlight rather than reflecting it. Miners began returning with strange relics, feverish whispers, and fractured memories of corridors that shifted when no one was looking. The city's elders tried to contain the rumors, sealing the lower lifts and dispatching scholars to translate the alien markings found along the cavern walls, but the allure of what lay in the dark proved too strong to ignore.
+
+Within a single winter, the excavations awakened whatever slept in the Black Lands. The air rising from the shafts turned bitter and sulfurous, lanterns guttered out on their own, and the first monstrous shapes crawled up from the lower levels. Rohin's proud guard marched downward in ordered ranks, expecting beasts or bandits, only to be swallowed by an endless tide of creatures born of shadow and ancient malice. One by one, the deep outposts went silent, and the great lifts—built to haul ore and treasure—became conduits for the horror below.
+
+When the surface gates finally fell, panic tore through the streets of Rohin. Fires consumed the scholar districts and the great archives, reducing centuries of maps, histories, and warnings to drifting ash. Only a handful of survivors managed to fight their way out of the crumbling citadel, clinging to whatever fragments of manuscripts and weapons they could carry. Behind them, the city they had known collapsed inward, burying its plazas, towers, and shattered vaults beneath layers of rubble and darkness.
+
+Those who lived through the fall swore an oath never to let the Black Lands breach the surface again. Standing watch over the ruins of what historians would one day call Dejenol, they became the first guardians of a sealed grave—building rough stone walls to keep the depths locked away and passing down fragmented warnings to future generations.
+
+In Black Lands, you step into those final, desperate days of Rohin: descending into the newly breached abyss not for glory or loot, but to uncover what woke in the dark, salvage what remains of the city's knowledge, and survive long enough to seal the gate.
