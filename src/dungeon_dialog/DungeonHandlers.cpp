@@ -1,6 +1,7 @@
 #include "DungeonHandlers.h"
 #include "DungeonDialog.h"
 #include "../core/gameStateManager.h"
+#include "src/ecs/CharacterEcs.h"
 #include "src/core/SoundEffects.h"
 #include "src/core/DoorAndSearch.h"
 #include "src/library_dialog/BestiaryDialog.h"
@@ -66,6 +67,7 @@ void DungeonHandlers::handleTrap(DungeonDialog* dialog, int x, int y)
             dialog->updatePartyMemberHealth(0, damage);
             if (members[0].isAlive) {
                 members[0].addStatus(StatusFlag::Poisoned);
+                CharacterEcs::instance().setPartyMember(gsm->getParty(), 0, members[0]);
                 dialog->logMessage(QString("<font color='red'>A **Poison Needler** hits you for %1 damage and poisons you!</font>").arg(damage));
             }
         } else if (trapType == "Dart") {
@@ -84,6 +86,7 @@ void DungeonHandlers::handleTrap(DungeonDialog* dialog, int x, int y)
         } else if (trapType == "Snare") {
             if (members[0].isAlive) {
                 members[0].addStatus(StatusFlag::Snared);
+                CharacterEcs::instance().setPartyMember(gsm->getParty(), 0, members[0]);
                 dialog->logMessage("<font color='orange'>A **Snare** snaps shut around your leg! You are immobilized!</font>");
             }
         } else {

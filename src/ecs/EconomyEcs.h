@@ -5,8 +5,10 @@
 #include <QJsonObject>
 #include <QList>
 #include <cstdint>
+#include <functional>
 
 #include "character.h"
+#include "src/inventory/InventoryOps.h"
 
 using EconomyEntityId = std::uint64_t;
 
@@ -19,6 +21,10 @@ struct VaultGoldComponent {
 };
 
 struct InventoryComponent {
+    QList<HeldItem> items;
+};
+
+struct EquipmentComponent {
     QList<HeldItem> items;
 };
 
@@ -65,6 +71,15 @@ public:
     bool setMemberBankGold(int member, qint64 amount);
     bool changeBankGold(int member, qint64 delta);
 
+    // Equipment-aware inventory operations. The predicates supply guild
+    // membership and base stats from the live Party/Character; the ECS keeps
+    // the inventory/equipped components authoritative after the call.
+    bool equipMemberItem(int member, int inventoryIndex, QString& reason,
+                         const GuildMemberFn& isGuildMember = {},
+                         const EquipStatsFn& getStats = {});
+    bool unequipMemberSlot(int member, int slotIndex, QString& reason);
+    const QList<HeldItem>& equipped(int member) const;
+
     // Write this entity's economy fields back into the live Party projection.
     // Non-economy Character fields are left untouched.
     bool writeToParty(Party& party) const;
@@ -88,10 +103,12 @@ private:
     EconomyEntityId entityForMember(int member) const;
     const InventoryComponent* inventoryComponent(int member) const;
     const VaultInventoryComponent* vaultComponent(int member) const;
+    const EquipmentComponent* equipmentComponent(int member) const;
 
     QHash<EconomyEntityId, GoldComponent> m_gold;
     QHash<EconomyEntityId, VaultGoldComponent> m_vaultGold;
     QHash<EconomyEntityId, InventoryComponent> m_inventory;
+    QHash<EconomyEntityId, EquipmentComponent> m_equipped;
     QHash<EconomyEntityId, VaultInventoryComponent> m_vaultInventory;
     QHash<EconomyEntityId, PartyMemberComponent> m_members;
     QHash<EconomyEntityId, VaultComponent> m_vaults;

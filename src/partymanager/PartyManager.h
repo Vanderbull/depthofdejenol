@@ -3,8 +3,8 @@
 
 #include <QObject>
 #include "character.h"
-#include "src/combat/PartyLinks.h"
 #include "src/ecs/CharacterEcs.h"
+#include "src/ecs/PartyEcs.h"
 
 class PartyManager : public QObject {
     Q_OBJECT
@@ -13,9 +13,16 @@ public:
 
     // Getters
     Party& currentParty() { return m_party; }
-    const PartyLinks& partyLinks() const { return m_links; }
     Character& getMember(int index);
     bool isWholePartyDead() const;
+
+    // Party-level ECS roster/active systems. The Party aggregate remains the
+    // full-character persistence/projection; PartyEcs owns membership/active.
+    bool addMember(const Character& character, bool makeActive = false);
+    bool removeMember(int index);
+    bool setActiveCharacter(int index);
+    int activeIndex() const { return PartyEcs::instance().activeIndex(); }
+    void clearParty();
 
     // Actions
     void addExperienceToParty(int totalXp);
@@ -27,16 +34,14 @@ public:
     
     // Data conversion (for UI/Saving)
     QVariantMap getPartyAsMap() const { return m_party.toMap(); }
-    void loadPartyFromMap(const QVariantMap &map) { m_party.loadFromMap(map); rebuildPartyLinks(); CharacterEcs::instance().seedParty(m_party); }
+    bool loadPartyFromMap(const QVariantMap &map, int activeIndex = 0);
 
 signals:
     void partyUpdated(); // Tell the UI to refresh
     void leveledUp(int memberIndex, int newLevel);
 
 private:
-    void rebuildPartyLinks();
     Party m_party;
-    PartyLinks m_links;
 };
 
 #endif

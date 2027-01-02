@@ -77,7 +77,8 @@ public:
     bool setPartyProgression(Party& party, int index, int level, int64_t experience,
                             int statPoints, int skillPoints);
     bool setPartyName(Party& party, int index, const QString& name);
-    bool seedParty(Party& party);
+    bool removeMemberEntity(int index);
+    bool seedParty(const Party& party);
     bool syncParty(Party& party);
 
     QJsonObject toJson() const;

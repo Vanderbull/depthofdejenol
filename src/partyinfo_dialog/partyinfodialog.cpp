@@ -41,7 +41,7 @@ PartyInfoDialog::~PartyInfoDialog() {}
 
 void PartyInfoDialog::refreshFromGameState() 
 {
-    activeMemberIndex = gameStateManager::instance()->getGameValue("ActiveCharacterIndex").toInt();
+    activeMemberIndex = gameStateManager::instance()->getActiveCharacterIndex();
     updatePartyLabels();
 }
 
@@ -57,6 +57,7 @@ void PartyInfoDialog::onGameStateChanged(const QString& key, const QVariant& val
 void PartyInfoDialog::updatePartyLabels() 
 {
     partyMembers.clear();
+    partyMemberIndices.clear();
     QVariantList partyData = gameStateManager::instance()->getGameValue("Party").toList();    
     for (int i = 0; i < 4; ++i) {
         if (i < partyData.size()) {
@@ -67,6 +68,7 @@ void PartyInfoDialog::updatePartyLabels()
                 continue;
             }
             partyMembers.append(name);
+            partyMemberIndices.append(i);
             // Data Extraction
             QString race = charMap.value("Race", "Unknown").toString();
             int hp = charMap.value("HP").toInt();
@@ -96,10 +98,14 @@ void PartyInfoDialog::updatePartyLabels()
 void PartyInfoDialog::onSwitchToClicked() 
 {
     if (partyMembers.isEmpty()) return;
+    const int activePos = partyMemberIndices.indexOf(activeMemberIndex);
     bool ok;
-    QString item = QInputDialog::getItem(this, "Switch Active", "Select member:", partyMembers, activeMemberIndex, false, &ok);
+    QString item = QInputDialog::getItem(this, "Switch Active", "Select member:", partyMembers,
+                                        activePos >= 0 ? activePos : 0, false, &ok);
     if (ok && !item.isEmpty()) {
-        gameStateManager::instance()->setGameValue("ActiveCharacterIndex", partyMembers.indexOf(item));
+        const int pos = partyMembers.indexOf(item);
+        if (pos >= 0)
+            gameStateManager::instance()->setCurrentCharacterIndex(partyMemberIndices.at(pos));
     }
 }
 
@@ -110,12 +116,11 @@ void PartyInfoDialog::onOptionsClicked()
 
 void PartyInfoDialog::onLeaveClicked() 
 {
-    if (partyMembers.isEmpty()) return;
-    if (QMessageBox::question(this, "Leave", "Remove " + partyMembers.at(activeMemberIndex) + "?") == QMessageBox::Yes) {
-        QVariantList partyData = gameStateManager::instance()->getGameValue("Party").toList();
-        partyData.removeAt(activeMemberIndex);
-        QVariantMap empty; empty["Name"] = "Empty Slot";
-        partyData.append(empty);
-        gameStateManager::instance()->setGameValue("Party", partyData);
+    const int activePos = partyMemberIndices.indexOf(activeMemberIndex);
+    if (activePos < 0) return;
+    const QString name = partyMembers.at(activePos);
+    if (QMessageBox::question(this, "Leave", "Remove " + name + "?") == QMessageBox::Yes) {
+        if (!gameStateManager::instance()->removePartyMember(activeMemberIndex))
+            QMessageBox::warning(this, "Leave", "Could not remove that party member.");
     }
 }

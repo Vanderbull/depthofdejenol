@@ -67,7 +67,6 @@ private:
     // Use a pointer so the compiler doesn't need to know
     // the exact size of PartyManager yet.
     PartyManager* m_partyManager;
-    //int m_currentCharacterIndex = 0; 
 
 
     QTcpSocket* m_clientSocket;
@@ -208,8 +207,9 @@ public:
     void addExperienceToCharacter(int index, int amount);
     Character getCurrentCharacter() const;
     bool hasLivingCharacters() const;
-    int getCurrentCharacterIndex() const { return m_currentCharacterIndex; }
-    void setCurrentCharacterIndex(int index) { m_currentCharacterIndex = index; }
+    int getCurrentCharacterIndex() const { return getActiveCharacterIndex(); }
+    bool setCurrentCharacterIndex(int index);
+    bool removePartyMember(int index);
     bool savePartyToFile(const QString& filePath);
     bool loadPartyFromFile(const QString& filePath);
     bool addCharacterFromFile(const QString& filePath);
@@ -442,7 +442,6 @@ private:
     bool syncEconomyToParty();
     int economyIndex(int characterIndex) const;
 
-    int m_currentCharacterIndex = 0;
     mutable bool m_economySynced = false;
     QList<PlacedItem> m_placedItems;
     QString m_currentSaveName = "autosave";

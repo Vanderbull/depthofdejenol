@@ -4,6 +4,7 @@
 #include "src/spell_casting/SpellBook.h"
 #include "src/journal_dialog/JournalDialog.h"
 #include "src/ecs/CharacterEcs.h"
+#include "src/ecs/PartyEcs.h"
 #include <QRandomGenerator>
 
 // The constructor must match the header's signature
@@ -11,11 +12,6 @@ PartyManager::PartyManager(QObject *parent)
     : QObject(parent) 
 {
     // Initialize with an empty party if needed
-}
-
-void PartyManager::rebuildPartyLinks()
-{
-    m_links.rebuild(m_party);
 }
 
 Character& PartyManager::getMember(int index) {
@@ -34,6 +30,46 @@ bool PartyManager::isWholePartyDead() const {
     for (const auto& member : m_party.members) {
         if (member.isAlive) return false;
     }
+    return true;
+}
+
+bool PartyManager::loadPartyFromMap(const QVariantMap &map, int activeIndex)
+{
+    m_party.loadFromMap(map);
+    // PartyEcs seeds/reset the member entities and roster from the Party
+    // projection; the Party remains the full-character save/projection.
+    return PartyEcs::instance().seedFromParty(m_party, activeIndex);
+}
+
+void PartyManager::clearParty()
+{
+    m_party.members.clear();
+    PartyEcs::instance().reset();
+    CharacterEcs::instance().reset();
+    emit partyUpdated();
+}
+
+bool PartyManager::addMember(const Character &character, bool makeActive)
+{
+    if (!PartyEcs::instance().addMember(m_party, character, makeActive))
+        return false;
+    emit partyUpdated();
+    return true;
+}
+
+bool PartyManager::removeMember(int index)
+{
+    if (!PartyEcs::instance().removeMember(m_party, index))
+        return false;
+    emit partyUpdated();
+    return true;
+}
+
+bool PartyManager::setActiveCharacter(int index)
+{
+    if (!PartyEcs::instance().setActive(index))
+        return false;
+    emit partyUpdated();
     return true;
 }
 
@@ -67,7 +103,6 @@ void PartyManager::addExperienceToCharacter(int index, int amount) {
     }
 
     emit partyUpdated();
-    rebuildPartyLinks();
 }
 
 void PartyManager::applyLevelUpGains(Character& c) {
@@ -148,6 +183,5 @@ void PartyManager::updateMemberStatus(int index, bool isAlive) {
         }
         CharacterEcs::instance().setPartyMember(m_party, index, m_party.members[index]);
         emit partyUpdated();
-        rebuildPartyLinks();
     }
 }

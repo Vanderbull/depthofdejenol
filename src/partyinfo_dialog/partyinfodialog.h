@@ -23,6 +23,7 @@ private:
     void updatePartyLabels();
     void refreshFromGameState();
     QStringList partyMembers;
+    QVector<int> partyMemberIndices;
     QVector<QLabel*> memberLabels;
     int activeMemberIndex; 
 };

@@ -11,8 +11,7 @@
 // --- Helper Methods to Read Gold from GSM (per-character, selected character) ---
 static int fallbackActiveCharIndex()
 {
-    int idx = gameStateManager::instance()->getGameValue("ActiveCharacterIndex").toInt();
-    return idx < 0 ? 0 : idx;
+    return gameStateManager::instance()->getActiveCharacterIndex();
 }
 
 int BankDialog::selectedCharacterIndex() const
@@ -261,7 +260,6 @@ void BankDialog::populateCharacterCombo()
     const int selected = m_characterCombo->currentData().toInt();
     if (selected >= 0 && selected != gsm->getActiveCharacterIndex()) {
         gsm->setCurrentCharacterIndex(selected);
-        gsm->setGameValue("ActiveCharacterIndex", selected);
     }
 
     m_characterCombo->blockSignals(false);
@@ -279,7 +277,6 @@ void BankDialog::onCharacterSelected(int index)
 
     gameStateManager* gsm = gameStateManager::instance();
     gsm->setCurrentCharacterIndex(selected);
-    gsm->setGameValue("ActiveCharacterIndex", selected);
 
     populatePlayerInventory();
     populateBankInventory();

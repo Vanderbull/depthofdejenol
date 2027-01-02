@@ -10,6 +10,7 @@ rules remain outside the ECS.
 Own party-member and per-character vault economy:
 
 - on-hand gold, vault gold, carried inventory, vault inventory;
+- equipped inventory and equipment-aware equip/unequip rules;
 - deposit/withdraw gold and items for one member;
 - party pool/deposit of gold and items into the active member's vault;
 - earn/spend gold for shops, quest rewards, and other sinks/sources.
@@ -26,6 +27,7 @@ member index and entity ID are persisted separately.
 - `GoldComponent`: `onHand`
 - `VaultGoldComponent`: `banked`
 - `InventoryComponent`: carried `HeldItem` list
+- `EquipmentComponent`: equipped `HeldItem` list, indexed by list position
 - `VaultInventoryComponent`: vault `HeldItem` list
 - `PartyMemberComponent`: member index/liveness
 - `VaultComponent`: owner index
@@ -37,7 +39,16 @@ before mutating; failed operations leave state unchanged.
 ## Systems
 
 `depositGold`, `withdrawGold`, `depositItem`, `withdrawItem`,
-`partyPoolDeposit`, `partyDepositItems`, `earnGold`, `spendGold`.
+`partyPoolDeposit`, `partyDepositItems`, `earnGold`, `spendGold`,
+`equipMemberItem`, `unequipMemberSlot`.
+
+`equipMemberItem` / `unequipMemberSlot` validate before mutating and leave the
+components unchanged on failure. Equipment rules are shared with
+`Character::equipItem`/`unequipItem` via `InventoryOps`: guild membership (at
+least one required guild bit), all required stats, two-handed weapons require
+both hands free, one-handed slots reject occupation, and unequipping a cursed
+item is rejected. `Character` remains a projection and its methods delegate to
+the same list helpers.
 
 Invariants: no negative gold; no item created/destroyed by a transfer; source index
 valid; party pool/deposit drains sources and credits the active vault; transfer
@@ -47,8 +58,8 @@ lists are refreshed from the same components.
 
 `EconomyEcs::toJson()` / `loadFromJson()` use versioned DTO `1`:
 `partySize`, `nextEntityId`, and per-member index/entity/onHand/banked/inventory/
-bankInventory. `HeldItem` fields are serialized explicitly so charges, IDs,
-alignment, and unidentified state survive round-trips.
+equipped/bankInventory. `HeldItem` fields are serialized explicitly so charges,
+IDs, alignment, and unidentified state survive round-trips.
 
 Integration: `gameStateManager` is the facade. Gold and inventory accessors mutate
 the ECS and refresh `Party` through `EconomyEcs::writeToParty`; loads/new games
@@ -76,13 +87,20 @@ Save/load: `packStateForSaving` writes ECS into `Party` before serializing;
 `addCharacterFromFile` reseed the ECS from `Party`. The existing save schema and
 party map are unchanged; ECS JSON remains the domain DTO/probe format.
 
-`equipItem`/`unequipItem`/`useConsumable`/`identifyItem`/`uncurseItem` mutate the
-typed `Party` item state and then reseed the ECS inventory, so equipped/identified
-state is not lost. Slot capacity is still enforced outside the ECS by the caller;
-this slice does not add a bank slot cap.
+`equipItem`/`unequipItem` are ECS-first: `gameStateManager` calls
+`EconomyEcs::equipMemberItem`/`unequipMemberSlot` with guild/stats callbacks
+from the live `Party`/`Character`, then refreshes the `Party` projection. They
+do not mutate a typed `Party` item list and reseed the ECS. The legacy
+`Character::equipItem`/`unequipItem` methods remain for isolated callers and
+delegate to the same `InventoryOps` list helpers. Slot capacity is still
+enforced outside the ECS by the caller; this slice does not add a bank slot cap.
 
 ## Probe
 
 `tools/test_economy_ecs.cpp` exercises seeded party data, gold/item deposit/withdraw,
-rejections, party pool/deposit, earn/spend, and JSON save/load round-trip. Build
-with the real `EconomyEcs.cpp`, not a header-only stub. Runtime/feel is playtest.
+rejections, party pool/deposit, earn/spend, and JSON save/load round-trip.
+`tools/test_inventory_ecs.cpp` exercises equipment seeding, stat/guild/
+non-equippable/slot/two-handed/cursed rejections, invalid-index no-mutation,
+Party projection, JSON round-trip, and `Character` helper parity. Build both with the real
+`EconomyEcs.cpp`/`InventoryOps.cpp`, not header-only stubs. Runtime/feel is
+playtest.

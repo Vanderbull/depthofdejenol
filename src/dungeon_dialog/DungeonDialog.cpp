@@ -463,7 +463,7 @@ void DungeonDialog::pickUpDroppedItemsAt(QPair<int, int> pos)
 {
     gameStateManager* gsm = gameStateManager::instance();
     if (!m_droppedItems.contains(pos)) return;
-    int activeIdx = gsm->getGameValue("ActiveCharacterIndex").toInt();
+    int activeIdx = gsm->getActiveCharacterIndex();
     const QStringList items = m_droppedItems.value(pos);
     for (const QString& itemName : items) {
         HeldItem item;
@@ -3948,7 +3948,7 @@ void DungeonDialog::processTreasureOpening()
         const auto out = m_floorChests.open(entity->id, { false, false, false },
                                            *QRandomGenerator::global());
         if (out.opened) {
-            const int activeIdx = gsm->getGameValue("ActiveCharacterIndex").toInt();
+            const int activeIdx = gsm->getActiveCharacterIndex();
             for (const QString& itemName : out.items) {
                 HeldItem lootItem;
                 lootItem.name = itemName;
@@ -4050,7 +4050,7 @@ void DungeonDialog::processTreasureOpening()
     }
 
     if (out.opened) {
-        const int activeIdx = gsm->getGameValue("ActiveCharacterIndex").toInt();
+        const int activeIdx = gsm->getActiveCharacterIndex();
         for (const QString& itemName : out.items) {
             HeldItem lootItem;
             lootItem.name = itemName;
@@ -4105,6 +4105,7 @@ void DungeonDialog::applyChestTrapEffect(const QPair<int, int>& pos, const QStri
         for (auto& m : members) {
             if (m.isAlive) m.addStatus(StatusFlag::Blinded);
         }
+        CharacterEcs::instance().seedParty(gsm->getParty());
         logMessage("<font color='magenta'>A blinding flash erupts from the chest — you are all Blinded!</font>");
     } else if (trapType == "Fate") {
         const int lost = rng.bounded(50, 500);

@@ -1,5 +1,6 @@
 #include "gameStateManager.h"
 #include "src/ecs/CharacterEcs.h"
+#include "src/ecs/PartyEcs.h"
 #include "ecs/EconomyEcs.h"
 #include "ecs/QuestEcs.h"
 #include "src/partymanager/PartyManager.h"
@@ -714,6 +715,9 @@ bool gameStateManager::areResourcesLoaded() const
 void gameStateManager::setCharacterPoisoned(bool isP) 
 {
     setGameValue("CharacterPoisoned", isP);
+    const int active = getActiveCharacterIndex();
+    if (active >= 0 && active < m_partyManager->currentParty().members.size())
+        setCharacterStatus(active, GameConstants::Poisoned, isP);
 }
 
 bool gameStateManager::isCharacterPoisoned() const 
@@ -721,9 +725,12 @@ bool gameStateManager::isCharacterPoisoned() const
     return m_gameStateData.value("CharacterPoisoned").toBool();
 }
 
-void gameStateManager::setCharacterBlinded(bool isB) 
+void gameStateManager::setCharacterBlinded(bool isB)
 {
     setGameValue("CharacterBlinded", isB);
+    const int active = getActiveCharacterIndex();
+    if (active >= 0 && active < m_partyManager->currentParty().members.size())
+        setCharacterStatus(active, GameConstants::Blinded, isB);
 }
 
 bool gameStateManager::isCharacterBlinded() const 
@@ -735,6 +742,9 @@ void gameStateManager::
 setCharacterOnFire(bool isOnFire) 
 {
     setGameValue("CharacterOnFire", isOnFire);
+    const int active = getActiveCharacterIndex();
+    if (active >= 0 && active < m_partyManager->currentParty().members.size())
+        setCharacterStatus(active, GameConstants::OnFire, isOnFire);
 }
 bool gameStateManager::isCharacterOnFire() const 
 {
@@ -770,8 +780,7 @@ void gameStateManager::setBankInventory(const QList<HeldItem>& items)
     if (!ensureEconomy())
         return;
     const auto& members = m_partyManager->currentParty().members;
-    const int idx = (m_currentCharacterIndex >= 0 && m_currentCharacterIndex < members.size())
-                    ? m_currentCharacterIndex : getActiveCharacterIndex();
+    const int idx = getActiveCharacterIndex();
     if (idx < 0 || idx >= members.size())
         return;
     if (!EconomyEcs::instance().setMemberVaultInventory(idx, items))
@@ -793,9 +802,7 @@ QList<HeldItem> gameStateManager::getBankInventory(int characterIndex) const
 
 QList<HeldItem> gameStateManager::getBankInventory() const
 {
-    const auto& members = m_partyManager->currentParty().members;
-    const int idx = (m_currentCharacterIndex >= 0 && m_currentCharacterIndex < members.size())
-                    ? m_currentCharacterIndex : getActiveCharacterIndex();
+    const int idx = getActiveCharacterIndex();
     return getBankInventory(idx);
 }
 
@@ -952,9 +959,6 @@ bool gameStateManager::loadCharacterFromFile(const QString& filePath) {
         return false;
     }
 
-    auto& members = m_partyManager->currentParty().members;
-    members.clear();
-
     Character newChar;
     newChar.loadFromMap(characterMap);
     if (newChar.inventory.isEmpty()) {
@@ -966,14 +970,19 @@ bool gameStateManager::loadCharacterFromFile(const QString& filePath) {
         newChar.inventory.append(rations);
     }
     newChar.status = GameConstants::Normal;
-    members.append(newChar);
+
+    // Replace the party wholesale; PartyManager/PartyEcs resets the roster and
+    // re-seeds member entities from the replacement projection.
+    Party replacement;
+    replacement.members.append(newChar);
+    if (!m_partyManager->loadPartyFromMap(replacement.toMap(), 0)) {
+        qWarning() << "loadCharacterFromFile: failed to seed replacement party";
+        return false;
+    }
 
     // Sync UI bindings
-    if (!members.isEmpty()) {
-        const Character& c = members[0];
-        setGameValue("CurrentCharacterName", c.name);
-        setGameValue("isAlive", c.isAlive ? 1 : 0);
-    }
+    setGameValue("CurrentCharacterName", newChar.name);
+    setGameValue("isAlive", newChar.isAlive ? 1 : 0);
 
     setCurrentCharacterIndex(0);
     refreshUI();
@@ -1022,13 +1031,10 @@ void gameStateManager::removeDeadFromParty()
     for (int i = members.size() - 1; i >= 0; --i) {
         if (members[i].isAlive) continue;
         saveCharacterToFile(i);
-        members.removeAt(i);
-    }
-    CharacterEcs::instance().seedParty(m_partyManager->currentParty());
-    if (!members.isEmpty()) {
-        // Keep the active index valid if the active member was removed.
-        if (m_currentCharacterIndex >= members.size())
-            setCurrentCharacterIndex(members.size() - 1);
+        if (!m_partyManager->removeMember(i)) {
+            qWarning() << "removeDeadFromParty: failed removing member" << i;
+            return;
+        }
     }
     syncEconomyFromParty();
     refreshUI();
@@ -1066,12 +1072,8 @@ bool gameStateManager::resurrectCharacterToParty(const QString& name)
     wf.close();
 
     // Append to the party — living members are preserved (unlike loadCharacterFromFile).
-    m_partyManager->currentParty().members.append(c);
-    auto& party = m_partyManager->currentParty();
-    const int newIndex = party.members.size() - 1;
-    CharacterEcs::instance().ensureParty(party.members.size());
-    CharacterEcs::instance().setPartyMember(party, newIndex, c);
-    setCurrentCharacterIndex(newIndex);
+    if (!m_partyManager->addMember(c, true))
+        return false;
     syncEconomyFromParty();
     refreshUI();
     return true;
@@ -1172,11 +1174,8 @@ bool gameStateManager::addExistingCharacterToParty(const QString& name)
     }
 
     // Append to the current party (in memory) and persist the current save.
-    m_partyManager->currentParty().members.append(c);
-    auto& party = m_partyManager->currentParty();
-    const int newIndex = party.members.size() - 1;
-    CharacterEcs::instance().ensureParty(party.members.size());
-    CharacterEcs::instance().setPartyMember(party, newIndex, c);
+    if (!m_partyManager->addMember(c, true))
+        return false;
     syncEconomyFromParty();
     packStateForSaving();
     saveFullGameState(m_currentSaveName);
@@ -1186,16 +1185,15 @@ bool gameStateManager::addExistingCharacterToParty(const QString& name)
 // Example of how to correctly update HP in the Game State
 void gameStateManager::updatePartyMemberHP(int index, int newHP) 
 {
-    QVariantList party = getGameValue("Party").toList();
-    if (index >= 0 && index < party.size()) {
-        QVariantMap charMap = party[index].toMap();
-        
-        // Always store as int
-        charMap["HP"] = newHP; 
-        
-        party[index] = charMap;
-        setGameValue("Party", party); // This triggers the UI refresh
-    }
+    auto& members = m_partyManager->currentParty().members;
+    if (index < 0 || index >= members.size())
+        return;
+    Character& c = members[index];
+    c.hp = qMax(0, newHP);
+    CharacterEcs::instance().setPartyMember(m_partyManager->currentParty(), index, c);
+    // Keep the persisted game-state projection in step with the live Party/ECS.
+    m_gameStateData["Party"] = m_partyManager->getPartyAsMap();
+    refreshUI();
 }
 
 void gameStateManager::listGameData() {
@@ -1614,6 +1612,7 @@ void gameStateManager::initializeConfinementStock() {
 }
 
 void gameStateManager::initializeParty() {
+    m_partyManager->clearParty();
     for (int i = 0; i < GameConstants::MAX_PARTY_SIZE; ++i) {
         QVariantMap character;
         character["Name"] = "Empty Slot";
@@ -1636,15 +1635,22 @@ void gameStateManager::initializeParty() {
         character["Diseased"] = 0;
         character["isAlive"] = 0;
         character["Inventory"] = QStringList();
-        
-        // 1. Convert the character data into the actual Character struct and add to members
+
+        // 1. Convert the character data into the actual Character struct and add
+        // to the party through PartyEcs (membership + member entity).
         Character c;
-        c.loadFromMap(character); 
-        m_partyManager->currentParty().members.append(c);
+        c.loadFromMap(character);
+        if (!m_partyManager->addMember(c, false)) {
+            qWarning() << "initializeParty: failed adding empty slot" << i;
+            return;
+        }
     }
-    CharacterEcs::instance().seedParty(m_partyManager->currentParty());
+    // Ensure the 'party' QVariantList is populated with four empty slots.
+    // This is also kept in sync by packStateForSaving() on save.
     m_gameStateData["Party"] = m_partyManager->getPartyAsMap();
+
     emit gameValueChanged("party_data", m_partyManager->getPartyAsMap());
+
     syncEconomyFromParty();
 }
 
@@ -1946,15 +1952,17 @@ bool gameStateManager::hasStatus(GameConstants::EntityStatus effect) const {
 }
 
 void gameStateManager::setCharacterStatus(int index, GameConstants::EntityStatus effect, bool active) {
-    // Check bounds against the new structure
     if (index < 0 || index >= m_partyManager->currentParty().members.size()) return;
 
-    if (active) {
-        m_partyManager->currentParty().members[index].status |= effect; 
-    } else {
-        m_partyManager->currentParty().members[index].status.setFlag(effect, false);
-    }
-    
+    Character& c = m_partyManager->currentParty().members[index];
+    if (active)
+        c.addStatus(effect);
+    else
+        c.removeStatus(effect);
+    // Keep the legacy EntityStatuses mirror in step with the ECS/statusFlags owner.
+    c.status.setFlag(effect, active);
+    CharacterEcs::instance().setPartyMember(m_partyManager->currentParty(), index, c);
+
     // Notify UI that the party state has changed
     emit gameValueChanged("party_data", m_partyManager->getPartyAsMap());
 }
@@ -2005,17 +2013,10 @@ bool gameStateManager::loadLuaScript(const QString& filePath) {
 }
 
 void gameStateManager::addCharacterToParty(const Character& character) {
-    // Respect MAX_PARTY_SIZE — a party can never exceed the cap.
-    if (m_partyManager->currentParty().members.size() >= GameConstants::MAX_PARTY_SIZE)
+    if (!m_partyManager->addMember(character, false))
         return;
-    // 1. Add to the internal list
-    m_partyManager->currentParty().members.append(character);
-    auto& party = m_partyManager->currentParty();
-    const int newIndex = party.members.size() - 1;
-    CharacterEcs::instance().ensureParty(party.members.size());
-    CharacterEcs::instance().setPartyMember(party, newIndex, character);
 
-    // 2. Notify the UI by sending the whole party map
+    // Notify the UI by sending the whole party map
     // This replaces the old way of updating the 'party' QVariantList
     emit gameValueChanged("party_data", m_partyManager->getPartyAsMap());
     
@@ -2065,7 +2066,8 @@ bool gameStateManager::loadPartyFromFile(const QString& filePath) {
 
     // Use the Party struct's built-in loadFromMap()
     //m_currentParty.loadFromMap(doc.toVariant().toMap());
-    m_partyManager->loadPartyFromMap(doc.toVariant().toMap()); // Changed from m_currentParty
+    if (!m_partyManager->loadPartyFromMap(doc.toVariant().toMap(), 0))
+        return false;
 
     // Refresh the UI/QML layer
     emit gameValueChanged("party_data", m_partyManager->getPartyAsMap());
@@ -2092,19 +2094,13 @@ bool gameStateManager::addCharacterFromFile(const QString& filePath) {
     QVariantMap characterMap = doc.toVariant().toMap();
     if (characterMap.isEmpty()) return false;
 
-    // Don't clear the party — add to it
-    auto& members = m_partyManager->currentParty().members;
-
-    // Respect MAX_PARTY_SIZE
-    if (members.size() >= GameConstants::MAX_PARTY_SIZE) {
-        qWarning() << "Party is full (MAX_PARTY_SIZE)";
-        return false;
-    }
-
     Character newChar;
     newChar.loadFromMap(characterMap);
     newChar.status = GameConstants::Normal;
-    members.append(newChar);
+    if (!m_partyManager->addMember(newChar, false)) {
+        qWarning() << "Party is full or add failed; character not added:" << filePath;
+        return false;
+    }
 
     emit gameValueChanged("party_data", m_partyManager->getPartyAsMap());
     syncEconomyFromParty();
@@ -2137,14 +2133,12 @@ bool gameStateManager::hasLivingCharacters() const {
 }
 
 Character gameStateManager::getCurrentCharacter() const {
-    auto& members = m_partyManager->currentParty().members;
-    if (!members.isEmpty()) {
-        if (m_currentCharacterIndex >= 0 && m_currentCharacterIndex < members.size()) {
-            return members[m_currentCharacterIndex];
-        }
-        return members[0];
-    }
-    return Character();
+    const auto& members = m_partyManager->currentParty().members;
+    if (members.isEmpty()) return Character();
+    const int idx = getActiveCharacterIndex();
+    if (idx >= 0 && idx < members.size())
+        return members[idx];
+    return members.front();
 }
 /*
 void gameStateManager::addExperienceToParty(int totalXp) {
@@ -2269,39 +2263,40 @@ bool gameStateManager::isActiveCharacterInCity() const {
 */
 void gameStateManager::setCurrentMana(int value) {
     auto& members = m_partyManager->currentParty().members;
-    if (m_currentCharacterIndex >= 0 && m_currentCharacterIndex < members.size()) {
-        members[m_currentCharacterIndex].mana = value;
+    const int idx = getActiveCharacterIndex();
+    if (idx >= 0 && idx < members.size()) {
+        members[idx].mana = value;
         CharacterEcs::instance().setPartyMember(m_partyManager->currentParty(),
-            m_currentCharacterIndex, members[m_currentCharacterIndex]);
+            idx, members[idx]);
         refreshUI();
     }
 }
 
 int gameStateManager::getMaxMana() const {
-    auto& members = m_partyManager->currentParty().members;
-    if (m_currentCharacterIndex >= 0 && m_currentCharacterIndex < members.size()) {
-        return members[m_currentCharacterIndex].maxMana;
-    }
+    const auto& members = m_partyManager->currentParty().members;
+    const int idx = getActiveCharacterIndex();
+    if (idx >= 0 && idx < members.size())
+        return members[idx].maxMana;
     return 0;
 }
 
 int gameStateManager::getCurrentMana() const {
-    auto& members = m_partyManager->currentParty().members;
-    if (m_currentCharacterIndex >= 0 && m_currentCharacterIndex < members.size()) {
-        return members[m_currentCharacterIndex].mana;
-    }
+    const auto& members = m_partyManager->currentParty().members;
+    const int idx = getActiveCharacterIndex();
+    if (idx >= 0 && idx < members.size())
+        return members[idx].mana;
     return 0;
 }
 
 bool gameStateManager::isActiveCharacterInCity() const {
-    auto& members = m_partyManager->currentParty().members;
+    const auto& members = m_partyManager->currentParty().members;
     if (members.isEmpty()) return true;
 
-    int idx = m_currentCharacterIndex;
+    const int idx = getActiveCharacterIndex();
     if (idx >= 0 && idx < members.size()) {
         return members[idx].dungeonLevel == 0;
     }
-    return members[0].dungeonLevel == 0;
+    return members.front().dungeonLevel == 0;
 }
 void gameStateManager::setGameMode(GameConstants::GameMode newMode) {
     if (m_currentMode == newMode) return;
@@ -2323,8 +2318,7 @@ void gameStateManager::addItemToInventory(const HeldItem& item) {
     if (!ensureEconomy())
         return;
     const auto& members = m_partyManager->currentParty().members;
-    const int idx = (m_currentCharacterIndex >= 0 && m_currentCharacterIndex < members.size())
-                    ? m_currentCharacterIndex : getActiveCharacterIndex();
+    const int idx = getActiveCharacterIndex();
     if (idx < 0 || idx >= members.size())
         return;
     if (!EconomyEcs::instance().addItemToMember(idx, item))
@@ -2371,31 +2365,55 @@ bool gameStateManager::removeItemFromInventory(int characterIndex, int inventory
 }
 
 bool gameStateManager::equipItem(int characterIndex, int inventoryIndex, QString& reason) {
-    auto& members = m_partyManager->currentParty().members;
+    if (!ensureEconomy()) {
+        reason = "Economy unavailable.";
+        return false;
+    }
+
+    const auto& members = m_partyManager->currentParty().members;
     if (characterIndex < 0 || characterIndex >= members.size()) {
         reason = "Invalid character index.";
         return false;
     }
-    bool ok = members[characterIndex].equipItem(inventoryIndex, reason);
-    if (ok) {
-        syncEconomyFromParty();
-        refreshUI();
+
+    const auto isGuildMember = [this, characterIndex](const QString& guild) {
+        const auto& members = m_partyManager->currentParty().members;
+        return characterIndex >= 0 && characterIndex < members.size()
+               && members[characterIndex].guildLevel(guild) > 0;
+    };
+
+    const Character& source = members[characterIndex];
+    const EquipStats stats{source.strength, source.intelligence, source.wisdom,
+                          source.constitution, source.charisma, source.dexterity};
+
+    if (!EconomyEcs::instance().equipMemberItem(characterIndex, inventoryIndex, reason,
+                                               isGuildMember,
+                                               [stats]() { return stats; }))
+        return false;
+
+    if (!syncEconomyToParty()) {
+        reason = "Failed to refresh party projection.";
+        return false;
     }
-    return ok;
+    refreshUI();
+    return true;
 }
 
 bool gameStateManager::unequipItem(int characterIndex, int slotIndex, QString& reason) {
-    auto& members = m_partyManager->currentParty().members;
-    if (characterIndex < 0 || characterIndex >= members.size()) {
-        reason = "Invalid character index.";
+    if (!ensureEconomy()) {
+        reason = "Economy unavailable.";
         return false;
     }
-    bool ok = members[characterIndex].unequipItem(slotIndex, reason);
-    if (ok) {
-        syncEconomyFromParty();
-        refreshUI();
+
+    if (!EconomyEcs::instance().unequipMemberSlot(characterIndex, slotIndex, reason))
+        return false;
+
+    if (!syncEconomyToParty()) {
+        reason = "Failed to refresh party projection.";
+        return false;
     }
-    return ok;
+    refreshUI();
+    return true;
 }
 
 bool gameStateManager::useConsumable(int characterIndex, int inventoryIndex, QString& effectDescription) {
@@ -2667,7 +2685,10 @@ void gameStateManager::unpackStateAfterLoading() {
     //    through PartyManager, so this is the only copy that needs updating.
     if (m_gameStateData.contains("Party")) {
         QVariantMap partyMap = m_gameStateData["Party"].toMap();
-        m_partyManager->loadPartyFromMap(partyMap);
+        const int activeIndex = m_gameStateData.value("ActiveCharacterIndex").toInt();
+        if (!m_partyManager->loadPartyFromMap(partyMap, activeIndex)) {
+            qWarning() << "unpackStateAfterLoading: failed to seed PartyEcs from saved Party";
+        }
         syncEconomyFromParty();
     }
 
@@ -2808,12 +2829,30 @@ void gameStateManager::addBankGold(int64_t amount, int characterIndex) {
 }
 
 int gameStateManager::getActiveCharacterIndex() const {
-    auto& members = m_partyManager->currentParty().members;
-    int idx = m_currentCharacterIndex;
+    const int idx = m_partyManager->activeIndex();
+    const auto& members = m_partyManager->currentParty().members;
     if (idx < 0 || idx >= members.size())
-        idx = m_gameStateData.value("ActiveCharacterIndex").toInt();
-    if (idx < 0 || idx >= members.size()) idx = 0;
+        return 0;
     return idx;
+}
+
+bool gameStateManager::setCurrentCharacterIndex(int index)
+{
+    if (!m_partyManager->setActiveCharacter(index))
+        return false;
+    setGameValue("ActiveCharacterIndex", index);
+    refreshUI();
+    return true;
+}
+
+bool gameStateManager::removePartyMember(int index)
+{
+    if (!m_partyManager->removeMember(index))
+        return false;
+    if (!syncEconomyFromParty())
+        qWarning() << "removePartyMember: economy sync failed after party removal";
+    refreshUI();
+    return true;
 }
 bool gameStateManager::spendGold(int64_t amount, int characterIndex) {
     if (!ensureEconomy())

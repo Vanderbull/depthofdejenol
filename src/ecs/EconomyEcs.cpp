@@ -98,6 +98,7 @@ bool EconomyEcs::ensureParty(int count)
         m_gold.insert(id, GoldComponent{});
         m_vaultGold.insert(id, VaultGoldComponent{});
         m_inventory.insert(id, InventoryComponent{});
+        m_equipped.insert(id, EquipmentComponent{});
         m_vaultInventory.insert(id, VaultInventoryComponent{});
         m_memberEntities.insert(index, id);
         logEcsOp(id, "PartyMember", "ensureParty",
@@ -121,6 +122,7 @@ bool EconomyEcs::loadFromParty(const Party& party)
         m_gold[id].onHand = qMax<qint64>(0, member.gold);
         m_vaultGold[id].banked = qMax<int64_t>(0, member.M579B);
         m_inventory[id].items = member.inventory;
+        m_equipped[id].items = member.equipped;
         m_vaultInventory[id].items = member.bankInventory;
         logEcsOp(id, "PartyMember", "loadFromParty",
                  QString("gold=%1 bank=%2 inventory=%3 vault=%4")
@@ -428,6 +430,7 @@ bool EconomyEcs::writeToParty(Party& party) const
         member.gold = m_gold.value(id).onHand;
         member.M579B = m_vaultGold.value(id).banked;
         member.inventory = m_inventory.value(id).items;
+        member.equipped = m_equipped.value(id).items;
         member.bankInventory = m_vaultInventory.value(id).items;
     }
     Logger::instance().debug(QStringLiteral("projected Party members=%1").arg(party.members.size()),
@@ -542,6 +545,98 @@ const QList<HeldItem>& EconomyEcs::bankInventory(int member) const
     return component ? component->items : empty;
 }
 
+const QList<HeldItem>& EconomyEcs::equipped(int member) const
+{
+    static const QList<HeldItem> empty;
+    const EquipmentComponent* component = equipmentComponent(member);
+    return component ? component->items : empty;
+}
+
+bool EconomyEcs::equipMemberItem(int member, int inventoryIndex, QString& reason,
+                                const GuildMemberFn& isGuildMember,
+                                const EquipStatsFn& getStats)
+{
+    const EconomyEntityId id = entityForMember(member);
+    if (id == 0) {
+        reason = QString("Unknown member %1").arg(member);
+        logEcsOp(0, "Equipment", "equipMemberItem",
+                 QString("member=%1 FAILED: unknown member").arg(member),
+                 Logger::Level::Warning);
+        return false;
+    }
+
+    const auto inventoryIt = m_inventory.find(id);
+    const auto equippedIt = m_equipped.find(id);
+    if (inventoryIt == m_inventory.cend() || equippedIt == m_equipped.cend()) {
+        reason = "Inventory entity is missing.";
+        logEcsOp(id, "Equipment", "equipMemberItem",
+                 QString("member=%1 FAILED: missing components").arg(member),
+                 Logger::Level::Warning);
+        return false;
+    }
+
+    QList<HeldItem>& inventory = inventoryIt.value().items;
+    QList<HeldItem>& equipped = equippedIt.value().items;
+    const int beforeInventory = inventory.size();
+    const int beforeEquipped = equipped.size();
+
+    if (!equipInventoryItems(inventory, equipped, inventoryIndex, reason,
+                            isGuildMember, getStats)) {
+        logEcsOp(id, "Equipment", "equipMemberItem",
+                 QString("member=%1 inventory=%2 FAILED: %3")
+                     .arg(member).arg(inventoryIndex).arg(reason),
+                 Logger::Level::Warning);
+        return false;
+    }
+
+    logEcsOp(id, "Equipment", "equipMemberItem",
+             QString("member=%1 inventory=%2 -> %3, equipped %4 -> %5")
+                 .arg(member).arg(beforeInventory).arg(inventory.size())
+                 .arg(beforeEquipped).arg(equipped.size()));
+    return true;
+}
+
+bool EconomyEcs::unequipMemberSlot(int member, int slotIndex, QString& reason)
+{
+    const EconomyEntityId id = entityForMember(member);
+    if (id == 0) {
+        reason = QString("Unknown member %1").arg(member);
+        logEcsOp(0, "Equipment", "unequipMemberSlot",
+                 QString("member=%1 FAILED: unknown member").arg(member),
+                 Logger::Level::Warning);
+        return false;
+    }
+
+    const auto equippedIt = m_equipped.find(id);
+    const auto inventoryIt = m_inventory.find(id);
+    if (equippedIt == m_equipped.cend() || inventoryIt == m_inventory.cend()) {
+        reason = "Inventory entity is missing.";
+        logEcsOp(id, "Equipment", "unequipMemberSlot",
+                 QString("member=%1 FAILED: missing components").arg(member),
+                 Logger::Level::Warning);
+        return false;
+    }
+
+    QList<HeldItem>& equipped = equippedIt.value().items;
+    QList<HeldItem>& inventory = inventoryIt.value().items;
+    const int beforeEquipped = equipped.size();
+    const int beforeInventory = inventory.size();
+
+    if (!unequipInventoryItems(equipped, inventory, slotIndex, reason)) {
+        logEcsOp(id, "Equipment", "unequipMemberSlot",
+                 QString("member=%1 slot=%2 FAILED: %3")
+                     .arg(member).arg(slotIndex).arg(reason),
+                 Logger::Level::Warning);
+        return false;
+    }
+
+    logEcsOp(id, "Equipment", "unequipMemberSlot",
+             QString("member=%1 slot=%2 equipped %3 -> %4, inventory %5 -> %6")
+                 .arg(member).arg(slotIndex).arg(beforeEquipped).arg(equipped.size())
+                 .arg(beforeInventory).arg(inventory.size()));
+    return true;
+}
+
 QJsonObject EconomyEcs::toJson() const
 {
     QJsonArray members;
@@ -557,6 +652,7 @@ QJsonObject EconomyEcs::toJson() const
         out["onHand"] = m_gold.value(id).onHand;
         out["banked"] = static_cast<double>(m_vaultGold.value(id).banked);
         out["inventory"] = itemsToJson(m_inventory.value(id).items);
+        out["equipped"] = itemsToJson(m_equipped.value(id).items);
         out["bankInventory"] = itemsToJson(m_vaultInventory.value(id).items);
         members.append(out);
     }
@@ -599,6 +695,10 @@ bool EconomyEcs::loadFromJson(const QJsonObject& json)
         m_gold.insert(id, GoldComponent{qMax<qint64>(0, in.value("onHand").toVariant().toLongLong())});
         m_vaultGold.insert(id, VaultGoldComponent{qMax<int64_t>(0, static_cast<qint64>(in.value("banked").toDouble()))});
         m_inventory.insert(id, InventoryComponent{itemsFromJson(in.value("inventory").toArray())});
+        QList<HeldItem> equipped;
+        if (in.value("equipped").isArray())
+            equipped = itemsFromJson(in.value("equipped").toArray());
+        m_equipped.insert(id, EquipmentComponent{equipped});
         m_vaultInventory.insert(id, VaultInventoryComponent{itemsFromJson(in.value("bankInventory").toArray())});
         m_memberEntities.insert(index, id);
         m_nextEntityId = qMax<EconomyEntityId>(m_nextEntityId, entity + 1);
@@ -623,6 +723,7 @@ void EconomyEcs::reset()
     m_gold.clear();
     m_vaultGold.clear();
     m_inventory.clear();
+    m_equipped.clear();
     m_vaultInventory.clear();
     m_members.clear();
     m_vaults.clear();
@@ -651,4 +752,13 @@ const VaultInventoryComponent* EconomyEcs::vaultComponent(int member) const
         return nullptr;
     const auto it = m_vaultInventory.constFind(id);
     return it == m_vaultInventory.cend() ? nullptr : &it.value();
+}
+
+const EquipmentComponent* EconomyEcs::equipmentComponent(int member) const
+{
+    const EconomyEntityId id = entityForMember(member);
+    if (id == 0)
+        return nullptr;
+    const auto it = m_equipped.constFind(id);
+    return it == m_equipped.cend() ? nullptr : &it.value();
 }

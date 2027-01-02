@@ -196,7 +196,33 @@ bool CharacterEcs::setPartyName(Party& party, int index, const QString& name)
     return applyToParty(party);
 }
 
-bool CharacterEcs::seedParty(Party& party) { return seedFromParty(party); }
+bool CharacterEcs::removeMemberEntity(int index)
+{
+    if (index < 0 || index >= m_memberEntities.size())
+        return false;
+    const CharacterEntityId id = m_memberEntities.value(index, 0);
+    if (id == 0)
+        return false;
+
+    // Reindex the party-index map in index order; entity IDs and
+    // per-entity components are stable, so removed entities are not reused.
+    QHash<int, CharacterEntityId> remapped;
+    for (int oldIndex = 0; oldIndex < m_memberEntities.size(); ++oldIndex) {
+        const CharacterEntityId id = m_memberEntities.value(oldIndex, 0);
+        if (id == 0)
+            continue;
+        const int newIndex = oldIndex > index ? oldIndex - 1 : oldIndex;
+        remapped.insert(newIndex, id);
+    }
+    m_memberEntities = remapped;
+    m_identities.remove(id);
+    m_health.remove(id);
+    m_status.remove(id);
+    m_progression.remove(id);
+    return true;
+}
+
+bool CharacterEcs::seedParty(const Party& party) { return seedFromParty(party); }
 bool CharacterEcs::syncParty(Party& party) { return applyToParty(party); }
 
 CharacterEntityId CharacterEcs::entityForPartyIndex(int index) const
