@@ -6,6 +6,7 @@
 #include <QLabel>
 #include <QDebug>
 #include <QMessageBox>
+#include "core/CityHeader.h"
 #include "../dungeon_dialog/DungeonDialog.h"
 
 InventoryDialog::InventoryDialog(QWidget *parent) : QDialog(parent)
@@ -26,9 +27,10 @@ InventoryDialog::InventoryDialog(QWidget *parent) : QDialog(parent)
 
 void InventoryDialog::setupUi()
 {
-    QHBoxLayout *mainLayout = new QHBoxLayout(this);
+    auto *mainLayout = new QVBoxLayout(this);
+    mainLayout->addWidget(new CityHeader("Inventory", this, true));
+
     tabWidget = new QTabWidget(this);
-    mainLayout->addWidget(tabWidget);
 
     // Create Tabs
     QWidget *inventoryTab = new QWidget();
@@ -75,7 +77,11 @@ void InventoryDialog::setupUi()
     buttonsLayout->addWidget(effectiveStatsLabel);
 
     buttonsLayout->addStretch();
-    mainLayout->addLayout(buttonsLayout);
+
+    auto *contentLayout = new QHBoxLayout();
+    contentLayout->addWidget(tabWidget);
+    contentLayout->addLayout(buttonsLayout);
+    mainLayout->addLayout(contentLayout);
 
     // Connect logic
     connect(equipButton, &QPushButton::clicked, this, &InventoryDialog::onEquipButtonClicked);

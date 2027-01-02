@@ -2,6 +2,7 @@
 #include "GuildsDialog.h"
 #include "core/CityDialogSize.h"
 #include "src/core/GoldSinks.h"
+#include "core/CityHeader.h"
 
 #include "src/spell_casting/SpellBook.h"
 #include "src/core/AlignmentSystem.h"
@@ -84,10 +85,14 @@ GuildsDialog::GuildsDialog(QWidget *parent)
     rightLayout->addWidget(questStatusLabel);
     rightLayout->addLayout(rightButtonLayout);
     // --- Main Layout ---
-    QHBoxLayout *mainLayout = new QHBoxLayout(this);
-    mainLayout->addLayout(leftLayout, 1); // Give left side more stretch
-    mainLayout->addSpacing(20); // Space between left and right columns
-    mainLayout->addLayout(rightLayout, 1);
+    QVBoxLayout *mainLayout = new QVBoxLayout(this);
+    mainLayout->addWidget(new CityHeader("Guild - 'Where heroes go'", this, true));
+
+    QHBoxLayout *columnsLayout = new QHBoxLayout();
+    columnsLayout->addLayout(leftLayout, 1); // Give left side more stretch
+    columnsLayout->addSpacing(20); // Space between left and right columns
+    columnsLayout->addLayout(rightLayout, 1);
+    mainLayout->addLayout(columnsLayout);
     // --- Connect Signals and Slots ---
     setupConnections();
     // --- Set Initial Guild Selection based on Game State ---

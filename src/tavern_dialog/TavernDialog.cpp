@@ -2,6 +2,7 @@
 #include "core/CityDialogSize.h"
 #include "gameStateManager.h"
 #include "src/core/GoldSinks.h"
+#include "core/CityHeader.h"
 #include "character.h"
 #include "src/ecs/CharacterEcs.h"
 #include "src/create_character/createcharacterdialog.h"
@@ -26,13 +27,10 @@ void TavernDialog::setupUi() {
     applyCityDialogSize(this);
 
     auto *mainLayout = new QVBoxLayout(this);
-    mainLayout->setContentsMargins(12, 40, 12, 12);
+    mainLayout->setContentsMargins(12, 12, 12, 12);
 
-    // Gold display: fixed upper-left corner of the fullscreen tavern window.
-    // No font-size/bold override: match the dungeon's status-bar gold label.
-    m_goldLabel = new QLabel(this);
-    m_goldLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-    m_goldLabel->setGeometry(12, 8, 600, 24);
+    // Gold + title: gold readout top-left, centered title.
+    m_cityHeader = new CityHeader("Tavern - 'Have a beer'", this, false);
 
     // Whole-party status: one line per character (party capped at 4).
     QGroupBox *partyGroup = new QGroupBox(tr("Party Status"));
@@ -43,6 +41,7 @@ void TavernDialog::setupUi() {
     m_partyLabel->setFont(fixed);
     m_partyLabel->setWordWrap(true);
     partyLayout->addWidget(m_partyLabel);
+    mainLayout->addWidget(m_cityHeader);
     mainLayout->addWidget(partyGroup);
 
     mainLayout->addSpacing(10);
@@ -79,13 +78,12 @@ void TavernDialog::setupUi() {
     connect(m_cureBtn, &QPushButton::clicked, this, &TavernDialog::onCureClicked);
     connect(m_exitBtn, &QPushButton::clicked, this, &TavernDialog::onExitClicked);
     connect(m_recruitBtn, &QPushButton::clicked, this, &TavernDialog::onRecruitClicked);
-    m_goldLabel->raise();
 }
 
 void TavernDialog::refreshStatus() {
     auto *gsm = gameStateManager::instance();
     const long long partyGold = gsm->getGold(gsm->getActiveCharacterIndex());
-    m_goldLabel->setText(tr("Gold: %L1").arg(partyGold));
+    m_cityHeader->gold()->setGold(partyGold);
 
     // Show the whole party (max 4): one line per character with HP, mana
     // and active status.

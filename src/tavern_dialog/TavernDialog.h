@@ -7,6 +7,7 @@
 #include <QObject>
 
 class QLabel;
+class CityHeader;
 class QPushButton;
 class QTextEdit;
 
@@ -34,7 +35,7 @@ private:
     void setupUi();
     void refreshStatus();
 
-    QLabel *m_goldLabel = nullptr;
+    CityHeader *m_cityHeader = nullptr;
     QLabel *m_partyLabel = nullptr;
     QPushButton *m_restBtn = nullptr;
     QPushButton *m_cureBtn = nullptr;

@@ -14,6 +14,7 @@
 #include <QMessageBox>
 
 #include "gameStateManager.h"
+#include "core/CityHeader.h"
 #include <QObject>
 
 class GeneralStore : public QDialog
@@ -51,7 +52,7 @@ private:
     // Dynamic UI Elements
     QLabel *m_heroLabel = nullptr;
     QComboBox *m_heroCombo = nullptr;
-    QLabel *m_goldLabel = nullptr;
+    CityHeader *m_cityHeader = nullptr;
 
     QTableWidget *m_shopTable = nullptr;
     QListWidget *m_playerInventoryList = nullptr;

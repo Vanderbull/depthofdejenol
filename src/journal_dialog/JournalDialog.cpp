@@ -1,5 +1,6 @@
 #include "JournalDialog.h"
 #include "core/CityDialogSize.h"
+#include "core/CityHeader.h"
 #include "gameStateManager.h"
 #include <QtWidgets>
 #include <QMessageBox>
@@ -22,6 +23,7 @@ void JournalDialog::setupUi() {
     applyCityDialogSize(this);
 
     auto *mainLayout = new QVBoxLayout(this);
+    mainLayout->addWidget(new CityHeader("Journal", this, true));
 
     // Filter
     auto *filterLayout = new QHBoxLayout;

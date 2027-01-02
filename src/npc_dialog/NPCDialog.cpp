@@ -1,5 +1,6 @@
 #include "NPCDialog.h"
 #include "core/CityDialogSize.h"
+#include "core/CityHeader.h"
 #include <QtWidgets>
 #include <QMessageBox>
 
@@ -36,6 +37,7 @@ void NPCDialog::setupUi() {
     applyCityDialogSize(this);
 
     auto *mainLayout = new QVBoxLayout(this);
+    mainLayout->addWidget(new CityHeader("NPCs", this, true));
 
     auto *filterLayout = new QHBoxLayout;
     filterLayout->addWidget(new QLabel(tr("NPCs:")));

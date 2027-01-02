@@ -1,6 +1,7 @@
 #include "BestiaryDialog.h"
 #include "core/Art.h"
 #include "core/CityDialogSize.h"
+#include "core/CityHeader.h"
 #include "gameStateManager.h"
 #include "character.h"
 #include <QtWidgets>
@@ -190,6 +191,7 @@ void BestiaryDialog::setupUi() {
     applyCityDialogSize(this);
 
     auto *mainLayout = new QVBoxLayout(this);
+    mainLayout->addWidget(new CityHeader("Bestiary", this, true));
 
     // --- Filter row: category, floor range and a name search.
     auto *filterLayout = new QHBoxLayout;

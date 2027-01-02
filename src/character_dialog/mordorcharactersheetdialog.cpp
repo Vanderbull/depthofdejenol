@@ -6,6 +6,7 @@
 #include "character.h"
 #include "core/gameStateManager.h"
 #include "core/GameConstants.h"
+#include "core/CityHeader.h"
 #include "core/CityDialogSize.h"
 
 namespace {
@@ -53,6 +54,8 @@ MordorCharacterSheetDialog::MordorCharacterSheetDialog(QWidget *parent)
 
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(8, 8, 8, 8);
+    m_cityHeader = new CityHeader("Character Sheet", this, false);
+    root->addWidget(m_cityHeader);
 
     auto* top = new QHBoxLayout;
     top->addWidget(new QLabel(tr("Member:")));
@@ -90,9 +93,15 @@ void MordorCharacterSheetDialog::refresh() {
     const auto members = gameStateManager::instance()->getPartyMembers();
     int idx = m_memberCombo->currentIndex();
     if (idx < 0 || idx >= members.size()) idx = 0;
-    if (members.isEmpty()) { m_hasModel = false; buildTabs(); return; }
+    if (members.isEmpty()) {
+        m_hasModel = false;
+        if (m_cityHeader) m_cityHeader->gold()->setGold(0);
+        buildTabs();
+        return;
+    }
     m_model = buildCharacterSheetData(members[idx]);
     m_hasModel = true;
+    if (m_cityHeader) m_cityHeader->gold()->setGold(members[idx].gold);
     buildTabs();
 }
 

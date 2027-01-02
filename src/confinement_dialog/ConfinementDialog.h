@@ -12,6 +12,8 @@
 #include "gameStateManager.h"
 #include <QObject>
 
+class CityHeader;
+
 class ConfinementAndHoldingDialog : public QDialog
 {
     Q_OBJECT
@@ -78,7 +80,7 @@ private:
     QLabel *gneLabel = nullptr;
 
     // UI Controls - Header
-    QLabel *goldLabel = nullptr;
+    CityHeader *m_cityHeader = nullptr;
 
     // UI Controls - Your Companions (list + sell from list)
     QListWidget *companionsListWidget = nullptr;

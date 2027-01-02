@@ -12,6 +12,7 @@
 #include <QObject>
 
 class QComboBox;
+class CityHeader;
 
 class BankDialog : public QDialog
 {
@@ -45,6 +46,7 @@ private slots:
 
 private:
     QLabel *statusLabel;
+    CityHeader *m_cityHeader = nullptr;
     // Gold
     QLineEdit *depositLineEdit;
     QPushButton *depositAllButton;

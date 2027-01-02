@@ -1,5 +1,6 @@
 #include "SeerDialog.h"
 #include "core/CityDialogSize.h"
+#include "core/CityHeader.h"
 #include <QMessageBox>
 #include <QFile>
 #include <QJsonDocument>
@@ -8,16 +9,6 @@
 #include <QStringList>
 #include <QCoreApplication>
 #include <QDir>
-
-void loadStyleSheet(QWidget* widget, const QString& sheetName) 
-{
-    QFile file(sheetName);
-    if (file.open(QFile::ReadOnly | QFile::Text)) {
-        QTextStream ts(&file);
-        widget->setStyleSheet(ts.readAll());
-        file.close();
-    }
-}
 
 // Charge `cost` from the party gold if affordable. Returns false (with a
 // warning) when the party cannot pay. The caller looks the target up FIRST so
@@ -37,8 +28,8 @@ bool SeerDialog::paySeer(int cost)
 // Refresh the live party-gold readout shown in the dialog.
 void SeerDialog::refreshGoldLabel()
 {
-    if (!goldLabel) return;
-    goldLabel->setText(QString("Party Gold: %1").arg(gameStateManager::instance()->getGold()));
+    if (!m_cityHeader) return;
+    m_cityHeader->gold()->setGold(gameStateManager::instance()->getGold());
 }
 
 // --- Diviners: look up a REAL named target in the game data and reveal its
@@ -144,15 +135,6 @@ QString SeerDialog::divineItem(const QString& term) const
 SeerDialog::SeerDialog(QWidget *parent)
     : QDialog(parent)
 {
-    // 3. Load and apply the style (embedded resource)
-    QFile styleFile(":/src/qss/SeerDialog.qss");
-    if (styleFile.open(QFile::ReadOnly | QFile::Text)) {
-        QTextStream ts(&styleFile);
-        this->setStyleSheet(ts.readAll());
-        styleFile.close();
-    } else {
-        qDebug() << "Style file not found at :/src/qss/SeerDialog.qss";
-    }
     setWindowTitle("The Seer");
     applyCityDialogSize(this);
     // --- Widgets ---
@@ -167,20 +149,19 @@ SeerDialog::SeerDialog(QWidget *parent)
     searchLineEdit = new QLineEdit(this);
     searchLineEdit->setPlaceholderText("Enter the name to divine...");
     searchLineEdit->setObjectName("searchField");
-    // Live party-gold readout (refreshed before/after each divination)
-    goldLabel = new QLabel(this);
-    goldLabel->setObjectName("goldLabel");
-    goldLabel->setAlignment(Qt::AlignRight);
-    refreshGoldLabel();
+    // Live party-gold readout, pinned to the upper-left corner like the other
+    // city sub-dialogs. Gold uses the shared CityHeader design (coin + value + title).
+    m_cityHeader = new CityHeader("The Seer", this, true);
+
     // --- Layouts ---
     buttonLayout = new QHBoxLayout();
     buttonLayout->addWidget(characterButton);
     buttonLayout->addWidget(monsterButton);
     buttonLayout->addWidget(itemButton);
     mainLayout = new QVBoxLayout(this);
+    mainLayout->addWidget(m_cityHeader);
     mainLayout->addWidget(welcomeLabel);
     mainLayout->addWidget(searchLineEdit);
-    mainLayout->addWidget(goldLabel, 0, Qt::AlignRight);
     mainLayout->addLayout(buttonLayout);
     mainLayout->addStretch(); // Pushes buttons to the top
     mainLayout->addWidget(exitButton, 0, Qt::AlignRight); // Align exit button to the bottom right

@@ -9,6 +9,7 @@
 #include <QLineEdit>
 
 #include "gameStateManager.h"
+#include "core/CityHeader.h"
 #include <QObject>
 
 class SeerDialog : public QDialog
@@ -25,7 +26,7 @@ private slots:
 private:
     QLineEdit *searchLineEdit;
     QLabel *welcomeLabel;
-    QLabel *goldLabel;
+    CityHeader *m_cityHeader = nullptr;
     QPushButton *characterButton;
     QPushButton *monsterButton;
     QPushButton *itemButton;

@@ -1,6 +1,7 @@
 #include "ConfinementDialog.h"
 #include "../core/gameStateManager.h"
 #include "core/CityDialogSize.h"
+#include "core/CityHeader.h"
 #include "core/GameConstants.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -79,7 +80,8 @@ void ConfinementAndHoldingDialog::populateStockList()
 
 void ConfinementAndHoldingDialog::updateGoldLabel()
 {
-    goldLabel->setText(QStringLiteral("Party Gold: %1").arg(gameStateManager::instance()->getGold()));
+    if (m_cityHeader)
+        m_cityHeader->gold()->setGold(gameStateManager::instance()->getGold());
 }
 
 void ConfinementAndHoldingDialog::connectSignalsAndSlots()
@@ -109,18 +111,12 @@ void ConfinementAndHoldingDialog::connectSignalsAndSlots()
 
 void ConfinementAndHoldingDialog::setupUi()
 {
-    // Gold as a full-width header bar on top, then the two columns side by side.
+    // Title + gold header on top, then the two columns side by side.
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
     mainLayout->setSpacing(10);
 
-    goldLabel = new QLabel(this);
-    QFont goldFont = goldLabel->font();
-    goldFont.setBold(true);
-    goldLabel->setFont(goldFont);
-    QHBoxLayout *goldHeaderLayout = new QHBoxLayout();
-    goldHeaderLayout->addWidget(goldLabel);
-    goldHeaderLayout->addStretch();
-    mainLayout->addLayout(goldHeaderLayout);
+    m_cityHeader = new CityHeader("The Confinement", this, true);
+    mainLayout->addWidget(m_cityHeader);
 
     QHBoxLayout *columnsLayout = new QHBoxLayout();
     columnsLayout->addWidget(createLeftColumn());

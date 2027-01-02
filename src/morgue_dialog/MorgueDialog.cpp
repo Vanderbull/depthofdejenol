@@ -10,6 +10,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QVariantMap>
+#include "core/CityHeader.h"
 
 MorgueDialog::MorgueDialog(QWidget *parent) : QDialog(parent)
 {
@@ -25,6 +26,9 @@ void MorgueDialog::setupUi()
     setMinimumWidth(450);
 
     auto *mainLayout = new QVBoxLayout(this);
+    // Live gold readout, upper-left, using the city-dialog design.
+    mainLayout->addWidget(new CityHeader("The Morgue", this, true));
+
     m_welcomeLabel = new QLabel(tr("Morgue Services"));
     m_welcomeLabel->setAlignment(Qt::AlignCenter);
     m_welcomeLabel->setStyleSheet("font-weight: bold; font-size: 16px; color: #e6e3dc;");

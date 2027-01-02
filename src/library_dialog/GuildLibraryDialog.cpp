@@ -2,6 +2,7 @@
 #include "Library.h"
 #include "BestiaryDialog.h"
 #include "core/CityDialogSize.h"
+#include "core/CityHeader.h"
 #include "gameStateManager.h"
 #include "items/ItemDatabase.h"
 #include <QtWidgets>
@@ -22,6 +23,7 @@ GuildLibraryDialog::GuildLibraryDialog(QWidget *parent) : QDialog(parent) {
 
 void GuildLibraryDialog::setupUi() {
     auto *mainLayout = new QVBoxLayout(this);
+    mainLayout->addWidget(new CityHeader("Guild Library", this, true));
     auto *tabs = new QTabWidget;
 
     // --- Creatures page: list (left) | detail (right) ---

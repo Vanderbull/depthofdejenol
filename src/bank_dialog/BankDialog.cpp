@@ -1,5 +1,6 @@
 #include "BankDialog.h"
 #include "core/CityDialogSize.h"
+#include "core/CityHeader.h"
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
@@ -81,59 +82,59 @@ void BankDialog::setupUi()
 
     QGridLayout *mainLayout = new QGridLayout(this);
 
-    // Row 0: Title
-    QLabel *titleLabel = new QLabel("Welcome to the Bank!", this);
-    titleLabel->setAlignment(Qt::AlignCenter);
-    titleLabel->setStyleSheet("font-size: 16pt; font-weight: bold; color: #d4af37;");
-    mainLayout->addWidget(titleLabel, 0, 0, 1, 6);
+    // Title row, with the gold readout under it at top-left.
+    m_cityHeader = new CityHeader("The Royal Bank - 'The gold is safe'", this, false);
+    auto *headerLayout = new QVBoxLayout;
+    headerLayout->addWidget(m_cityHeader);
+    mainLayout->addLayout(headerLayout, 0, 0, 1, 6);
 
     // Row 1: Status + party member selector
     statusLabel = new QLabel(this);
     statusLabel->setStyleSheet("font-weight: bold;");
-    mainLayout->addWidget(statusLabel, 1, 0, 1, 4);
+    mainLayout->addWidget(statusLabel, 2, 0, 1, 4);
 
     QLabel *characterLabel = new QLabel("Character:", this);
-    mainLayout->addWidget(characterLabel, 1, 4, Qt::AlignRight | Qt::AlignVCenter);
+    mainLayout->addWidget(characterLabel, 2, 4, Qt::AlignRight | Qt::AlignVCenter);
 
     m_characterCombo = new QComboBox(this);
     m_characterCombo->setMinimumWidth(220);
-    mainLayout->addWidget(m_characterCombo, 1, 5);
+    mainLayout->addWidget(m_characterCombo, 2, 5);
 
-    // Row 2-4: Deposit/Withdraw Gold (left)
+    // Rows 3-6: Deposit/Withdraw Gold (left)
     QLabel *depositLabel = new QLabel("Deposit Gold:", this);
-    mainLayout->addWidget(depositLabel, 2, 0, Qt::AlignLeft);
+    mainLayout->addWidget(depositLabel, 3, 0, Qt::AlignLeft);
     depositLineEdit = new QLineEdit(this);
     depositLineEdit->setPlaceholderText("Enter amount...");
-    mainLayout->addWidget(depositLineEdit, 3, 0);
+    mainLayout->addWidget(depositLineEdit, 4, 0);
     depositAllButton = new QPushButton("All", this);
     depositAllButton->setAutoDefault(false);
     depositAllButton->setDefault(false);
-    mainLayout->addWidget(depositAllButton, 3, 1);
+    mainLayout->addWidget(depositAllButton, 4, 1);
 
     QLabel *withdrawLabel = new QLabel("Withdraw Gold:", this);
-    mainLayout->addWidget(withdrawLabel, 4, 0, Qt::AlignLeft);
+    mainLayout->addWidget(withdrawLabel, 5, 0, Qt::AlignLeft);
     withdrawLineEdit = new QLineEdit(this);
     withdrawLineEdit->setPlaceholderText("Enter amount...");
-    mainLayout->addWidget(withdrawLineEdit, 5, 0);
+    mainLayout->addWidget(withdrawLineEdit, 6, 0);
     withdrawAllButton = new QPushButton("All", this);
     withdrawAllButton->setAutoDefault(false);
     withdrawAllButton->setDefault(false);
-    mainLayout->addWidget(withdrawAllButton, 5, 1);
+    mainLayout->addWidget(withdrawAllButton, 6, 1);
 
-    // --- NEW: Item Transfer Section (rows 2-9, cols 2-3) ---
+    // --- NEW: Item Transfer Section (rows 7-12, cols 2-3) ---
     QLabel *itemTransferLabel = new QLabel("Item Transfer:", this);
     itemTransferLabel->setStyleSheet("font-weight: bold; font-size: 12pt;");
-    mainLayout->addWidget(itemTransferLabel, 2, 2, 1, 2);
+    mainLayout->addWidget(itemTransferLabel, 7, 2, 1, 2);
 
     // Player inventory list (left side of transfer)
     QLabel *playerInvLabel = new QLabel("Your Inventory", this);
     playerInvLabel->setAlignment(Qt::AlignCenter);
-    mainLayout->addWidget(playerInvLabel, 3, 2, 1, 1);
+    mainLayout->addWidget(playerInvLabel, 8, 2, 1, 1);
     playerListView = new QListView(this);
     playerListView->setModel(playerItemModel);
     playerListView->setSelectionMode(QAbstractItemView::SingleSelection);
     playerListView->setMinimumHeight(180);
-    mainLayout->addWidget(playerListView, 4, 2, 4, 1);
+    mainLayout->addWidget(playerListView, 9, 2, 4, 1);
 
     // Deposit / Withdraw buttons (middle)
     depositItemButton = new QPushButton(">> Deposit >>", this);
@@ -149,21 +150,21 @@ void BankDialog::setupUi()
     transferBtnLayout->addStretch(1);
     transferBtnLayout->addWidget(withdrawItemButton);
     transferBtnLayout->addStretch(1);
-    mainLayout->addLayout(transferBtnLayout, 4, 3, 1, 1);
+    mainLayout->addLayout(transferBtnLayout, 10, 3, 1, 1);
 
     // Bank vault list (right side of transfer)
     QLabel *bankInvLabel = new QLabel("Bank Vault", this);
     bankInvLabel->setAlignment(Qt::AlignCenter);
-    mainLayout->addWidget(bankInvLabel, 5, 3, 1, 1);
+    mainLayout->addWidget(bankInvLabel, 11, 3, 1, 1);
     itemListView = new QListView(this);
     itemListView->setModel(itemModel);
     itemListView->setSelectionMode(QAbstractItemView::SingleSelection);
     itemListView->setMinimumHeight(180);
-    mainLayout->addWidget(itemListView, 6, 3, 4, 1);
+    mainLayout->addWidget(itemListView, 12, 3, 4, 1);
 
-    // Row 8-9: Party Options (left)
+    // Rows 13-15: Party Options (left)
     QLabel *partyOptionsLabel = new QLabel("Party Actions:", this);
-    mainLayout->addWidget(partyOptionsLabel, 7, 0, 1, 2);
+    mainLayout->addWidget(partyOptionsLabel, 13, 0, 1, 2);
 
     QHBoxLayout *partyHLayout1 = new QHBoxLayout();
     poolAndDepositButton = new QPushButton("Pool & Deposit", this);
@@ -172,20 +173,20 @@ void BankDialog::setupUi()
     partyDepositButton->setAutoDefault(false);
     partyHLayout1->addWidget(poolAndDepositButton);
     partyHLayout1->addWidget(partyDepositButton);
-    mainLayout->addLayout(partyHLayout1, 8, 0, 1, 2);
+    mainLayout->addLayout(partyHLayout1, 14, 0, 1, 2);
 
     partyPoolAndDepositButton = new QPushButton("Party Pool & Deposit", this);
     partyPoolAndDepositButton->setAutoDefault(false);
-    mainLayout->addWidget(partyPoolAndDepositButton, 9, 0, 1, 2);
+    mainLayout->addWidget(partyPoolAndDepositButton, 15, 0, 1, 2);
 
-    // Row 9: Exit (right)
+    // Row 16: Exit (right)
     QHBoxLayout *bottomRightLayout = new QHBoxLayout();
     exitButton = new QPushButton("Exit", this);
     exitButton->setAutoDefault(false);
     exitButton->setDefault(false);
     bottomRightLayout->addStretch(1);
     bottomRightLayout->addWidget(exitButton);
-    mainLayout->addLayout(bottomRightLayout, 9, 4);
+    mainLayout->addLayout(bottomRightLayout, 16, 4);
 
     setLayout(mainLayout);
 }
@@ -218,6 +219,8 @@ void BankDialog::updateAccountStatus(long long playerGold, long long bankGold, i
                              .arg(bankGold)
                              .arg(freeSlots);
     statusLabel->setText(statusText);
+    if (m_cityHeader)
+        m_cityHeader->gold()->setGold(playerGold);
 }
 
 void BankDialog::populatePlayerInventory()

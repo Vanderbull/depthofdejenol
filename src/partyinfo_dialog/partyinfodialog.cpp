@@ -1,5 +1,6 @@
 #include "partyinfodialog.h"
 #include "core/CityDialogSize.h"
+#include "core/CityHeader.h"
 #include "gameStateManager.h"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -14,6 +15,8 @@ PartyInfoDialog::PartyInfoDialog(QWidget *parent)
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
     applyCityDialogSize(this);
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
+    mainLayout->addWidget(new CityHeader("Party Information", this, true));
+
     for (int i = 0; i < 4; ++i) {
         QLabel *rowLabel = new QLabel("(empty slot)", this);
         rowLabel->setTextFormat(Qt::RichText); 

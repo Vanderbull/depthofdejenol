@@ -3,6 +3,7 @@
 #include "quest_board/QuestBoardDialog.h"
 #include "quest_chain_dialog/QuestChainDialog.h"
 #include "core/CityDialogSize.h"
+#include "core/CityHeader.h"
 
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -55,6 +56,7 @@ void QuestDialog::setupUi()
     applyCityDialogSize(this);
 
     auto *mainLayout = new QVBoxLayout(this);
+    mainLayout->addWidget(new CityHeader("Quests", this, true));
 
     m_tabs = new QTabWidget;
     m_board = new QuestBoardDialog(this);

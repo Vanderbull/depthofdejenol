@@ -12,6 +12,7 @@
 #include <QTextStream>  // Added for reading text streams
 #include <QStringList>  // Added for string splitting
 #include <QRegularExpression> // Added for robust CSV splitting
+#include "core/CityHeader.h"
 // Constructor
 LibraryDialog::LibraryDialog(QWidget *parent) : QDialog(parent) 
 {
@@ -36,6 +37,9 @@ void LibraryDialog::setupUI()
 {
     applyCityDialogSize(this);
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
+    // Live gold readout, upper-left, using the city-dialog design.
+    mainLayout->addWidget(new CityHeader("Library - 'Knowledge is power'", this, true));
+
     // --- Header ---
     headerLabel = new QLabel("Mordor: The Library of Knowledge", this);
     //headerLabel->setStyleSheet("font-size: 20px; font-weight: bold; color: #FFD700; padding: 10px;");

@@ -1,5 +1,6 @@
 #include "GeneralStore.h"
 #include "core/CityDialogSize.h"
+#include "core/CityHeader.h"
 #include "src/core/game_resources.h"
 #include "src/core/GoldSinks.h"
 #include "src/items/ItemDatabase.h"
@@ -62,6 +63,9 @@ void GeneralStore::setupUi()
     mainLayout->setContentsMargins(12, 12, 12, 12);
     // --- Top Bar: Character Status & Gold ---
     QHBoxLayout *topHeaderLayout = new QHBoxLayout();
+    m_cityHeader = new CityHeader("General Store - 'Supplies for the Brave'", this, false);
+    mainLayout->addWidget(m_cityHeader);
+
     m_heroLabel = new QLabel("Hero:", this);
     m_heroLabel->setStyleSheet("font-weight: bold; font-size: 14px;");
 
@@ -69,13 +73,9 @@ void GeneralStore::setupUi()
     m_heroCombo->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     m_heroCombo->setMinimumWidth(220);
 
-    m_goldLabel = new QLabel("Gold: 0 GP", this);
-    m_goldLabel->setStyleSheet("font-weight: bold; font-size: 14px;");
-
     topHeaderLayout->addWidget(m_heroLabel);
     topHeaderLayout->addWidget(m_heroCombo);
     topHeaderLayout->addStretch();
-    topHeaderLayout->addWidget(m_goldLabel);
     mainLayout->addLayout(topHeaderLayout);
     // --- Main Content Area: Shop (Left) vs Player Inventory (Right) ---
     QHBoxLayout *contentLayout = new QHBoxLayout();
@@ -161,11 +161,8 @@ void GeneralStore::updateFrame()
 void GeneralStore::updateCharacterHeader()
 {
     auto *gsm = gameStateManager::instance();
-    const int heroIdx = selectedHeroIndex();
-    const int bankIdx = (heroIdx >= 0) ? heroIdx : gsm->getActiveCharacterIndex();
-    m_goldLabel->setText(QString("Gold: %1 GP (Bank: %2 GP)")
-                             .arg(gsm->getGold())
-                             .arg(gsm->getBankGold(bankIdx)));
+    if (m_cityHeader)
+        m_cityHeader->gold()->setGold(gsm->getGold());
 }
 
 int GeneralStore::selectedHeroIndex() const

@@ -2,6 +2,7 @@
 #include <QDialog>
 #include <QWidget>
 #include "charactersheet_model.h"
+#include "core/CityHeader.h"
 
 class QComboBox;
 class QTabWidget;
@@ -26,6 +27,7 @@ private:
 
     QComboBox *m_memberCombo = nullptr;
     QTabWidget *m_tabs = nullptr;
+    CityHeader *m_cityHeader = nullptr;
     CharacterSheetData m_model;
     bool m_hasModel = false;
 };
